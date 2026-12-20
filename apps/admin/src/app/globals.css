@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Light is the default; the `dark` class on <html> swaps them (see ThemeScript). */
+:root {
+  --canvas: #f5f6f8;
+  --surface: #ffffff;
+  --subtle: #eef0f4;
+  --line: #dfe3e9;
+  --fg: #141922;
+  --muted: #566070;
+  --brand: #4338ca;
+  --brand-hover: #3730a3;
+  --brand-fg: #ffffff;
+  --brand-soft: #e8e9fb;
+  --ok: #15803d;
+  --ok-soft: #e1f5e8;
+  --warn: #a16207;
+  --warn-soft: #fbf0d3;
+  --bad: #b91c1c;
+  --bad-soft: #fde4e4;
+  --info: #0369a1;
+  --info-soft: #dff0fa;
+  --ring: #6366f1;
+  --overlay: rgb(10 14 22 / 0.55);
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.1);
+  --shadow-lg: 0 12px 32px rgb(16 24 40 / 0.18);
+  --chart-1: #4f46e5;
+  --chart-2: #0891b2;
+  --chart-3: #d97706;
+  --chart-4: #16a34a;
+  --chart-5: #db2777;
+  --grid: #e6e9ee;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #0c1017;
+  --surface: #141a23;
+  --subtle: #1b2330;
+  --line: #2a3443;
+  --fg: #e7eaf0;
+  --muted: #9ba7b8;
+  --brand: #8b93f8;
+  --brand-hover: #a5abfa;
+  --brand-fg: #0c1017;
+  --brand-soft: #232647;
+  --ok: #4ade80;
+  --ok-soft: #12301f;
+  --warn: #facc15;
+  --warn-soft: #382f10;
+  --bad: #f87171;
+  --bad-soft: #3b1717;
+  --info: #38bdf8;
+  --info-soft: #10303f;
+  --ring: #a5b4fc;
+  --overlay: rgb(0 0 0 / 0.65);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+  --chart-1: #a5b4fc;
+  --chart-2: #22d3ee;
+  --chart-3: #fbbf24;
+  --chart-4: #4ade80;
+  --chart-5: #f472b6;
+  --grid: #2a3443;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-soft: var(--brand-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-ring: var(--ring);
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic',
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--fg);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    background: var(--canvas);
+    color: var(--fg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+  ::selection {
+    background: var(--brand-soft);
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary {
+    cursor: pointer;
+  }
+  table {
+    border-collapse: collapse;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes nova-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--subtle) 25%, var(--line) 37%, var(--subtle) 63%);
+  background-size: 400% 100%;
+  animation: nova-shimmer 1.6s ease infinite;
+}
