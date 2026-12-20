@@ -1,8 +1,9 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ErrorCode } from '@nova/shared-contracts';
 import type { Request } from 'express';
 import { UserStatus } from '../../generated/prisma/client';
+import { ActivityTracker } from '../activity/activity-tracker.service';
 import { ApiException } from '../errors/api-exception';
 import { AccessTokenService } from './access-token.service';
 import { AccountState, AccountStateService } from './account-state.service';
@@ -38,6 +39,7 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: AccessTokenService,
     private readonly accounts: AccountStateService,
+    @Optional() private readonly activity?: ActivityTracker,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -86,6 +88,7 @@ export class JwtAuthGuard implements CanActivate {
       emailVerified: state.emailVerified,
     };
     req.user = user;
+    if (state.status === UserStatus.ACTIVE) void this.activity?.touch(user.id);
     return true;
   }
 

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ActivityModule } from './common/activity';
 import { AuthCoreModule, JwtAuthGuard, PermissionsGuard } from './common/auth';
 import { AuditModule } from './common/audit';
 import { AllExceptionsFilter, createValidationPipe } from './common/errors';
@@ -53,6 +54,7 @@ import { VideosModule } from './modules/videos/videos.module';
     StorageModule,
     PrivacyModule,
     AuditModule,
+    ActivityModule,
     PresentersModule,
     MailModule,
     MaintenanceModule,
