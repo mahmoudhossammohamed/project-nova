@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CacheService } from '../../common/redis';
+import { CATEGORIES_CACHE_KEY } from '../categories/categories.service';
 import { JOBS, QUEUES, APP_SETTING_KEYS, type ProcessVideoJobData } from '@nova/shared-contracts';
 import { Prisma, ProcessingStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../database';
@@ -55,6 +57,7 @@ export class AdminContentService {
     private readonly enforcement: EnforcementService,
     private readonly queues: QueuesService,
     private readonly settings: AppSettingsService,
+    private readonly cache: CacheService,
   ) {}
 
   // ───────────────────────────── videos ─────────────────────────────
@@ -451,6 +454,7 @@ export class AdminContentService {
       });
       return row;
     });
+    await this.cache.del(CATEGORIES_CACHE_KEY);
     return this.categoryView(created);
   }
 
@@ -491,12 +495,13 @@ export class AdminContentService {
       });
       return row;
     });
+    await this.cache.del(CATEGORIES_CACHE_KEY);
     return this.categoryView(updated);
   }
 
   /** Categories referenced by videos are deactivated instead of deleted so no video loses its category. */
   async deleteCategory(actor: Actor, id: string, client: ClientInfo) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const category = await tx.category.findUnique({
         where: { id },
         include: { _count: { select: { videos: true } } },
@@ -517,6 +522,8 @@ export class AdminContentService {
       });
       return { deleted: !used, deactivated: used };
     });
+    await this.cache.del(CATEGORIES_CACHE_KEY);
+    return result;
   }
 
   // ───────────────────────────── hashtags ─────────────────────────────

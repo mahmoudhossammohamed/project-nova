@@ -32,7 +32,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     const { connectionString, schema } = splitDatabaseUrl(config.database.url);
     super({
       adapter: new PrismaPg({ connectionString, max: config.database.poolMax }, { schema }),
-      log: config.isTest ? [] : ['warn', 'error'],
+      // Tests subscribe to `query` events to guard against N+1 queries (see test/helpers/query-count.ts).
+      log: config.isTest ? [{ emit: 'event', level: 'query' }] : ['warn', 'error'],
     });
   }
 

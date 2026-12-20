@@ -617,6 +617,7 @@ model Comment {
   @@index([videoId, parentId, createdAt(sort: Desc)])
   @@index([parentId, createdAt])
   @@index([authorId])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@map("comments")
 }
 
