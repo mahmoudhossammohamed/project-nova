@@ -285,12 +285,8 @@ describe('Maintenance module (e2e)', () => {
       providers: [RecordingTask, FailingTask, LastTask],
     });
   });
-  afterAll(async () => {
-    const queue = ctx.get<QueuesService>(QueuesService).queue(QUEUES.MAINTENANCE);
-    const schedulers = await queue.getJobSchedulers();
-    await Promise.all(schedulers.map((s) => queue.removeJobScheduler(s.key)));
-    await ctx.close();
-  });
+  // Closing first lets the worker finish in-flight jobs; the next suite flushes the Redis DB (schedulers included).
+  afterAll(() => ctx.close());
   beforeEach(() => {
     RecordingTask.runs = [];
     LastTask.runs = 0;
@@ -322,9 +318,9 @@ describe('Maintenance module (e2e)', () => {
     expect(LastTask.runs).toBe(1);
   });
 
-  it('treats jobs without handlers as a no-op and finds the built-in account handlers', async () => {
+  it('treats jobs without handlers as a no-op and finds the built-in handlers', async () => {
     const maintenance = ctx.get<MaintenanceService>(MaintenanceService);
-    await expect(maintenance.run(JOBS.CLOSE_STALE_PROCESSING)).resolves.toMatchObject({
+    await expect(maintenance.run(JOBS.SEND_MAIL)).resolves.toMatchObject({
       handlers: 0,
       failures: [],
     });

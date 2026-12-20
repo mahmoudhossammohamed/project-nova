@@ -40,7 +40,13 @@ export interface ProcessStoryJobData {
 
 export interface SendMailJobData {
   to: string;
-  template: 'verify-email' | 'reset-password' | 'account-deletion-scheduled' | 'account-deletion-cancelled' | 'moderation-notice' | 'email-change';
+  template:
+    | 'verify-email'
+    | 'reset-password'
+    | 'account-deletion-scheduled'
+    | 'account-deletion-cancelled'
+    | 'moderation-notice'
+    | 'email-change';
   locale?: string;
   variables: Record<string, string>;
 }

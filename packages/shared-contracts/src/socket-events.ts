@@ -22,12 +22,7 @@ export const ServerEvents = {
 } as const;
 
 export type MessageTypeName =
-  | 'TEXT'
-  | 'IMAGE'
-  | 'VIDEO'
-  | 'SHARED_VIDEO'
-  | 'SHARED_PROJECT'
-  | 'SHARED_PROFILE';
+  'TEXT' | 'IMAGE' | 'VIDEO' | 'SHARED_VIDEO' | 'SHARED_PROJECT' | 'SHARED_PROFILE';
 
 export interface SendMessagePayload {
   conversationId: string;
@@ -42,8 +37,7 @@ export interface SendMessagePayload {
 }
 
 export type SocketAck<T = Record<string, never>> =
-  | ({ ok: true } & T)
-  | { ok: false; code: string; message: string };
+  ({ ok: true } & T) | { ok: false; code: string; message: string };
 
 export interface MessageStatusEvent {
   conversationId: string;

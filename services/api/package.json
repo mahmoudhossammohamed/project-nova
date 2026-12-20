@@ -16,9 +16,10 @@
     "test:e2e": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config test/jest-e2e.config.js --runInBand",
     "verify:admin-contract": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config test/jest-e2e.config.js --runInBand test/admin-contract",
     "prisma:generate": "prisma generate",
-    "prisma:push": "prisma db push",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:verify": "node scripts/verify-migrations.mjs",
     "prisma:seed": "tsx prisma/seed.ts",
-    "db:search-indexes": "node scripts/apply-search-indexes.mjs",
     "openapi:export": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js"
   },
   "dependencies": {

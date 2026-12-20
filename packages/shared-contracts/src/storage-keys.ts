@@ -9,16 +9,23 @@ export const storageKeys = {
   videoSource: (videoId: string, ext: string) => `videos/${videoId}/source.${safeExt(ext)}`,
   videoPrefix: (videoId: string) => `videos/${videoId}/`,
   videoHlsMaster: (videoId: string) => `videos/${videoId}/hls/master.m3u8`,
-  videoHlsPlaylist: (videoId: string, rendition: string) => `videos/${videoId}/hls/${rendition}/index.m3u8`,
+  videoHlsPlaylist: (videoId: string, rendition: string) =>
+    `videos/${videoId}/hls/${rendition}/index.m3u8`,
   videoMp4: (videoId: string, rendition: string) => `videos/${videoId}/mp4/${rendition}.mp4`,
   videoThumbnail: (videoId: string) => `videos/${videoId}/thumb.jpg`,
   videoCover: (videoId: string, ext: string) => `videos/${videoId}/cover.${safeExt(ext)}`,
-  avatar: (userId: string, uuid: string, ext: string) => `avatars/${userId}/${uuid}.${safeExt(ext)}`,
-  profileCover: (userId: string, uuid: string, ext: string) => `covers/${userId}/${uuid}.${safeExt(ext)}`,
-  projectImage: (ownerId: string, uuid: string, ext: string) => `projects/${ownerId}/${uuid}.${safeExt(ext)}`,
-  storyMedia: (authorId: string, uuid: string, ext: string) => `stories/${authorId}/${uuid}.${safeExt(ext)}`,
-  chatMedia: (ownerId: string, uuid: string, ext: string) => `chat/${ownerId}/${uuid}.${safeExt(ext)}`,
-  verificationDoc: (userId: string, uuid: string, ext: string) => `verification/${userId}/${uuid}.${safeExt(ext)}`,
+  avatar: (userId: string, uuid: string, ext: string) =>
+    `avatars/${userId}/${uuid}.${safeExt(ext)}`,
+  profileCover: (userId: string, uuid: string, ext: string) =>
+    `covers/${userId}/${uuid}.${safeExt(ext)}`,
+  projectImage: (ownerId: string, uuid: string, ext: string) =>
+    `projects/${ownerId}/${uuid}.${safeExt(ext)}`,
+  storyMedia: (authorId: string, uuid: string, ext: string) =>
+    `stories/${authorId}/${uuid}.${safeExt(ext)}`,
+  chatMedia: (ownerId: string, uuid: string, ext: string) =>
+    `chat/${ownerId}/${uuid}.${safeExt(ext)}`,
+  verificationDoc: (userId: string, uuid: string, ext: string) =>
+    `verification/${userId}/${uuid}.${safeExt(ext)}`,
 } as const;
 
 /** Prefixes whose objects must never be served publicly (signed/authorised access only). */
@@ -29,7 +36,13 @@ export function isPrivateKey(key: string): boolean {
 }
 
 export function assertSafeKey(key: string): void {
-  if (!key || key.startsWith('/') || key.includes('..') || key.includes('\\') || key.includes('\0')) {
+  if (
+    !key ||
+    key.startsWith('/') ||
+    key.includes('..') ||
+    key.includes('\\') ||
+    key.includes('\0')
+  ) {
     throw new Error('Unsafe storage key');
   }
 }

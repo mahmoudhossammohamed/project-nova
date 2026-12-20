@@ -1,9 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { JOBS } from '@nova/shared-contracts';
-import {
-  MaintenanceTask,
-  type MaintenanceTaskHandler,
-} from '../../../common/maintenance';
+import { MaintenanceTask, type MaintenanceTaskHandler } from '../../../common/maintenance';
 import { RedisService } from '../../../common/redis';
 import { PrismaService } from '../../../database';
 import { FEED_WEIGHTS, type FeedWeights } from '../feed.config';

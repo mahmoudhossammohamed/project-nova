@@ -5,10 +5,7 @@ module.exports = {
   testRegex: '.*\\.spec\\.ts$',
   moduleFileExtensions: ['js', 'json', 'ts'],
   transform: {
-    '^.+\\.ts$': [
-      'ts-jest',
-      { tsconfig: '<rootDir>/../tsconfig.jest.json', diagnostics: false },
-    ],
+    '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.jest.json', diagnostics: false }],
   },
   moduleNameMapper: {
     '^@nova/shared-contracts$': '<rootDir>/../../../packages/shared-contracts/src/index.ts',

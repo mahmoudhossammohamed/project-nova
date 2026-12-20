@@ -1,6 +1,5 @@
 -- Trigram indexes behind /search (substring/prefix ILIKE). Prisma cannot express them, so they live here.
--- Idempotent: apply with `npm run db:search-indexes -w @nova/api`. The integrator folds this file into the
--- baseline migration. Search still works without it (sequential scans) – the indexes only make it fast.
+-- Source of the search part of the baseline migration (prisma/migrations/*_init); the same indexes are declared in schema.prisma.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS users_username_trgm_idx ON users USING gin (username gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS profiles_display_name_trgm_idx ON profiles USING gin ("displayName" gin_trgm_ops);

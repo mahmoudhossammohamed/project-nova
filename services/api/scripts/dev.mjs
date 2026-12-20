@@ -26,7 +26,10 @@ process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
 // first build synchronously so `dist/main.js` exists, then watch.
-const build = spawn(process.execPath, [tscBin, '-p', 'tsconfig.build.json'], { cwd: root, stdio: 'inherit' });
+const build = spawn(process.execPath, [tscBin, '-p', 'tsconfig.build.json'], {
+  cwd: root,
+  stdio: 'inherit',
+});
 build.on('exit', (code) => {
   if (code !== 0 && !existsSync(resolve(root, 'dist/main.js'))) process.exit(code ?? 1);
   run(process.execPath, [tscBin, '-p', 'tsconfig.build.json', '--watch', '--preserveWatchOutput']);
