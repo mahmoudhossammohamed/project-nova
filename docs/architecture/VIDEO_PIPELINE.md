@@ -77,6 +77,12 @@ Local-provider details (token format, constant-time verification, traversal prot
 URIs with `appendQueryToPlaylist`) are in the storage README. Tokens are short-lived (minutes to a few hours) and are
 minted per request after the API's visibility checks; they are never stored.
 
+### Playback for restricted videos on the local adapter
+
+`GET /media/videos/<id>/(hls|mp4)/…` without a token is only served while the video is public (visibility `PUBLIC`,
+published, not moderated, author not private); otherwise it answers `403` and the prefix-signed URL from the API is
+required. The check is cached for 5 s, so a visibility change applies within seconds.
+
 ### Playback for restricted videos on S3
 
 A presigned URL covers exactly one object, but HLS needs a master playlist, media playlists and many segments with

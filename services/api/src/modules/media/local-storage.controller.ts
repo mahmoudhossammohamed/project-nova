@@ -26,6 +26,8 @@ import { Public } from '../../common/auth';
 import { ApiException } from '../../common/errors';
 import { STORAGE_PROVIDER } from '../../common/media';
 import { ApiErrorResponse } from '../../common/swagger';
+import { PrismaService } from '../../database';
+import { ModerationStatus, Visibility } from '../../generated/prisma/client';
 import { SkipThrottle } from '@nestjs/throttler';
 import { AppConfigService } from '../../config';
 import { resolveRange } from './http-range';
@@ -34,6 +36,10 @@ const MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
 /** Source uploads are only readable with a token even though they are not under a private prefix. */
 const VIDEO_SOURCE_KEY = /^videos\/[^/]+\/source\.[a-z0-9]+$/;
 const FORBIDDEN_MESSAGE = 'Invalid or expired media token';
+/** HLS/MP4 outputs: readable without a token only while the video itself is publicly visible. */
+const VIDEO_PLAYBACK_KEY = /^videos\/([0-9a-fA-F-]{36})\/(?:hls|mp4)\//;
+const PUBLIC_CHECK_TTL_MS = 5_000;
+const PUBLIC_CHECK_MAX_ENTRIES = 2_000;
 
 /** Keys that are never served without a signed token. */
 export function requiresToken(key: string): boolean {
@@ -62,7 +68,31 @@ export class LocalStorageController {
   constructor(
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
     private readonly config: AppConfigService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  private readonly publicChecks = new Map<string, { value: boolean; until: number }>();
+
+  /** Short-lived cache so a burst of segment requests costs one query; a visibility change applies within seconds. */
+  private async isPublicVideo(videoId: string): Promise<boolean> {
+    const now = Date.now();
+    const cached = this.publicChecks.get(videoId);
+    if (cached && cached.until > now) return cached.value;
+    const row = await this.prisma.video.findFirst({
+      where: {
+        id: videoId,
+        deletedAt: null,
+        visibility: Visibility.PUBLIC,
+        publishedAt: { not: null },
+        moderationStatus: ModerationStatus.ACTIVE,
+        author: { isPrivate: false },
+      },
+      select: { id: true },
+    });
+    if (this.publicChecks.size >= PUBLIC_CHECK_MAX_ENTRIES) this.publicChecks.clear();
+    this.publicChecks.set(videoId, { value: row !== null, until: now + PUBLIC_CHECK_TTL_MS });
+    return row !== null;
+  }
 
   @Public()
   @SkipThrottle()
@@ -137,6 +167,10 @@ export class LocalStorageController {
     const query = req.query as Record<string, unknown>;
     const hasToken =
       query.sig !== undefined || query.exp !== undefined || query.prefix !== undefined;
+
+    const playback = VIDEO_PLAYBACK_KEY.exec(key);
+    if (!hasToken && playback && !(await this.isPublicVideo(playback[1]!)))
+      throw ApiException.forbidden(FORBIDDEN_MESSAGE);
 
     let tokenQuery: string | null = null;
     let tokenExpiresAt: Date | null = null;

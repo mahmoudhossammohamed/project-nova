@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
-import { MediaAssetStatus } from '../src/generated/prisma/client';
+import { MediaAssetStatus, ProcessingStatus, Visibility } from '../src/generated/prisma/client';
 import { createB1App, localPath, STORAGE_ROOT, type B1App } from './helpers/b1-app';
 import { auth, createLoggedInUser } from './helpers/factories';
 import { resetDb } from './helpers/test-app';
@@ -264,6 +264,31 @@ describe('Uploads and local storage adapter (e2e)', () => {
       const source = 'videos/abc/source.mp4';
       await ctx.disk.put({ key: source, body: Buffer.alloc(10), contentType: 'video/mp4' });
       await ctx.http.get(`${API}/media/${source}`).expect(403);
+    });
+
+    it('serves HLS/MP4 of non-public videos only with a token', async () => {
+      const { user } = await createLoggedInUser(ctx);
+      const make = (visibility: Visibility, publishedAt: Date | null) =>
+        ctx.prisma.video.create({
+          data: {
+            authorId: user.id,
+            visibility,
+            publishedAt,
+            processingStatus: ProcessingStatus.READY,
+          },
+        });
+      const pub = await make(Visibility.PUBLIC, new Date());
+      const priv = await make(Visibility.PRIVATE, new Date());
+      const draft = await make(Visibility.PUBLIC, null);
+      const seg = (id: string) => `videos/${id}/hls/seg0.ts`;
+      for (const v of [pub, priv, draft]) {
+        await ctx.disk.put({ key: seg(v.id), body: Buffer.alloc(5), contentType: 'video/mp2t' });
+      }
+      await ctx.http.get(`${API}/media/${seg(pub.id)}`).expect(200);
+      await ctx.http.get(`${API}/media/${seg(priv.id)}`).expect(403);
+      await ctx.http.get(`${API}/media/${seg(draft.id)}`).expect(403);
+      const signed = await ctx.disk.createReadUrl(seg(priv.id), { expiresInSeconds: 60 });
+      await ctx.http.get(localPath(signed)).expect(200);
     });
 
     it('prefix tokens unlock the tree and playlists keep the token on relative URLs', async () => {
