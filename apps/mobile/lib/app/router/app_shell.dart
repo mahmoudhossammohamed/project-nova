@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/features/inbox/inbox_providers.dart';
+import 'package:nova_app/features/push/push_service.dart';
 
 /// Maps the bottom bar's five destinations to the shell's four branches.
 ///
@@ -45,6 +46,10 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Realtime connection and push registration follow the session.
+    ref
+      ..watch(realtimeLifecycleProvider)
+      ..watch(pushLifecycleProvider);
     final currentIndex = navigationShell.currentIndex;
 
     return PopScope(
