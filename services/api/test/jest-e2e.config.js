@@ -6,18 +6,15 @@ module.exports = {
   testRegex: '.*\\.e2e-spec\\.ts$',
   moduleFileExtensions: ['js', 'json', 'ts'],
   transform: {
-    '^.+\\.ts$': [
-      'ts-jest',
-      { tsconfig: '<rootDir>/tsconfig.jest.json', diagnostics: false },
-    ],
+    '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.jest.json', diagnostics: false }],
   },
   moduleNameMapper: {
     '^@nova/shared-contracts$': '<rootDir>/../../packages/shared-contracts/src/index.ts',
     '^@nova/storage$': '<rootDir>/../../packages/storage/src/index.ts',
   },
+  globalSetup: '<rootDir>/test/global-setup.js',
   setupFiles: ['<rootDir>/test/setup-e2e-env.ts'],
   testEnvironment: 'node',
   testTimeout: 30000,
   maxWorkers: 1,
-  forceExit: true,
 };
