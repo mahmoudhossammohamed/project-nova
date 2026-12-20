@@ -21,12 +21,12 @@ Read `AGENTS.md`, `docs/ARCHITECTURE.md` and `docs/PROJECT_STATUS.md` first.
 
 ## Quality gates (must pass before review)
 
-| Area | Commands |
-| --- | --- |
-| Everything JS/TS | `npm run format:check && npm run lint && npm run build && npm test` |
-| API e2e | `npm run test:e2e -w @nova/api` (needs Postgres + Redis from `docker compose up -d`) |
-| Mobile | `cd apps/mobile && dart format --set-exit-if-changed . && flutter analyze && flutter test` |
-| Compose | `docker compose config -q` |
+| Area             | Commands                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| Everything JS/TS | `npm run format:check && npm run lint && npm run build && npm test`                        |
+| API e2e          | `npm run test:e2e -w @nova/api` (needs Postgres + Redis from `docker compose up -d`)       |
+| Mobile           | `cd apps/mobile && dart format --set-exit-if-changed . && flutter analyze && flutter test` |
+| Compose          | `docker compose config -q`                                                                 |
 
 CI (`.github/workflows`) runs the same checks. Do not disable or skip failing tests to get green – fix the cause.
 

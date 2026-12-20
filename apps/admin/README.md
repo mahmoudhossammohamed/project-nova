@@ -24,14 +24,14 @@ The API must be running (`npm run start:dev -w @nova/api`, default `http://local
 staff account – create the first administrator with `npm run prisma:seed -w @nova/api` (see root
 `.env.example`: `SEED_ADMIN_*`). Regular users cannot sign in to the dashboard.
 
-| Script | Purpose |
-| --- | --- |
-| `npm run dev -w @nova/admin` | dev server on port 3001 (builds `@nova/shared-contracts` first if stale) |
-| `npm run build -w @nova/admin` / `start` | production build / server |
-| `npm run lint` | ESLint (flat) + Prettier check |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest + Testing Library (jsdom; `fetch` and modules are mocked – no network) |
-| `npm run format` | Prettier write |
+| Script                                   | Purpose                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev -w @nova/admin`             | dev server on port 3001 (builds `@nova/shared-contracts` first if stale)      |
+| `npm run build -w @nova/admin` / `start` | production build / server                                                     |
+| `npm run lint`                           | ESLint (flat) + Prettier check                                                |
+| `npm run typecheck`                      | `tsc --noEmit`                                                                |
+| `npm test`                               | Vitest + Testing Library (jsdom; `fetch` and modules are mocked – no network) |
+| `npm run format`                         | Prettier write                                                                |
 
 Set `NEXT_OUTPUT=standalone` at build time for a self-contained Docker image
 (`.next/standalone/apps/admin/server.js`, honours `PORT`/`HOSTNAME`).
@@ -41,16 +41,16 @@ Set `NEXT_OUTPUT=standalone` at build time for a self-contained Docker image
 Validated at first use by `src/lib/env.ts`; the server answers `500 Service misconfigured` (and logs the
 problems, never the secret) instead of running with a bad configuration.
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `API_BASE_URL` | yes | API origin **without** `/api/v1`, e.g. `http://localhost:3000`. Server-side only. |
-| `ADMIN_SESSION_SECRET` | yes | ≥ 32 chars. Derives the AES-256-GCM key (JWE `dir`) that encrypts the session cookie. In `NODE_ENV=production` placeholders (`change-me`, `dev-only`, `example`, …) and short secrets are **refused**. Rotating it signs everybody out. |
-| `NEXT_PUBLIC_APP_NAME` | no | Product name in the UI (default `PROJECT_NOVA`). |
-| `ADMIN_MEDIA_ORIGINS` | no | Extra origins (comma separated) for HLS segments/thumbnails (CDN/S3). The API origin is always allowed in the CSP `media-src`/`img-src`. |
-| `ADMIN_ALLOWED_ORIGINS` | no | Extra public host names accepted by the CSRF origin check and Server Actions (reverse proxy with another `Host`). Needed at build time too. |
-| `ADMIN_IDLE_TIMEOUT_MINUTES` | no | Sliding idle expiry (default 30). |
-| `ADMIN_SESSION_MAX_HOURS` | no | Absolute session lifetime (default 12). |
-| `ADMIN_COOKIE_SECURE` | no | `false` disables the Secure/`__Host-` cookie for plain-HTTP staging. Always secure in production unless explicitly overridden. |
+| Variable                     | Required | Description                                                                                                                                                                                                                             |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_BASE_URL`               | yes      | API origin **without** `/api/v1`, e.g. `http://localhost:3000`. Server-side only.                                                                                                                                                       |
+| `ADMIN_SESSION_SECRET`       | yes      | ≥ 32 chars. Derives the AES-256-GCM key (JWE `dir`) that encrypts the session cookie. In `NODE_ENV=production` placeholders (`change-me`, `dev-only`, `example`, …) and short secrets are **refused**. Rotating it signs everybody out. |
+| `NEXT_PUBLIC_APP_NAME`       | no       | Product name in the UI (default `PROJECT_NOVA`).                                                                                                                                                                                        |
+| `ADMIN_MEDIA_ORIGINS`        | no       | Extra origins (comma separated) for HLS segments/thumbnails (CDN/S3). The API origin is always allowed in the CSP `media-src`/`img-src`.                                                                                                |
+| `ADMIN_ALLOWED_ORIGINS`      | no       | Extra public host names accepted by the CSRF origin check and Server Actions (reverse proxy with another `Host`). Needed at build time too.                                                                                             |
+| `ADMIN_IDLE_TIMEOUT_MINUTES` | no       | Sliding idle expiry (default 30).                                                                                                                                                                                                       |
+| `ADMIN_SESSION_MAX_HOURS`    | no       | Absolute session lifetime (default 12).                                                                                                                                                                                                 |
+| `ADMIN_COOKIE_SECURE`        | no       | `false` disables the Secure/`__Host-` cookie for plain-HTTP staging. Always secure in production unless explicitly overridden.                                                                                                          |
 
 ## Architecture
 

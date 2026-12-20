@@ -31,15 +31,15 @@ merely generating code.
 
 ## Repository map
 
-| Path | Purpose |
-| --- | --- |
-| `apps/mobile` | Flutter app (Riverpod, GoRouter, Dio, Freezed) |
-| `apps/admin` | Next.js admin dashboard |
-| `services/api` | NestJS API + Socket.IO gateway + Prisma schema/migrations |
-| `services/video-worker` | BullMQ + FFmpeg processing worker |
+| Path                        | Purpose                                                                |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `apps/mobile`               | Flutter app (Riverpod, GoRouter, Dio, Freezed)                         |
+| `apps/admin`                | Next.js admin dashboard                                                |
+| `services/api`              | NestJS API + Socket.IO gateway + Prisma schema/migrations              |
+| `services/video-worker`     | BullMQ + FFmpeg processing worker                                      |
 | `packages/shared-contracts` | Shared TypeScript constants/types (queues, socket events, error codes) |
-| `infrastructure/*` | Docker, DB, deployment, monitoring assets |
-| `docs/*` | Documentation (start at `docs/PROJECT_STATUS.md`) |
+| `infrastructure/*`          | Docker, DB, deployment, monitoring assets                              |
+| `docs/*`                    | Documentation (start at `docs/PROJECT_STATUS.md`)                      |
 
 ## Working agreements
 

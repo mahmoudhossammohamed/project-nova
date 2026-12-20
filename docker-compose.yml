@@ -33,12 +33,12 @@ x-api-env: &api-env
   S3_BUCKET: ${S3_BUCKET:-nova-media}
   S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-novas3key}
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-novas3secret-dev}
-  S3_FORCE_PATH_STYLE: "true"
+  S3_FORCE_PATH_STYLE: 'true'
   MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
   MAIL_FROM: ${MAIL_FROM:-PROJECT_NOVA <no-reply@nova.local>}
   SMTP_HOST: mailpit
   SMTP_PORT: 1025
-  SMTP_SECURE: "false"
+  SMTP_SECURE: 'false'
 
 services:
   postgres:
@@ -49,12 +49,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nova_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-nova}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - nova_postgres:/var/lib/postgresql/data
       - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 5s
       timeout: 5s
       retries: 20
@@ -62,13 +62,13 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
     ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
       - nova_redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -76,7 +76,7 @@ services:
   # Optional S3-compatible object store for local development (profile "s3").
   # (MinIO's public images are discontinued; SeaweedFS exposes a SigV4/presigned-URL capable S3 API.)
   seaweedfs:
-    profiles: ["s3"]
+    profiles: ['s3']
     image: chrislusf/seaweedfs:latest
     restart: unless-stopped
     environment:
@@ -89,17 +89,17 @@ services:
         printf '{"identities":[{"name":"nova","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY" > /tmp/s3.json
         exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=256
     ports:
-      - "127.0.0.1:${S3_PORT:-8333}:8333"
+      - '127.0.0.1:${S3_PORT:-8333}:8333'
     volumes:
       - nova_s3:/data
 
   # One-shot: creates the media bucket via the S3 API (curl's built-in SigV4 signing).
   s3-setup:
-    profiles: ["s3"]
+    profiles: ['s3']
     image: curlimages/curl:latest
     depends_on:
       - seaweedfs
-    restart: "no"
+    restart: 'no'
     environment:
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-novas3key}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-novas3secret-dev}
@@ -119,10 +119,10 @@ services:
     image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
     healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
+      test: ['CMD', '/mailpit', 'readyz']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -130,7 +130,7 @@ services:
   # ── application services (profile "app") ───────────────────────────────
 
   migrate:
-    profiles: ["app"]
+    profiles: ['app']
     build:
       context: .
       dockerfile: services/api/Dockerfile
@@ -140,10 +140,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    restart: "no"
+    restart: 'no'
 
   api:
-    profiles: ["app"]
+    profiles: ['app']
     build:
       context: .
       dockerfile: services/api/Dockerfile
@@ -152,7 +152,7 @@ services:
     environment:
       <<: *api-env
     ports:
-      - "${API_PORT:-3000}:3000"
+      - '${API_PORT:-3000}:3000'
     depends_on:
       postgres:
         condition: service_healthy
@@ -163,14 +163,20 @@ services:
     volumes:
       - nova_media:/data/media
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
 
   video-worker:
-    profiles: ["app"]
+    profiles: ['app']
     build:
       context: .
       dockerfile: services/video-worker/Dockerfile
@@ -193,7 +199,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-nova-media}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-novas3key}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-novas3secret-dev}
-      S3_FORCE_PATH_STYLE: "true"
+      S3_FORCE_PATH_STYLE: 'true'
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
     volumes:
       - nova_media:/data/media
@@ -204,7 +210,7 @@ services:
         condition: service_healthy
 
   admin:
-    profiles: ["app"]
+    profiles: ['app']
     build:
       context: .
       dockerfile: apps/admin/Dockerfile
@@ -216,7 +222,7 @@ services:
       ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-local-compose-admin-session-key-0123456789abcdef}
       NEXT_PUBLIC_APP_NAME: ${APP_NAME:-PROJECT_NOVA}
     ports:
-      - "${ADMIN_PORT:-3001}:3001"
+      - '${ADMIN_PORT:-3001}:3001'
     depends_on:
       api:
         condition: service_healthy
