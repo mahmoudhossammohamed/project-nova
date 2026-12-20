@@ -10,14 +10,7 @@ import {
   Res,
   HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiExcludeEndpoint,
-  ApiOkResponse,
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ErrorCode, isPrivateKey } from '@nova/shared-contracts';
 import {
   appendQueryToPlaylist,
