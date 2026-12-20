@@ -12,8 +12,11 @@
 // to the installed Prisma major; the models and enums are the contract.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // The API is compiled by tsc to CommonJS (Nest 12 ESM packages are consumed through require(esm)).
+  moduleFormat        = "cjs"
+  importFileExtension = ""
 }
 
 datasource db {
@@ -40,6 +43,7 @@ enum UserStatus {
 enum AuthTokenType {
   EMAIL_VERIFICATION
   PASSWORD_RESET
+  EMAIL_CHANGE
 }
 
 enum Visibility {
@@ -366,6 +370,7 @@ model AuthToken {
   userId    String        @db.Uuid
   type      AuthTokenType
   tokenHash String        @unique
+  newEmail  String? // EMAIL_CHANGE only: the address that becomes primary once the token is confirmed
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime      @default(now())

@@ -1,0 +1,79 @@
+import { VersioningType, type INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
+import { AppConfigService } from './config';
+import { SWAGGER_PATH, setupSwagger } from './common/swagger';
+
+/** Routes served without the `/api` prefix and without a version (infrastructure probes). */
+export const UNPREFIXED_ROUTES = ['health/live', 'health/ready'];
+
+const baseHelmet = helmet({
+  // The API only serves JSON and media; a strict CSP is safe. Media may be embedded cross-origin.
+  contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+});
+
+const swaggerHelmet = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'https:'],
+      frameAncestors: ["'none'"],
+    },
+  },
+});
+
+/**
+ * Applies everything that is not module wiring: logger, security headers, CORS allow-list, proxy trust,
+ * body limits, prefix/versioning, shutdown hooks and Swagger. Shared by `main.ts`, the e2e tests and the
+ * OpenAPI export so all of them see identical routes.
+ */
+export function configureApp(
+  app: NestExpressApplication,
+  options: { swagger?: boolean } = {},
+): void {
+  const config = app.get(AppConfigService);
+
+  app.useLogger(app.get(Logger));
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+
+  app.useBodyParser('json', { limit: config.bodyLimit });
+  app.useBodyParser('urlencoded', { limit: config.bodyLimit, extended: false });
+
+  app.use((req: { path: string }, res: unknown, next: () => void) => {
+    const handler = req.path.startsWith(`/${SWAGGER_PATH}`) ? swaggerHelmet : baseHelmet;
+    (handler as unknown as (...args: unknown[]) => void)(req, res, next);
+  });
+
+  const allowed = new Set(config.corsOrigins);
+  app.enableCors({
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      // Requests without an Origin header (mobile apps, curl, server-to-server) are not CORS requests.
+      callback(null, !origin || allowed.has(origin));
+    },
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      'Accept',
+      'Accept-Language',
+      'X-Request-Id',
+      'Range',
+    ],
+    exposedHeaders: ['X-Request-Id', 'Retry-After', 'Content-Range', 'Accept-Ranges'],
+    maxAge: 600,
+  });
+
+  app.setGlobalPrefix('api', { exclude: UNPREFIXED_ROUTES });
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  app.enableShutdownHooks();
+
+  if (options.swagger ?? config.swaggerEnabled) setupSwagger(app as INestApplication);
+}

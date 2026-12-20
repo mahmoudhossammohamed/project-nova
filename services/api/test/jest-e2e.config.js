@@ -1,0 +1,23 @@
+/** End-to-end tests: real PostgreSQL (`nova_api_test`) + Redis (DB 2). Run with `npm run test:e2e`. */
+/** @type {import('jest').Config} */
+module.exports = {
+  rootDir: '..',
+  roots: ['<rootDir>/test', '<rootDir>/src'],
+  testRegex: '.*\\.e2e-spec\\.ts$',
+  moduleFileExtensions: ['js', 'json', 'ts'],
+  transform: {
+    '^.+\\.ts$': [
+      'ts-jest',
+      { tsconfig: '<rootDir>/tsconfig.jest.json', diagnostics: false },
+    ],
+  },
+  moduleNameMapper: {
+    '^@nova/shared-contracts$': '<rootDir>/../../packages/shared-contracts/src/index.ts',
+    '^@nova/storage$': '<rootDir>/../../packages/storage/src/index.ts',
+  },
+  setupFiles: ['<rootDir>/test/setup-e2e-env.ts'],
+  testEnvironment: 'node',
+  testTimeout: 30000,
+  maxWorkers: 1,
+  forceExit: true,
+};
