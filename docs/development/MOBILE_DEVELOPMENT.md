@@ -21,23 +21,23 @@ lib/
   shared/     contract view models used by several features
 ```
 
-| Layer          | Contains                                                                                | Depends on |
-| -------------- | --------------------------------------------------------------------------------------- | ---------- |
-| `presentation` | screens, widgets, Riverpod controllers (`Notifier`/`AsyncNotifier`)                      | domain, core |
+| Layer          | Contains                                                                                 | Depends on                  |
+| -------------- | ---------------------------------------------------------------------------------------- | --------------------------- |
+| `presentation` | screens, widgets, Riverpod controllers (`Notifier`/`AsyncNotifier`)                      | domain, core                |
 | `domain`       | entities/value objects, **repository interfaces**, use cases (only where they add logic) | pure Dart (+ shared models) |
-| `data`         | remote data sources (call `ApiClient`), DTO parsing, repository implementations          | domain, core/network |
+| `data`         | remote data sources (call `ApiClient`), DTO parsing, repository implementations          | domain, core/network        |
 
 Rules:
 
-* Widgets never call `ApiClient` – they watch a controller that uses a repository.
-* Errors travel as `AppFailure` (never raw `DioException`); the API client maps everything.
-* Providers are hand-written (`Provider`, `NotifierProvider`, `AsyncNotifierProvider`); no `riverpod_generator`.
+- Widgets never call `ApiClient` – they watch a controller that uses a repository.
+- Errors travel as `AppFailure` (never raw `DioException`); the API client maps everything.
+- Providers are hand-written (`Provider`, `NotifierProvider`, `AsyncNotifierProvider`); no `riverpod_generator`.
   `flutter_riverpod` is pinned to **2.6.x** (3.x is not compatible with the pinned SDK yet; mind the API:
   there is no `ref.mounted`).
-* DTOs and entities with JSON are `@freezed` + `@JsonSerializable` (**Freezed 3**: `abstract class X with _$X`).
-* One public type per file where practical; every public member has a dartdoc (`public_member_api_docs` is not
+- DTOs and entities with JSON are `@freezed` + `@JsonSerializable` (**Freezed 3**: `abstract class X with _$X`).
+- One public type per file where practical; every public member has a dartdoc (`public_member_api_docs` is not
   enforced, but the foundation is fully documented – keep it that way).
-* **Provider-cycle rule:** `tokenManagerProvider` owns the refresh call and builds a *session-less*
+- **Provider-cycle rule:** `tokenManagerProvider` owns the refresh call and builds a _session-less_
   `ApiClient.withoutSession(...)` (no bearer/refresh interceptors). Never make `tokenManagerProvider` (or
   anything it reads) depend on `apiClientProvider` – it creates a cycle that Riverpod only reports in debug builds.
 
@@ -50,41 +50,41 @@ not committing them: no noisy diffs/merge conflicts; the cost is one documented 
 
 ## 2. Bootstrapping and app shell
 
-* `lib/main.dart` → `bootstrap({crashReporter, overrides})` (`app/bootstrap.dart`): initialises bindings and
+- `lib/main.dart` → `bootstrap({crashReporter, overrides})` (`app/bootstrap.dart`): initialises bindings and
   preferences, installs `FlutterError.onError` / `PlatformDispatcher.onError` / a `runZonedGuarded` zone that forward
   to the pluggable `CrashReporter` (default `NoopCrashReporter`; pass a real implementation as
   `bootstrap(crashReporter: …)` from `main.dart`), registers the font licences, then runs `NovaApp` inside a
   `ProviderScope`. Tests build the same tree with `overrides`.
-* `NovaApp` wires theme (light/dark + persisted `ThemeMode`), locale (system/en/ar, persisted), the `GoRouter`, and
+- `NovaApp` wires theme (light/dark + persisted `ThemeMode`), locale (system/en/ar, persisted), the `GoRouter`, and
   the font family chosen by locale.
-* On launch the session is restored from secure storage (`AuthController.build`), `GET /config` is loaded in
+- On launch the session is restored from secure storage (`AuthController.build`), `GET /config` is loaded in
   parallel (`runtimeConfigProvider`; failure ⇒ safe defaults in `featureFlagsProvider`).
-* `AppShell` hosts the five-destination `NovaBottomBar` and the `OfflineBannerScope`; the verify-email reminder
+- `AppShell` hosts the five-destination `NovaBottomBar` and the `OfflineBannerScope`; the verify-email reminder
   (`VerifyEmailBanner`) is shown on Profile and Settings.
 
 ## 3. Networking (`core/network`, `core/errors`)
 
-* **`ApiClient`** (Dio): base URL `AppConfig.apiBaseUrl` + `/api/v1`, connect/receive timeouts, headers
+- **`ApiClient`** (Dio): base URL `AppConfig.apiBaseUrl` + `/api/v1`, connect/receive timeouts, headers
   `Accept-Language` (active locale), `x-request-id` (UUID per request; the server echoes it in error envelopes, and
   `ErrorState` shows the id as "support reference"). Methods: `get/post/put/patch/delete` return the decoded JSON
   (`Object?`); use `parseJson(body, X.fromJson)` / `CursorPage.fromJson` to decode. `authenticated: false` for
   public calls (login, register, config, …).
-* **Auth interceptor**: adds `Authorization: Bearer`. On `401` it performs **one single-flight refresh**: the first
+- **Auth interceptor**: adds `Authorization: Bearer`. On `401` it performs **one single-flight refresh**: the first
   failing request calls `POST /auth/refresh` (refresh tokens rotate and are single-use), concurrent 401s wait for
   that same future, then every request is retried once with the new token (`extra['nova.retried']` prevents loops;
   requests that were already sent with an older token just pick up the current one).
-  * Refresh rejected (4xx) ⇒ `SessionEvent.expired` ⇒ session wiped ⇒ router redirects to login with a notice.
-  * Refresh failed because of offline/timeout/5xx ⇒ session **kept**, the original call fails with that failure.
-* **Error mapping** (`error_mapper.dart`): API envelope `{statusCode, code, message, details, requestId, …}` and
+  - Refresh rejected (4xx) ⇒ `SessionEvent.expired` ⇒ session wiped ⇒ router redirects to login with a notice.
+  - Refresh failed because of offline/timeout/5xx ⇒ session **kept**, the original call fails with that failure.
+- **Error mapping** (`error_mapper.dart`): API envelope `{statusCode, code, message, details, requestId, …}` and
   transport errors → sealed `AppFailure`: `OfflineFailure`, `TimeoutFailure`, `ValidationFailure(fieldErrors)`,
   `UnauthorizedFailure`, `ForbiddenFailure` (with `ACCOUNT_SUSPENDED`/`ACCOUNT_BANNED` codes), `NotFoundFailure`,
   `ConflictFailure`, `RateLimitedFailure(retryAfter)`, `ServerFailure`, `UnknownFailure`. Codes are in
   `core/errors/api_error_codes.dart` (mirror of `packages/shared-contracts`).
-* **Messages**: `failure.localizedMessage(context.l10n)`; known codes have client-side translations, so users never
+- **Messages**: `failure.localizedMessage(context.l10n)`; known codes have client-side translations, so users never
   see raw English server strings except for unrecognised forbidden/conflict business rules.
-* **Restricted accounts**: a `403 ACCOUNT_SUSPENDED/BANNED` triggers a `/me` refresh; the router then confines the
+- **Restricted accounts**: a `403 ACCOUNT_SUSPENDED/BANNED` triggers a `/me` refresh; the router then confines the
   user to `/account-restricted` (sign out / delete account only).
-* **Logging**: `AppLogger`, debug builds only; the interceptors log method, path, status, latency and request id –
+- **Logging**: `AppLogger`, debug builds only; the interceptors log method, path, status, latency and request id –
   **never** headers/bodies/tokens.
 
 ### Secure storage and session
@@ -97,30 +97,30 @@ keeps the local session if that fails; single-device `logout` always clears loca
 
 ## 4. Routing and deep links (`core/routing`, `app/router`)
 
-* Paths are constants in `AppRoutes`; **never** use string literals in `context.go/push`. Helpers:
+- Paths are constants in `AppRoutes`; **never** use string literals in `context.go/push`. Helpers:
   `AppRoutes.user('ada')`, `.video(id)`, `.project(id)`, `.withReturn(path, from)`.
-* `routerProvider` (GoRouter) uses a `refreshListenable` bumped by auth-state and onboarding-flag changes; the
+- `routerProvider` (GoRouter) uses a `refreshListenable` bumped by auth-state and onboarding-flag changes; the
   single top-level `redirect` first maps external links (`DeepLinkMapper`), then applies `auth_redirect.dart`
   (`resolveAuthRedirect`, unit-tested as a pure function):
   splash while the session is `unknown` → onboarding (first run) → login (remembers `from=`) → app; authenticated
   users are bounced away from auth screens; restricted accounts are confined.
-* **Shell**: `StatefulShellRoute.indexedStack` with **four** branches (Home, Discover, Inbox, Profile) so every tab
+- **Shell**: `StatefulShellRoute.indexedStack` with **four** branches (Home, Discover, Inbox, Profile) so every tab
   keeps its stack and scroll position. The bar shows **five** destinations: the centre **Create** action opens
-  `/create` as a full-screen modal route (`fullscreenDialog`) pushed *above* the shell, so closing it returns to the
+  `/create` as a full-screen modal route (`fullscreenDialog`) pushed _above_ the shell, so closing it returns to the
   previous tab with its state intact. (Deliberate deviation from "5 branches": Create is an action, not a tab body.)
   Re-tapping the active tab pops it to its root.
-* Top-level routes above the shell: `/create`, `/settings` (+ `/settings/delete-account`,
+- Top-level routes above the shell: `/create`, `/settings` (+ `/settings/delete-account`,
   `/settings/design-gallery` in debug builds), `/u/:username`, `/v/:id`, `/p/:id`, `/account-restricted`,
   `/not-found`. The deep-link targets are placeholders (`DeepLinkPlaceholderScreen`) until the profile/video/project
   waves replace the builder in `app_router.dart` – the route paths and parameters stay.
-* **Deep links**: `DeepLinkMapper` turns `https://<host>/u/ada`, `nova://u/ada`, `…/v/<id>`, `…/p/<id>`,
+- **Deep links**: `DeepLinkMapper` turns `https://<host>/u/ada`, `nova://u/ada`, `…/v/<id>`, `…/p/<id>`,
   `…/reset-password?token=…`, `…/verify-email?token=…` into those locations (custom scheme: the URI host is the
   first path segment; unknown links → `/not-found`). Scheme = `APP_DEEP_LINK_SCHEME`.
-  *Native registration* – Android `intent-filter`s (App Links, `assetlinks.json`) and iOS associated domains / URL
+  _Native registration_ – Android `intent-filter`s (App Links, `assetlinks.json`) and iOS associated domains / URL
   types – needs the final production domain and signing identities and is handled in the store-prep task; until
   then the custom scheme and in-app links are testable with `adb shell am start -a android.intent.action.VIEW -d
-  "nova://u/ada"` after adding the filter locally.
-* Add a route: constant in `AppRoutes` → `GoRoute` in `app_router.dart` (tab roots go into the matching
+"nova://u/ada"` after adding the filter locally.
+- Add a route: constant in `AppRoutes` → `GoRoute` in `app_router.dart` (tab roots go into the matching
   `StatefulShellBranch`) → router test in `test/app/app_router_test.dart`.
 
 ## 5. Design system and theming (`core/theme`, `core/design_system`)
@@ -144,60 +144,60 @@ other family is the fallback so mixed text renders correctly.
 
 **Components** (barrel `core/design_system/design_system.dart`; each has dartdoc and widget tests):
 
-| Widget | Notes |
-| ------ | ----- |
-| `NovaButton` | `variant` primary/secondary/ghost/destructive, `isLoading` (keeps label for screen readers, announces "Loading…"), `icon`, `expand`; `onPressed == null` ⇒ disabled; ≥ 48 dp |
-| `NovaTextField` | label, helper/`errorText`, `validator`, `obscureText` with visibility toggle, `autofillHints`, `textInputAction`, a11y labels |
-| `NovaCard`, `NovaChip`, `NovaTag` | surface, selectable chip, small tag |
-| `NovaAvatar` | network image → initials fallback; `isVerified` badge with a spoken label |
-| `NovaBottomBar` | 5 destinations (`NovaDestination`), prominent centre Create, `inboxBadgeCount`, RTL-aware |
-| `NovaShimmer`, `NovaSkeleton*` | loaders without extra packages (use `pump(Duration)` in tests – they animate forever) |
-| `EmptyState`, `ErrorState` | `ErrorState(failure:, onRetry:)` maps failures to copy and shows the support reference |
-| `OfflineBanner`, `OfflineBannerView`, `OfflineBannerScope` | driven by `isOnlineProvider` |
-| `NovaBanner` | inline status; `NovaBanner.failure(context, failure, onRetry:)` |
-| `NovaSnack`, `showNovaDialog`, `showNovaConfirmDialog`, `showNovaMessageDialog`, `showNovaBottomSheet` | feedback helpers (`context:` is a named parameter) |
-| `NovaNetworkImage` | placeholder/error handling, decode-size aware |
-| `MaxContentWidth`, `WindowSize` | breakpoints and centred max-width column for tablets |
-| `PagedListView<T>` | list for `PagedState<T>` (skeleton, refresh, footer spinner/retry, end-of-list) |
-| `VideoThumbnailCard` | aspect-ratio-safe cover, duration badge, view count |
-| `VideoActionRail` | like/comment/save/share with counts; pass `isLiked`/`likeCount` from optimistic state; semantics labels use compact counts |
-| `VideoCreatorOverlay` | avatar, @username, follow button, caption with `#hashtag`/`@mention` tap callbacks, sound line, expand/collapse |
-| `VideoProgressBar` | seek bar (drag + accessibility increase/decrease), no player dependency |
-| `FullScreenVideoFrame` | fits any video size into the viewport: portrait fills (`cover`, no stretching), landscape letterboxes |
+| Widget                                                                                                 | Notes                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NovaButton`                                                                                           | `variant` primary/secondary/ghost/destructive, `isLoading` (keeps label for screen readers, announces "Loading…"), `icon`, `expand`; `onPressed == null` ⇒ disabled; ≥ 48 dp |
+| `NovaTextField`                                                                                        | label, helper/`errorText`, `validator`, `obscureText` with visibility toggle, `autofillHints`, `textInputAction`, a11y labels                                                |
+| `NovaCard`, `NovaChip`, `NovaTag`                                                                      | surface, selectable chip, small tag                                                                                                                                          |
+| `NovaAvatar`                                                                                           | network image → initials fallback; `isVerified` badge with a spoken label                                                                                                    |
+| `NovaBottomBar`                                                                                        | 5 destinations (`NovaDestination`), prominent centre Create, `inboxBadgeCount`, RTL-aware                                                                                    |
+| `NovaShimmer`, `NovaSkeleton*`                                                                         | loaders without extra packages (use `pump(Duration)` in tests – they animate forever)                                                                                        |
+| `EmptyState`, `ErrorState`                                                                             | `ErrorState(failure:, onRetry:)` maps failures to copy and shows the support reference                                                                                       |
+| `OfflineBanner`, `OfflineBannerView`, `OfflineBannerScope`                                             | driven by `isOnlineProvider`                                                                                                                                                 |
+| `NovaBanner`                                                                                           | inline status; `NovaBanner.failure(context, failure, onRetry:)`                                                                                                              |
+| `NovaSnack`, `showNovaDialog`, `showNovaConfirmDialog`, `showNovaMessageDialog`, `showNovaBottomSheet` | feedback helpers (`context:` is a named parameter)                                                                                                                           |
+| `NovaNetworkImage`                                                                                     | placeholder/error handling, decode-size aware                                                                                                                                |
+| `MaxContentWidth`, `WindowSize`                                                                        | breakpoints and centred max-width column for tablets                                                                                                                         |
+| `PagedListView<T>`                                                                                     | list for `PagedState<T>` (skeleton, refresh, footer spinner/retry, end-of-list)                                                                                              |
+| `VideoThumbnailCard`                                                                                   | aspect-ratio-safe cover, duration badge, view count                                                                                                                          |
+| `VideoActionRail`                                                                                      | like/comment/save/share with counts; pass `isLiked`/`likeCount` from optimistic state; semantics labels use compact counts                                                   |
+| `VideoCreatorOverlay`                                                                                  | avatar, @username, follow button, caption with `#hashtag`/`@mention` tap callbacks, sound line, expand/collapse                                                              |
+| `VideoProgressBar`                                                                                     | seek bar (drag + accessibility increase/decrease), no player dependency                                                                                                      |
+| `FullScreenVideoFrame`                                                                                 | fits any video size into the viewport: portrait fills (`cover`, no stretching), landscape letterboxes                                                                        |
 
 The **design gallery** (`Settings → Design gallery`, registered only when `kDebugMode`) renders all components;
 switch theme/language in Settings to review dark and RTL.
 
 ## 6. Internationalisation (`core/l10n`)
 
-* Source of truth: `lib/core/l10n/arb/app_en.arb` (template) and `app_ar.arb`. `flutter gen-l10n` (config in
+- Source of truth: `lib/core/l10n/arb/app_en.arb` (template) and `app_ar.arb`. `flutter gen-l10n` (config in
   `l10n.yaml`, output `lib/core/l10n/generated/`, class `AppLocalizations`) runs automatically on `pub get`, `run`
   and `test`.
-* Use `context.l10n.someKey` (extension in `core/l10n/l10n.dart`).
-* **Workflow for new text**: add the key to **both** ARB files (with `@key` metadata/placeholders in the English
+- Use `context.l10n.someKey` (extension in `core/l10n/l10n.dart`).
+- **Workflow for new text**: add the key to **both** ARB files (with `@key` metadata/placeholders in the English
   file) → run `flutter gen-l10n` → use it. `test/core/l10n/arb_parity_test.dart` fails when the files drift, when
   an Arabic string drops a placeholder, or when a plain ASCII `'` is used (it breaks ICU – write `’`).
-* Plurals/ICU for counts: `{count, plural, =0{…} one{…} two{…} few{…} many{…} other{…}}` (Arabic needs all
+- Plurals/ICU for counts: `{count, plural, =0{…} one{…} two{…} few{…} many{…} other{…}}` (Arabic needs all
   categories). Compact numbers: `formatCompactCount(1200)` → `1.2K` / `1.2 ألف` (Latin digits); relative times:
   `formatRelativeTime(l10n, dateTime)`; dates `formatDate`.
-* **RTL**: only directional geometry (`EdgeInsetsDirectional`, `AlignmentDirectional`, `PositionedDirectional`,
+- **RTL**: only directional geometry (`EdgeInsetsDirectional`, `AlignmentDirectional`, `PositionedDirectional`,
   `start/end`, `Icon(..., textDirection)`/`matchTextDirection` for arrows). Phone numbers, e-mails, usernames and
   URLs are forced LTR inside RTL text (see `settings_screen.dart` for the pattern).
-* Locale selection: system / English / العربية, persisted; unsupported system locales fall back to English
+- Locale selection: system / English / العربية, persisted; unsupported system locales fall back to English
   (`resolveSupportedLocale`). To add a language: new `app_xx.arb`, extend `supportedLocales`, add a font fallback if
   the script needs one, add it to the Settings picker and to the parity test.
 
 ## 7. Forms, validation and server errors
 
-* `Validators` (`core/utils/validators.dart`) return a `FieldIssue?` (pure, unit-tested: email ≤ 254, username 3–30
+- `Validators` (`core/utils/validators.dart`) return a `FieldIssue?` (pure, unit-tested: email ≤ 254, username 3–30
   of `a-z 0-9 . _` without a leading/trailing `.`/`_`, password 8–128 with letter + digit, display name ≤ 50 – the
   bounds mirror the API's DTO rules). `FormValidators(l10n)` maps issues to messages
   for `NovaTextField.validator`.
-* Mix `FormSubmission<T>` into a form `State`: `submit(() => …)` ignores double taps, exposes `isSubmitting`,
+- Mix `FormSubmission<T>` into a form `State`: `submit(() => …)` ignores double taps, exposes `isSubmitting`,
   `failure` and `serverError('email')` – bind the latter to `NovaTextField(errorText: …)` so contract validation
   details (`details: [{field, message}]`) appear under the right field. Remaining non-field failures go to
   `NovaBanner.failure`.
-* Screens set `autofillHints`, `textInputAction` (next/done) and submit on the keyboard action.
+- Screens set `autofillHints`, `textInputAction` (next/done) and submit on the keyboard action.
 
 ## 8. Pagination (`core/pagination`)
 
@@ -256,31 +256,31 @@ Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) 
 
 ## 10. Testing
 
-* Run: `flutter test -j 2` (≈ 400 tests, ~1 min, no device; `-j 2` is faster than more workers on small
+- Run: `flutter test -j 2` (≈ 370 tests, ~1 min, no device; `-j 2` is faster than more workers on small
   machines). Also required green: `dart format --set-exit-if-changed .` and `flutter analyze`.
   Use `eventually(() => condition)` from `test/support/harness.dart` instead of fixed sleeps for debounces/async.
-* **Contract conformance**: `FakeHttpAdapter` validates *every* request made in *any* test against
+- **Contract conformance**: `FakeHttpAdapter` validates _every_ request made in _any_ test against
   `packages/shared-contracts/openapi.json` (`test/support/openapi_contract.dart`: path/method, query params, body
   fields, required fields, types, enums); violations fail the test (opt out with `contractCheck: false`, only the
   transport test does). `test/contract/openapi_conformance_test.dart` additionally scans `lib/**` call sites for
   paths/methods/query keys and compares app enums (`ShareChannel`, `ReportReason`, …) and every `@JsonValue` to the
   spec. This replaced a path-constant registry refactor: it checks the code actually used, with no churn. Layout mirrors `lib/`; `test/support/` holds the harness.
-* **Harness** (`test/support/harness.dart`): `TestHarness.create({tokens, preferences, online, withDefaultRoutes})`
+- **Harness** (`test/support/harness.dart`): `TestHarness.create({tokens, preferences, online, withDefaultRoutes})`
   gives `overrides` (in-memory token store, fake connectivity, `FakeHttpAdapter`, fixed `PackageInfo`, in-memory
   `SharedPreferences`), `.app(child:, locale:, brightness:)`, `.container()`; helpers `pumpWrapped`, `signedInRoutes`.
   Stub HTTP with `h.http.onJson('GET', '/me', 200, meJson())`, `on(...)` (handlers, delays, offline via
   `FakeResponse.offline()`/`.apiError(status, code, …)`), `onSequence(...)`, and assert with `requestsTo(method, path)`.
   Fixtures: `meJson`, `tokensJson`, `authResponseJson`, `seededTokens`.
-* **No real network, no real secure storage, no real timers beyond `pump(Duration)`.**
-* Quirks worth knowing: semantics finders need `tester.ensureSemantics()`; shimmers/progress indicators never
+- **No real network, no real secure storage, no real timers beyond `pump(Duration)`.**
+- Quirks worth knowing: semantics finders need `tester.ensureSemantics()`; shimmers/progress indicators never
   settle (use `pump(Duration)`); go_router navigation is asynchronous (pump several 100 ms frames after a tap;
   read the location from `currentConfiguration.matches.last`); simulate deep links through the
   `flutter/navigation` channel (`pushRouteInformation`); `tester.getSize` ignores transforms, use `getRect`.
-* **Accessibility** (`test/a11y`): `labeledTapTargetGuideline`, `androidTapTargetGuideline`, `iOSTapTargetGuideline`
+- **Accessibility** (`test/a11y`): `labeledTapTargetGuideline`, `androidTapTargetGuideline`, `iOSTapTargetGuideline`
   for key screens in light/dark × en/ar. `textContrastGuideline` is a pixel heuristic that produces false results
   with bundled fonts/Arabic glyphs, so it runs on English variants only; **palette contrast is verified numerically**
   in `test/core/theme/theme_test.dart`.
-* **Optional smoke test against a running API** (`test/smoke/api_smoke_test.dart`, skipped by default; 3 tests):
+- **Optional smoke test against a running API** (`test/smoke/api_smoke_test.dart`, skipped by default; 3 tests):
   (1) auth lifecycle (register, `/me`, refresh rotation, logout, `/me/delete`); (2) creator journey: config,
   categories, draft + signed PUT upload + upload-complete, **real worker transcoding**, publish, feeds, like/save/
   share/comment, follow, conversation + REST message, notifications, search, settings, delete; (3) breadth over
@@ -314,15 +314,15 @@ Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) 
 
 ## 12. Known limitations / follow-ups
 
-* Native builds were never run (no Android SDK/Xcode/device). Release signing, App Links/associated domains
+- Native builds were never run (no Android SDK/Xcode/device). Release signing, App Links/associated domains
   verification, FCM, real crash reporter: see `docs/STORE_RELEASE.md` and `PUSH_NOTIFICATIONS.md`.
-* Push is a `NoopPushService` (no FCM); the realtime socket delivers in-app notifications.
-* A grid→viewer hand-off passes the loaded list via route `extra`; on a cold `/v/:id` deep link the viewer shows
+- Push is a `NoopPushService` (no FCM); the realtime socket delivers in-app notifications.
+- A grid→viewer hand-off passes the loaded list via route `extra`; on a cold `/v/:id` deep link the viewer shows
   that single video (no neighbours).
-* `ProfileView` has no `canMessage`; "Message" always tries `openConversationWithUser` and shows the server error.
-* `minAppVersion` gating from `GET /config` is not implemented.
-* The runtime config is loaded once at startup (no automatic retry; defaults apply when it fails).
-* Identity placeholders: application id/bundle id `com.example.nova`, privacy/terms URLs.
+- `ProfileView` has no `canMessage`; "Message" always tries `openConversationWithUser` and shows the server error.
+- `minAppVersion` gating from `GET /config` is not implemented.
+- The runtime config is loaded once at startup (no automatic retry; defaults apply when it fails).
+- Identity placeholders: application id/bundle id `com.example.nova`, privacy/terms URLs.
 
 ## 13. Inbox, chat, notifications, stories
 
@@ -341,12 +341,12 @@ optimistic (`local:<clientMessageId>`); `MessageSender` uses the socket ack and 
 ack timeout, always with the same `clientMessageId` (idempotent). Offline/timeout ⇒ `queued` (flushed on reconnect or
 connectivity), anything else ⇒ `failed` with retry/discard. A `403` blocks the composer. Media: pick ⇒ upload to the
 signed URL (`POST /uploads`, `CHAT_IMAGE`/`CHAT_VIDEO`, progress) ⇒ send with `uploadId`. **The offline queue is in
-memory only**: queued messages are lost if the process is killed. Delete: *me* any message, *everyone* only own
+memory only**: queued messages are lost if the process is killed. Delete: _me_ any message, _everyone_ only own
 messages within 48 h (tombstone). Typing: `typing:start` once (refreshed every 4 s), `typing:stop` after 3 s idle.
 Entry points for other features:
 
-* `openConversationWithUser(context, userId)` (profile "Message" button) / `AppRoutes.chatWithUser(userId)`.
-* `showShareToChatSheet(context, ShareVideo|ShareProject|ShareProfile)` – picks a user/conversation and sends
+- `openConversationWithUser(context, userId)` (profile "Message" button) / `AppRoutes.chatWithUser(userId)`.
+- `showShareToChatSheet(context, ShareVideo|ShareProject|ShareProfile)` – picks a user/conversation and sends
   `SHARED_VIDEO/PROJECT/PROFILE`. Shared cards open `AppRoutes.video/project/user`.
 
 **Notifications.** `notificationsProvider` (paged, realtime prepend, mark read/all/delete with rollback) and
@@ -388,10 +388,9 @@ the `shareUrl` from `POST /videos/:id/share` (sent with `channel: 'system'`).
 
 **Create flow.** `/create` (fullscreen modal) → pick (gallery or camera via `image_picker`) → preview with trim
 (`TrimEditor`, `RangeSlider`, min 1 s, max = `limits.maxVideoSeconds`, sent as `trimStartMs/trimEndMs`; **the server
-trims**) and cover (`CoverPicker`: frame time `coverTimeMs`, relative to the *source* file, or a custom image uploaded
+trims**) and cover (`CoverPicker`: frame time `coverTimeMs`, relative to the _source_ file, or a custom image uploaded
 first as `VIDEO_COVER`) → details (caption, hashtags typed or as chips, category from `GET /categories`, description,
-visibility, comments) → **Publish** or **Save draft**. Field limits (caption 2200, description 2000, 10 hashtags, tag
-30) are client assumptions – the API revalidates. Drafts: `/create/drafts` (list from `GET /me/drafts`, delete) and
+visibility, comments) → **Publish** or **Save draft**. Field limits (caption 2200, description 2000, 10 hashtags, tag 30) are client assumptions – the API revalidates. Drafts: `/create/drafts` (list from `GET /me/drafts`, delete) and
 `/create/drafts/:id` (edit, `PATCH` then publish, resume an interrupted upload). F2’s `AppRoutes.draftVideos`
 (`/profile/drafts`) is not wired; point it at `AppRoutes.createDrafts` or add an alias.
 
@@ -439,6 +438,7 @@ no `app_links`. `DeepLinkMapper` maps `https://<host>/u/:username`, `/v/:id`, `/
 signed-out links survive login. Sharing uses `share_plus` with the API-provided share URLs (`ShareService`).
 
 **Store-release placeholders (must be replaced before release).**
+
 - Android: `manifestPlaceholders` in `android/app/build.gradle.kts` default to scheme `nova` and host
   `novaapp.example.com`; override with `-PdeepLinkScheme=… -PdeepLinkHost=…`. The https filter uses `autoVerify`: host
   `/.well-known/assetlinks.json` with the release signing SHA-256.

@@ -1,8 +1,8 @@
 # PROJECT_NOVA – mobile app (`apps/mobile`)
 
-Flutter (Dart 3.11 / Flutter 3.41) client for Android and iOS. This folder is the **foundation** the feature
-teams build on: networking, auth, design system, theming, i18n/RTL, routing and test tooling are done; the video
-feed, create/upload, discovery, social and messaging screens plug into it.
+Flutter (Dart 3.11 / Flutter 3.41) client for Android and iOS: networking, auth, design system, theming, i18n/RTL,
+routing and test tooling, plus the feature modules under `lib/features/` (video feed, create/upload, discovery,
+search, profiles, comments, chat, stories, projects, notifications, push, settings, onboarding, analytics).
 
 The long-form guide (architecture, conventions, adding a feature, l10n, testing, deep links) is
 [`docs/development/MOBILE_DEVELOPMENT.md`](../../docs/development/MOBILE_DEVELOPMENT.md). The API it talks to is
@@ -27,14 +27,14 @@ password-reset e-mails land in Mailpit (<http://localhost:8025>). A physical dev
 
 ### Build-time configuration (`--dart-define`)
 
-| Define                 | Default                                                          | Purpose                                      |
-| ---------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
-| `API_BASE_URL`         | `http://10.0.2.2:3000` (Android) / `http://localhost:3000` (iOS) | API host (without `/api/v1`)                 |
-| `WS_URL`               | = `API_BASE_URL`                                                 | Socket.IO host (used by the messaging wave)  |
-| `APP_NAME`             | `PROJECT_NOVA`                                                   | Display name inside the app                  |
-| `APP_DEEP_LINK_SCHEME` | `nova`                                                           | Custom URL scheme (`nova://u/ada`)           |
-| `PRIVACY_POLICY_URL`   | `https://example.com/privacy`                                    | Linked from register + settings              |
-| `TERMS_OF_SERVICE_URL` | `https://example.com/terms`                                      | Linked from register + settings              |
+| Define                 | Default                                                          | Purpose                                     |
+| ---------------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| `API_BASE_URL`         | `http://10.0.2.2:3000` (Android) / `http://localhost:3000` (iOS) | API host (without `/api/v1`)                |
+| `WS_URL`               | = `API_BASE_URL`                                                 | Socket.IO host (used by the messaging wave) |
+| `APP_NAME`             | `PROJECT_NOVA`                                                   | Display name inside the app                 |
+| `APP_DEEP_LINK_SCHEME` | `nova`                                                           | Custom URL scheme (`nova://u/ada`)          |
+| `PRIVACY_POLICY_URL`   | `https://example.com/privacy`                                    | Linked from register + settings             |
+| `TERMS_OF_SERVICE_URL` | `https://example.com/terms`                                      | Linked from register + settings             |
 
 Read them only through `appConfigProvider` (`lib/core/config/app_config.dart`).
 
@@ -45,7 +45,7 @@ tool/bootstrap.sh                                  # after a fresh clone or afte
 tool/bootstrap.sh --watch                          # build_runner in watch mode while developing
 dart format .                                      # CI: dart format --set-exit-if-changed .
 flutter analyze                                    # must report zero issues
-flutter test                                       # 240+ tests (unit, widget, a11y); no emulator needed
+flutter test                                       # ≈370 tests (unit, widget, a11y); no emulator needed
 flutter test test/smoke --dart-define=NOVA_SMOKE_API_URL=http://localhost:3000   # optional: real-API smoke check
 flutter test test/app                              # a folder / a single file works as usual
 flutter build bundle --target-platform=linux-x64   # compiles the whole app + assets without an Android SDK/Xcode
@@ -85,20 +85,20 @@ Dependency rule: `features → core`, `app → everything`, `core ↛ features`.
 
 ## What is already in place (reuse it, do not re-invent it)
 
-| Need                          | Use                                                                                         | Path |
-| ----------------------------- | ------------------------------------------------------------------------------------------- | ---- |
-| HTTP + auth + refresh         | `apiClientProvider` → `ApiClient.get/post/put/patch/delete` (decoded JSON out, typed `AppFailure` thrown) | `core/network/` |
-| Typed errors                  | `AppFailure` sealed hierarchy (`OfflineFailure`, `ValidationFailure.errorFor(field)`, …)    | `core/errors/` |
-| Localised failure text        | `context.l10n` + `failure.localizedMessage(l10n)`                                           | `core/l10n/failure_messages.dart` |
-| Cursor pagination             | `CursorPage<T>`, `PagedNotifier<T>` / `PagedLoaderMixin<T>` + `PagedListView<T>`            | `core/pagination/`, `core/design_system/paged_list_view.dart` |
-| Form boilerplate              | `FormSubmission` mixin, `Validators`, `FormValidators(l10n)`                                | `core/utils/`, `core/l10n/form_validators.dart` |
-| Session / current user        | `authControllerProvider`, `authStateProvider`, `currentUserProvider` (`MeView?`)             | `features/auth/presentation/controllers/` |
-| Feature flags + limits        | `featureFlagsProvider`, `runtimeConfigProvider` (`GET /config`)                              | `features/runtime_config/` |
-| Connectivity                  | `isOnlineProvider`, `OfflineBannerScope` (already in the shell)                              | `core/connectivity/`, `core/design_system/offline_banner.dart` |
-| Theme / locale preferences    | `themeModeControllerProvider`, `localeControllerProvider`, `AppPreferences`                  | `core/theme/`, `core/l10n/`, `core/storage/` |
-| Routes                        | `AppRoutes.*` constants + `go_router`                                                       | `core/routing/routes.dart`, `app/router/app_router.dart` |
-| Number / time formatting      | `formatCompactCount`, `formatRelativeTime`                                                  | `core/utils/` |
-| Crash reporting hook          | `CrashReporter` (no-op default), `crashReporterProvider`                                     | `core/errors/crash_reporter.dart` |
+| Need                       | Use                                                                                                       | Path                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| HTTP + auth + refresh      | `apiClientProvider` → `ApiClient.get/post/put/patch/delete` (decoded JSON out, typed `AppFailure` thrown) | `core/network/`                                                |
+| Typed errors               | `AppFailure` sealed hierarchy (`OfflineFailure`, `ValidationFailure.errorFor(field)`, …)                  | `core/errors/`                                                 |
+| Localised failure text     | `context.l10n` + `failure.localizedMessage(l10n)`                                                         | `core/l10n/failure_messages.dart`                              |
+| Cursor pagination          | `CursorPage<T>`, `PagedNotifier<T>` / `PagedLoaderMixin<T>` + `PagedListView<T>`                          | `core/pagination/`, `core/design_system/paged_list_view.dart`  |
+| Form boilerplate           | `FormSubmission` mixin, `Validators`, `FormValidators(l10n)`                                              | `core/utils/`, `core/l10n/form_validators.dart`                |
+| Session / current user     | `authControllerProvider`, `authStateProvider`, `currentUserProvider` (`MeView?`)                          | `features/auth/presentation/controllers/`                      |
+| Feature flags + limits     | `featureFlagsProvider`, `runtimeConfigProvider` (`GET /config`)                                           | `features/runtime_config/`                                     |
+| Connectivity               | `isOnlineProvider`, `OfflineBannerScope` (already in the shell)                                           | `core/connectivity/`, `core/design_system/offline_banner.dart` |
+| Theme / locale preferences | `themeModeControllerProvider`, `localeControllerProvider`, `AppPreferences`                               | `core/theme/`, `core/l10n/`, `core/storage/`                   |
+| Routes                     | `AppRoutes.*` constants + `go_router`                                                                     | `core/routing/routes.dart`, `app/router/app_router.dart`       |
+| Number / time formatting   | `formatCompactCount`, `formatRelativeTime`                                                                | `core/utils/`                                                  |
+| Crash reporting hook       | `CrashReporter` (no-op default), `crashReporterProvider`                                                  | `core/errors/crash_reporter.dart`                              |
 
 ### Design-system components (`import 'package:nova_app/core/design_system/design_system.dart';`)
 
@@ -162,9 +162,9 @@ associated-domains entitlement are in place and driven by `APP_LINK_HOST`/`APP_D
 
 ## Known limitations
 
-* No native (`apk`/`ipa`) build was possible in the authoring environment (no Android SDK/Xcode); analysis, tests
+- No native (`apk`/`ipa`) build was possible in the authoring environment (no Android SDK/Xcode); analysis, tests
   and `flutter build bundle` were run instead.
-* `flutter_riverpod` is pinned to 2.6.x (3.x does not support the pinned Flutter SDK yet).
-* Push is a no-op (FCM not wired); see `docs/development/PUSH_NOTIFICATIONS.md`.
-* Application id / bundle id `com.example.nova`, icons and splash are placeholders.
-* Minimum-app-version gating from `GET /config` is not implemented yet.
+- `flutter_riverpod` is pinned to 2.6.x (3.x does not support the pinned Flutter SDK yet).
+- Push is a no-op (FCM not wired); see `docs/development/PUSH_NOTIFICATIONS.md`.
+- Application id / bundle id `com.example.nova`, icons and splash are placeholders.
+- Minimum-app-version gating from `GET /config` is not implemented yet.

@@ -19,15 +19,15 @@ per-video detail for the owner only (another creator's video is `404`).
 
 Dates are UTC; range endpoints take inclusive `from`/`to`.
 
-| Endpoint | Definition |
-| --- | --- |
-| `overview` | `activeUsers.d1` = active today; `d7`/`d30` = distinct users in the last 7/30 days incl. today; `newUsers` likewise on `createdAt` |
-| `growth` | per day (or week) `newUsers`, `newVideos`, `activeUsers`, `views`; every bucket present |
-| `content` | series, top videos by views in range, categories |
-| `retention` | cohort = signup day; `dN` = share of the cohort active exactly N days later (1, 7, 30); `null` while that day is in the future |
-| `moderation` | open reports/cases, pending appeals, average resolution time, breakdowns |
-| `storage` | `byPurpose` from uploaded `MediaAsset` rows, plus `processedVideoBytes`/`processedVideos` (READY, non-deleted `Video.sizeBytes`); `totalBytes` is the sum |
-| `processing` | videos per `processingStatus`, failures in the last 24 h, latest failures |
+| Endpoint     | Definition                                                                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overview`   | `activeUsers.d1` = active today; `d7`/`d30` = distinct users in the last 7/30 days incl. today; `newUsers` likewise on `createdAt`                        |
+| `growth`     | per day (or week) `newUsers`, `newVideos`, `activeUsers`, `views`; every bucket present                                                                   |
+| `content`    | series, top videos by views in range, categories                                                                                                          |
+| `retention`  | cohort = signup day; `dN` = share of the cohort active exactly N days later (1, 7, 30); `null` while that day is in the future                            |
+| `moderation` | open reports/cases, pending appeals, average resolution time, breakdowns                                                                                  |
+| `storage`    | `byPurpose` from uploaded `MediaAsset` rows, plus `processedVideoBytes`/`processedVideos` (READY, non-deleted `Video.sizeBytes`); `totalBytes` is the sum |
+| `processing` | videos per `processingStatus`, failures in the last 24 h, latest failures                                                                                 |
 
 **Limitation – processing duration.** `Video` has no processing start/finish timestamps, so `averageDurationSeconds`
 approximates `updatedAt − createdAt` for READY videos. Add dedicated worker timestamps for exact figures.

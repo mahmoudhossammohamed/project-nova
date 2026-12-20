@@ -2,32 +2,49 @@
 
 > **Nothing here has been executed.** No Android/iOS build, signing, upload or store submission was performed
 > (the authoring environment had no Android SDK, Xcode, device or store accounts). This document records the
-> native configuration that *was prepared* and the steps still required. Verify everything on real toolchains.
+> native configuration that _was prepared_ and the steps still required. Verify everything on real toolchains.
+
+## 0. CI build of signed artifacts (`mobile-release.yml`)
+
+The manual workflow `.github/workflows/mobile-release.yml` (`workflow_dispatch`, inputs `platform`, `build_name`,
+`build_number`) builds a signed Android App Bundle and/or iOS IPA and attaches them as **workflow artifacts**. It never
+uploads to Google Play or App Store Connect; you download, test on devices and submit manually. A preflight job fails
+fast, listing what is missing, when the signing configuration is absent.
+
+| Kind     | Name                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Variable | `API_BASE_URL` (required, e.g. `https://api.example.com`), `WS_URL` (optional)                                                                          |
+| Android  | secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`                                             |
+| iOS      | secrets `IOS_CERTIFICATE_P12_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_BUNDLE_ID`, `IOS_PROFILE_NAME` |
+
+Encode files with `base64 -w0 file`. Store the secrets in a protected GitHub Environment with required reviewers if
+possible. **Unverified:** the workflow passed `actionlint` only; it was never run (no Flutter SDK, Android SDK, Xcode or
+signing material was available), so expect to debug the first real run, particularly the iOS signing steps.
 
 ## 1. Identity placeholders (change before the first build)
 
-| Item | Where | Current |
-| --- | --- | --- |
-| Android `applicationId` / namespace | `apps/mobile/android/app/build.gradle.kts` | `com.example.nova` |
-| iOS bundle id | `ios/Runner.xcodeproj` (`PRODUCT_BUNDLE_IDENTIFIER`, tests use `.RunnerTests`) | `com.example.nova` |
-| Deep-link host / scheme | Gradle `-PdeepLinkHost -PdeepLinkScheme`; `ios/Flutter/Brand.xcconfig` | `novaapp.example.com` / `nova` |
-| App name | `AndroidManifest.xml` label, `Info.plist` | placeholder |
-| Privacy / Terms URLs | API env `PRIVACY_POLICY_URL`, `TERMS_OF_SERVICE_URL` (served by `GET /config`) | unset |
-| Icons / splash | generated placeholders | see §5 |
+| Item                                | Where                                                                          | Current                        |
+| ----------------------------------- | ------------------------------------------------------------------------------ | ------------------------------ |
+| Android `applicationId` / namespace | `apps/mobile/android/app/build.gradle.kts`                                     | `com.example.nova`             |
+| iOS bundle id                       | `ios/Runner.xcodeproj` (`PRODUCT_BUNDLE_IDENTIFIER`, tests use `.RunnerTests`) | `com.example.nova`             |
+| Deep-link host / scheme             | Gradle `-PdeepLinkHost -PdeepLinkScheme`; `ios/Flutter/Brand.xcconfig`         | `novaapp.example.com` / `nova` |
+| App name                            | `AndroidManifest.xml` label, `Info.plist`                                      | placeholder                    |
+| Privacy / Terms URLs                | API env `PRIVACY_POLICY_URL`, `TERMS_OF_SERVICE_URL` (served by `GET /config`) | unset                          |
+| Icons / splash                      | generated placeholders                                                         | see §5                         |
 
 ## 2. Android
 
 Prepared in the repo:
 
-* **Release signing** reads `apps/mobile/android/key.properties` when it exists (falls back to the debug key so
+- **Release signing** reads `apps/mobile/android/key.properties` when it exists (falls back to the debug key so
   `flutter run --release` works). `key.properties`, `*.keystore`, `*.jks` are git-ignored — never commit them.
-* **R8 / resource shrinking** enabled for release (`isMinifyEnabled`, `isShrinkResources`) with
+- **R8 / resource shrinking** enabled for release (`isMinifyEnabled`, `isShrinkResources`) with
   `android/app/proguard-rules.pro` (Play Core `-dontwarn`, keep attributes). A release build must be smoke-tested
   on a device; add keep rules if a plugin breaks under R8.
-* **Permissions** (reviewed): only `INTERNET` and `ACCESS_NETWORK_STATE`. Camera/gallery use system intents
+- **Permissions** (reviewed): only `INTERNET` and `ACCESS_NETWORK_STATE`. Camera/gallery use system intents
   (`image_picker`), so no `CAMERA`/storage permissions are declared. Add `POST_NOTIFICATIONS` (Android 13+) when FCM
-  lands. Cleartext HTTP exists only in the *debug* manifest; release must use HTTPS.
-* **Manifest**: custom-scheme intent filter, https App Link filter (`autoVerify`) for `/u/`, `/v/`, `/p/`, and
+  lands. Cleartext HTTP exists only in the _debug_ manifest; release must use HTTPS.
+- **Manifest**: custom-scheme intent filter, https App Link filter (`autoVerify`) for `/u/`, `/v/`, `/p/`, and
   a `<queries>` entry for https `VIEW` (url_launcher package visibility on Android 11+).
 
 Create the key and `key.properties`:
@@ -57,17 +74,17 @@ Checklist:
 
 Prepared in the repo:
 
-* **Info.plist**: camera, microphone and photo-library usage strings present; `ITSAppUsesNonExemptEncryption=false`
+- **Info.plist**: camera, microphone and photo-library usage strings present; `ITSAppUsesNonExemptEncryption=false`
   (HTTPS only — confirm with legal); URL scheme `$(APP_DEEP_LINK_SCHEME)`.
-* **ATS**: only `NSAllowsLocalNetworking` (dev against localhost/LAN). Production API must be HTTPS; do not add
+- **ATS**: only `NSAllowsLocalNetworking` (dev against localhost/LAN). Production API must be HTTPS; do not add
   `NSAllowsArbitraryLoads`.
-* **Associated domains** entitlement `applinks:$(APP_LINK_HOST)` (`Runner.entitlements`).
-* **Privacy manifest** `ios/Runner/PrivacyInfo.xcprivacy` added and registered in the Runner target resources:
+- **Associated domains** entitlement `applinks:$(APP_LINK_HOST)` (`Runner.entitlements`).
+- **Privacy manifest** `ios/Runner/PrivacyInfo.xcprivacy` added and registered in the Runner target resources:
   no tracking; collected data (linked, app functionality): email, user ID, photos/videos, other user content;
   required-reason APIs: UserDefaults `CA92.1`, file timestamp `C617.1`, disk space `E174.1`. **Review** against the
   final plugin set (plugins ship their own manifests; Xcode "Generate Privacy Report" aggregates them) and add
   diagnostics/crash-reporter/analytics data types if those are added.
-* Deployment target iOS 13.0 (raise if plugins require it).
+- Deployment target iOS 13.0 (raise if plugins require it).
 
 Checklist:
 
@@ -81,11 +98,11 @@ Checklist:
 
 ## 4. Signing summary
 
-| Platform | Secret | Stored in | Never |
-| --- | --- | --- | --- |
-| Android | upload keystore + `key.properties` | CI secret store / developer machine | git |
-| iOS | distribution cert, provisioning, APNs key | Apple account / CI secrets | git |
-| Firebase | `google-services.json`, `GoogleService-Info.plist` | CI-injected | git |
+| Platform | Secret                                             | Stored in                           | Never |
+| -------- | -------------------------------------------------- | ----------------------------------- | ----- |
+| Android  | upload keystore + `key.properties`                 | CI secret store / developer machine | git   |
+| iOS      | distribution cert, provisioning, APNs key          | Apple account / CI secrets          | git   |
+| Firebase | `google-services.json`, `GoogleService-Info.plist` | CI-injected                         | git   |
 
 ## 5. Icons and splash
 
@@ -104,21 +121,21 @@ network access to resolve packages). Android 12+ uses the system splash from the
 
 ## 6. Privacy policy, terms and data-safety guidance
 
-* The app shows privacy/terms links from `GET /config` (`links.*`) with `AppConfig` fallbacks; they open externally
+- The app shows privacy/terms links from `GET /config` (`links.*`) with `AppConfig` fallbacks; they open externally
   (`lib/core/utils/external_link.dart`). Set `PRIVACY_POLICY_URL` / `TERMS_OF_SERVICE_URL` on the API and publish the pages.
-* Data the app handles (declare in Play Data safety / App Store labels; all linked to the user, none used for tracking,
+- Data the app handles (declare in Play Data safety / App Store labels; all linked to the user, none used for tracking,
   encrypted in transit): email address, name/username/bio, user ID, photos & videos the user uploads, messages and
   other user content, device push token (when FCM is on), IP/diagnostics server-side. Confirm with the API's real
   retention (`/me/data-export`, `/me/delete` 14-day grace) and any third-party SDKs added later.
-* UGC requirements (both stores): report, block and moderation mechanisms exist in-app (report reasons, block list);
+- UGC requirements (both stores): report, block and moderation mechanisms exist in-app (report reasons, block list);
   publish community guidelines and a contact/abuse address; moderation SLA in the review notes.
 
 ## 7. Account deletion (Apple 5.1.1(v), Google Play policy)
 
-* In-app: Settings → delete account (`POST /me/delete`, 14-day grace period, cancel by logging in). Satisfies Apple.
-* Google Play additionally requires a **web URL** where users can request deletion without the app: provide a page (and
+- In-app: Settings → delete account (`POST /me/delete`, 14-day grace period, cancel by logging in). Satisfies Apple.
+- Google Play additionally requires a **web URL** where users can request deletion without the app: provide a page (and
   list it in the Data safety form) — not implemented yet.
-* Make sure the deletion also covers uploaded media and messages as described in the privacy policy.
+- Make sure the deletion also covers uploaded media and messages as described in the privacy policy.
 
 ## 8. Submission checklist (both stores)
 

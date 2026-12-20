@@ -6,12 +6,12 @@
 
 ## Endpoints
 
-| Endpoint | Ordering | Cursor |
-| --- | --- | --- |
-| `GET /feed/for-you` (optional auth) | ranking below | snapshot id + offset |
-| `GET /feed/following` (auth) | newest first, followed creators only | `(publishedAt, id)` keyset |
-| `GET /feed/latest?categoryId=` (optional auth) | newest first | `(publishedAt, id)` keyset |
-| `GET /discover/trending-videos` | `trendingScore` | `(trendingScore, id)` keyset |
+| Endpoint                                       | Ordering                             | Cursor                       |
+| ---------------------------------------------- | ------------------------------------ | ---------------------------- |
+| `GET /feed/for-you` (optional auth)            | ranking below                        | snapshot id + offset         |
+| `GET /feed/following` (auth)                   | newest first, followed creators only | `(publishedAt, id)` keyset   |
+| `GET /feed/latest?categoryId=` (optional auth) | newest first                         | `(publishedAt, id)` keyset   |
+| `GET /discover/trending-videos`                | `trendingScore`                      | `(trendingScore, id)` keyset |
 
 Every list goes through `VisibilityService.videoVisibleWhere`, so private/followers-only videos, private
 accounts, blocks (either direction), moderation-removed and soft-deleted videos never appear. The viewer's own
@@ -42,6 +42,7 @@ without touching controllers.
    The `+ 20` smooths tiny samples (one like on one view is not "100 % engagement"). Affinity comes from
    `UserCategoryAffinity`, bumped by interactions (view 0.2, completed view 0.6, like 1, save 1.5, share 1;
    capped at 50) and decayed exponentially with half-life `affinityHalfLifeDays` when read.
+
 4. **Diversity re-rank** (greedy): repeatedly take the best remaining item after subtracting
    `creatorRepeatPenalty` × (items of the same creator already picked) and `seenPenalty` for seen videos.
    Ties break on the video id, so the result is deterministic.
@@ -76,19 +77,19 @@ variable `FEED_RANKING_WEIGHTS` (JSON; unknown keys and negative/non-numeric val
 FEED_RANKING_WEIGHTS={"recency":0.4,"creatorRepeatPenalty":0.2,"snapshotTtlSeconds":600}
 ```
 
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `recencyHalfLifeHours` | 48 | recency halves every N hours |
-| `recency` / `engagement` / `popularity` | 0.35 / 0.30 / 0.10 | component weights |
-| `following` / `affinity` | 0.25 / 0.25 | creator / category boosts |
-| `creatorRepeatPenalty` | 0.15 | per earlier pick of the same creator |
-| `seenPenalty` | 0.5 | seen videos (they also sort after unseen ones) |
-| `affinityHalfLifeDays` | 30 | affinity decay |
-| `candidatesFollowed/Affinity/Trending/Fresh` | 150/150/100/100 | pool size per source |
-| `candidateWindowDays` | 30 | candidates are at most this old (except trending) |
-| `snapshotSize` / `snapshotTtlSeconds` | 200 / 900 | snapshot depth and lifetime |
-| `seenWindowDays` | 30 | memory of watched videos |
-| `trendingHalfLifeHours` / `trendingWindowDays` | 72 / 30 | trending score |
+| Key                                            | Default            | Meaning                                           |
+| ---------------------------------------------- | ------------------ | ------------------------------------------------- |
+| `recencyHalfLifeHours`                         | 48                 | recency halves every N hours                      |
+| `recency` / `engagement` / `popularity`        | 0.35 / 0.30 / 0.10 | component weights                                 |
+| `following` / `affinity`                       | 0.25 / 0.25        | creator / category boosts                         |
+| `creatorRepeatPenalty`                         | 0.15               | per earlier pick of the same creator              |
+| `seenPenalty`                                  | 0.5                | seen videos (they also sort after unseen ones)    |
+| `affinityHalfLifeDays`                         | 30                 | affinity decay                                    |
+| `candidatesFollowed/Affinity/Trending/Fresh`   | 150/150/100/100    | pool size per source                              |
+| `candidateWindowDays`                          | 30                 | candidates are at most this old (except trending) |
+| `snapshotSize` / `snapshotTtlSeconds`          | 200 / 900          | snapshot depth and lifetime                       |
+| `seenWindowDays`                               | 30                 | memory of watched videos                          |
+| `trendingHalfLifeHours` / `trendingWindowDays` | 72 / 30            | trending score                                    |
 
 ## Known limitations
 

@@ -2,24 +2,24 @@
 
 ## Status — read this first
 
-* `firebase_messaging` is **not** a dependency: it needs `google-services.json` / `GoogleService-Info.plist` and native
+- `firebase_messaging` is **not** a dependency: it needs `google-services.json` / `GoogleService-Info.plist` and native
   Gradle/Xcode setup, which cannot be committed or verified here.
-* Shipped: the `PushService` interface, `NoopPushService` (default), device registration
+- Shipped: the `PushService` interface, `NoopPushService` (default), device registration
   (`POST /me/devices`, `DELETE /me/devices/:token`) through `PushRegistrar`, the permission banner
   (`PushPermissionBanner`) and the lifecycle wiring (`pushLifecycleProvider`, watched by `AppShell`).
-* **FCM delivery has never been verified** (no credentials, no device). Treat the steps below as a guide, not as tested.
-* In-app notifications work independently through the realtime socket (`notification:new`).
+- **FCM delivery has never been verified** (no credentials, no device). Treat the steps below as a guide, not as tested.
+- In-app notifications work independently through the realtime socket (`notification:new`).
 
 ## Code map
 
 `lib/features/push/push_service.dart`:
 
-| Piece | Role |
-| --- | --- |
-| `PushService` | `permission()`, `requestPermission()`, `token()`, `tokenRefreshes`, `openedLocations` (router locations of tapped pushes) |
-| `NoopPushService` | default: permission `unsupported`, no token |
-| `pushServiceProvider` | override with the real implementation |
-| `PushRegistrar` | registers/unregisters the token with the backend |
+| Piece                 | Role                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `PushService`         | `permission()`, `requestPermission()`, `token()`, `tokenRefreshes`, `openedLocations` (router locations of tapped pushes) |
+| `NoopPushService`     | default: permission `unsupported`, no token                                                                               |
+| `pushServiceProvider` | override with the real implementation                                                                                     |
+| `PushRegistrar`       | registers/unregisters the token with the backend                                                                          |
 
 `AuthController.logout()` calls `PushRegistrar.unregister()` (`DELETE /me/devices/:token`) **before**
 `POST /auth/logout`, while the access token is still valid; failures are swallowed so logout never blocks

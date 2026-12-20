@@ -4,7 +4,7 @@
 > [0006](../decisions/0006-moderation-advisory-automation.md). Contract: [API_CONTRACT §3.13](../api/API_CONTRACT.md),
 > dashboard shapes: [ADMIN_API_VIEWS](../api/ADMIN_API_VIEWS.md).
 
-**Principle: humans decide.** Rules and providers only *flag* (and may put content on hold for review). Nothing in this
+**Principle: humans decide.** Rules and providers only _flag_ (and may put content on hold for review). Nothing in this
 module removes content, suspends or bans on its own; every sanction is an explicit staff action, recorded in the
 immutable `ModerationAction` history and the `AuditLog`.
 
@@ -24,7 +24,7 @@ rule/provider ─► AutoFlag (advisory) ─────────────
 - **Resolution** (`POST /admin/moderation/cases/:id/resolve`): `{resolution, note, remove?, suspendUntil?}`. Content/user
   status, action rows and audit row are written in one transaction; afterwards `AccountStateService.invalidate`, session
   revocation (suspend/ban) and the **user notice** (`NotificationsPort` + `moderation-notice` mail, best effort).
-  *Known limitation:* `NotificationsService` skips non-ACTIVE recipients, so a suspended/banned user gets the e-mail but
+  _Known limitation:_ `NotificationsService` skips non-ACTIVE recipients, so a suspended/banned user gets the e-mail but
   no in-app item (needs a B3 change to allow MODERATION notifications for restricted users).
 - **User side.** `GET /me/moderation` lists decisions about the caller (`{items,nextCursor}`); appeals
   (`POST/GET /me/appeals`): one per decision, within 30 days, for removals, warnings, suspensions and bans. Staff resolve
@@ -33,15 +33,15 @@ rule/provider ─► AutoFlag (advisory) ─────────────
 
 ## Enforcement rules (`EnforcementService`)
 
-| Rule | Behaviour |
-| --- | --- |
-| Self-targeting | `400 CANNOT_TARGET_SELF` |
-| Equal/higher role | staff can only act on strictly lower roles → `403` |
-| Suspend | MODERATOR only with a future `until`; indefinite suspension and ban need ADMIN+ |
-| Role change | SUPER_ADMIN only; the last SUPER_ADMIN cannot be demoted |
-| Invalid transitions | e.g. restoring an active user, banning a banned user → `409` |
-| Sessions | suspend/ban/role change revoke refresh tokens and invalidate the cached account state. A restricted user can still log in (to read `/me/moderation` and appeal) but the guard blocks everything else |
-| Counters | moderation never touches `Profile.videosCount` or hashtag counts; those follow publish/delete |
+| Rule                | Behaviour                                                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Self-targeting      | `400 CANNOT_TARGET_SELF`                                                                                                                                                                             |
+| Equal/higher role   | staff can only act on strictly lower roles → `403`                                                                                                                                                   |
+| Suspend             | MODERATOR only with a future `until`; indefinite suspension and ban need ADMIN+                                                                                                                      |
+| Role change         | SUPER_ADMIN only; the last SUPER_ADMIN cannot be demoted                                                                                                                                             |
+| Invalid transitions | e.g. restoring an active user, banning a banned user → `409`                                                                                                                                         |
+| Sessions            | suspend/ban/role change revoke refresh tokens and invalidate the cached account state. A restricted user can still log in (to read `/me/moderation` and appeal) but the guard blocks everything else |
+| Counters            | moderation never touches `Profile.videosCount` or hashtag counts; those follow publish/delete                                                                                                        |
 
 ## Automated screening (advisory)
 

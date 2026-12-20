@@ -27,27 +27,27 @@ browser ──▶ apps/admin (Next.js, :3001) ──▶ services/api (NestJS, :3
 All paths are relative to `/api/v1`. "Perm" is the permission required to open the page (`requirePermission`);
 buttons are gated individually (UI hint – the API enforces).
 
-| Screen (route) | Perm | Reads | Writes |
-| --- | --- | --- | --- |
-| Login `/login` | – | `POST /auth/login`, `POST /auth/logout` (revoke when rejected) | – |
-| Session maintenance (`proxy.ts`, `/session/refresh`) | – | `POST /auth/refresh`, `GET /me` | – |
-| Dashboard `/` | `analytics:read` | `GET /admin/dashboard/overview`; `GET /admin/analytics/growth`, `/content`, `/moderation`, `/processing` | – |
-| Analytics `/analytics` | `analytics:read` | `GET /admin/analytics/growth` (`from,to,interval`), `/content`, `/retention`, `/moderation`, `/storage`, `/processing` | – |
-| Users `/users` | `users:read` | `GET /admin/users` (`q,status,role,verified,sort,order,page,pageSize`) | – |
-| User detail `/users/:id` | `users:read` | `GET /admin/users/:id`, `GET /admin/users/:id/activity` | `POST /admin/users/:id/suspend` · `/ban` · `/restore` · `/verify` · `/revoke-verification`; `PATCH /admin/users/:id/role` |
-| Videos `/content/videos` | `content:read` | `GET /admin/videos` (`q,moderationStatus,processingStatus,categoryId,authorId,sort`); `GET /admin/categories` (filter options, only with `categories:manage`) | – |
-| Video detail `/content/videos/:id` | `content:read` | `GET /admin/videos/:id` (signed HLS/MP4/thumbnail URLs) | `POST /admin/videos/:id/remove` · `/restore` · `/reprocess` (`content:remove`) |
-| Comments `/content/comments` | `content:read` | `GET /admin/comments` (`q,moderationStatus,sort`) | `POST /admin/comments/:id/remove` · `/restore` (`content:remove`) |
-| Categories `/content/categories` | `categories:manage` | `GET /admin/categories` | `POST /admin/categories`; `PATCH`/`DELETE /admin/categories/:id` |
-| Hashtags `/content/hashtags` | `content:read` | `GET /admin/hashtags` (`q,isBlocked,sort`) | `PATCH /admin/hashtags/:id` `{ isBlocked }` (`categories:manage`) |
-| Cases `/moderation/cases` | `moderation:review` | `GET /admin/moderation/cases` (`status,targetType,assigneeId,priority,sort`) | – |
-| Case detail `/moderation/cases/:id` | `moderation:review` | `GET /admin/moderation/cases/:id` | `POST …/assign` · `…/notes` · `…/resolve` |
-| Rules `/moderation/rules` | `moderation:rules` | `GET /admin/moderation/rules` (`type,action,isActive,sort`) | `POST /admin/moderation/rules`; `PATCH`/`DELETE …/rules/:id` (also the active toggle) |
-| Action history `/moderation/actions` | `moderation:review` | `GET /admin/moderation/actions` (`action`) | – |
-| Appeals `/moderation/appeals` | `moderation:review` | `GET /admin/moderation/appeals` (`status`) | `POST /admin/moderation/appeals/:id/resolve` |
-| Verification `/verification` | `verification:review` | `GET /admin/verification-requests` (`status`) | `POST /admin/verification-requests/:id/approve` · `/reject` |
-| Audit log `/audit-log` | `audit:read` | `GET /admin/audit-logs` (`actorId,action,entityType,from,to`) | – |
-| Settings `/settings` | `settings:read` | `GET /admin/settings` | `PUT /admin/settings/:key` `{ value }` (`settings:write`, SUPER_ADMIN) |
+| Screen (route)                                       | Perm                  | Reads                                                                                                                                                         | Writes                                                                                                                    |
+| ---------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Login `/login`                                       | –                     | `POST /auth/login`, `POST /auth/logout` (revoke when rejected)                                                                                                | –                                                                                                                         |
+| Session maintenance (`proxy.ts`, `/session/refresh`) | –                     | `POST /auth/refresh`, `GET /me`                                                                                                                               | –                                                                                                                         |
+| Dashboard `/`                                        | `analytics:read`      | `GET /admin/dashboard/overview`; `GET /admin/analytics/growth`, `/content`, `/moderation`, `/processing`                                                      | –                                                                                                                         |
+| Analytics `/analytics`                               | `analytics:read`      | `GET /admin/analytics/growth` (`from,to,interval`), `/content`, `/retention`, `/moderation`, `/storage`, `/processing`                                        | –                                                                                                                         |
+| Users `/users`                                       | `users:read`          | `GET /admin/users` (`q,status,role,verified,sort,order,page,pageSize`)                                                                                        | –                                                                                                                         |
+| User detail `/users/:id`                             | `users:read`          | `GET /admin/users/:id`, `GET /admin/users/:id/activity`                                                                                                       | `POST /admin/users/:id/suspend` · `/ban` · `/restore` · `/verify` · `/revoke-verification`; `PATCH /admin/users/:id/role` |
+| Videos `/content/videos`                             | `content:read`        | `GET /admin/videos` (`q,moderationStatus,processingStatus,categoryId,authorId,sort`); `GET /admin/categories` (filter options, only with `categories:manage`) | –                                                                                                                         |
+| Video detail `/content/videos/:id`                   | `content:read`        | `GET /admin/videos/:id` (signed HLS/MP4/thumbnail URLs)                                                                                                       | `POST /admin/videos/:id/remove` · `/restore` · `/reprocess` (`content:remove`)                                            |
+| Comments `/content/comments`                         | `content:read`        | `GET /admin/comments` (`q,moderationStatus,sort`)                                                                                                             | `POST /admin/comments/:id/remove` · `/restore` (`content:remove`)                                                         |
+| Categories `/content/categories`                     | `categories:manage`   | `GET /admin/categories`                                                                                                                                       | `POST /admin/categories`; `PATCH`/`DELETE /admin/categories/:id`                                                          |
+| Hashtags `/content/hashtags`                         | `content:read`        | `GET /admin/hashtags` (`q,isBlocked,sort`)                                                                                                                    | `PATCH /admin/hashtags/:id` `{ isBlocked }` (`categories:manage`)                                                         |
+| Cases `/moderation/cases`                            | `moderation:review`   | `GET /admin/moderation/cases` (`status,targetType,assigneeId,priority,sort`)                                                                                  | –                                                                                                                         |
+| Case detail `/moderation/cases/:id`                  | `moderation:review`   | `GET /admin/moderation/cases/:id`                                                                                                                             | `POST …/assign` · `…/notes` · `…/resolve`                                                                                 |
+| Rules `/moderation/rules`                            | `moderation:rules`    | `GET /admin/moderation/rules` (`type,action,isActive,sort`)                                                                                                   | `POST /admin/moderation/rules`; `PATCH`/`DELETE …/rules/:id` (also the active toggle)                                     |
+| Action history `/moderation/actions`                 | `moderation:review`   | `GET /admin/moderation/actions` (`action`)                                                                                                                    | –                                                                                                                         |
+| Appeals `/moderation/appeals`                        | `moderation:review`   | `GET /admin/moderation/appeals` (`status`)                                                                                                                    | `POST /admin/moderation/appeals/:id/resolve`                                                                              |
+| Verification `/verification`                         | `verification:review` | `GET /admin/verification-requests` (`status`)                                                                                                                 | `POST /admin/verification-requests/:id/approve` · `/reject`                                                               |
+| Audit log `/audit-log`                               | `audit:read`          | `GET /admin/audit-logs` (`actorId,action,entityType,from,to`)                                                                                                 | –                                                                                                                         |
+| Settings `/settings`                                 | `settings:read`       | `GET /admin/settings`                                                                                                                                         | `PUT /admin/settings/:key` `{ value }` (`settings:write`, SUPER_ADMIN)                                                    |
 
 `GET /admin/verification-requests/:id` does not exist in the contract; the verification queue carries the
 submitted info (see ADMIN_API_VIEWS.md). Every other §3.13 endpoint is used by a screen above.
@@ -67,16 +67,16 @@ submitted info (see ADMIN_API_VIEWS.md). Every other §3.13 endpoint is used by 
 
 ### Error handling cheat-sheet
 
-| API outcome | Dashboard behaviour |
-| --- | --- |
-| `401` after refresh / `SESSION_EXPIRED` | cookie cleared → `/login?reason=expired` |
-| role lacks the page permission | `/no-access` (checked before any API call) |
-| `403` / `FORBIDDEN` from the API | `ErrorState` on pages; inline error + toast for actions |
-| `404` / `NOT_FOUND` | Next `notFound()` page for detail routes |
-| `VALIDATION_FAILED` with `details: [{ field, message }]` | field errors mapped onto the form fields |
-| `409` / `CONFLICT` (duplicate slug…) | error shown on the dialog/field, dialog stays open |
-| `429` | "Too many attempts" (login) / retry hint with `Retry-After` |
-| `5xx`, network, malformed body | `ErrorState` "service unavailable" with retry; session is **kept** |
+| API outcome                                              | Dashboard behaviour                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------ |
+| `401` after refresh / `SESSION_EXPIRED`                  | cookie cleared → `/login?reason=expired`                           |
+| role lacks the page permission                           | `/no-access` (checked before any API call)                         |
+| `403` / `FORBIDDEN` from the API                         | `ErrorState` on pages; inline error + toast for actions            |
+| `404` / `NOT_FOUND`                                      | Next `notFound()` page for detail routes                           |
+| `VALIDATION_FAILED` with `details: [{ field, message }]` | field errors mapped onto the form fields                           |
+| `409` / `CONFLICT` (duplicate slug…)                     | error shown on the dialog/field, dialog stays open                 |
+| `429`                                                    | "Too many attempts" (login) / retry hint with `Retry-After`        |
+| `5xx`, network, malformed body                           | `ErrorState` "service unavailable" with retry; session is **kept** |
 
 ## 4. Working on the dashboard
 

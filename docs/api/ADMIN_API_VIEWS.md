@@ -26,20 +26,20 @@
 
 ## 2. List endpoints – filters and sort keys
 
-| Endpoint | Filters (query) | `sort` keys |
-| --- | --- | --- |
-| `GET /admin/users` | `q` (username, display name, email), `status`, `role`, `verified` (`true`/`false`) | `createdAt` · `lastActiveAt` · `followersCount` · `videosCount` · `username` |
-| `GET /admin/users/:id/activity` | – (paged) | newest first |
-| `GET /admin/videos` | `q` (caption, hashtag), `moderationStatus`, `processingStatus`, `categoryId`, `authorId` | `createdAt` · `views` · `likes` · `comments` |
-| `GET /admin/comments` | `q` (body), `moderationStatus` | `createdAt` · `likesCount` |
-| `GET /admin/categories` | – (default page size 50) | `sortOrder` · `name` · `videosCount` · `updatedAt` |
-| `GET /admin/hashtags` | `q`, `isBlocked` | `videosCount` · `createdAt` · `tag` |
-| `GET /admin/moderation/cases` | `status`, `targetType`, `assigneeId`, `priority` (exact integer) | `priority` · `createdAt` · `reportsCount` |
-| `GET /admin/moderation/actions` | `action` (`ModerationActionType`) | `createdAt` |
-| `GET /admin/moderation/rules` | `type`, `action`, `isActive` | `name` · `severity` · `createdAt` · `updatedAt` |
-| `GET /admin/moderation/appeals` | `status` | `createdAt` |
-| `GET /admin/verification-requests` | `status` | `createdAt` |
-| `GET /admin/audit-logs` | `actorId`, `action`, `entityType`, `from`, `to` (ISO instants) | `createdAt` (default `desc`) |
+| Endpoint                           | Filters (query)                                                                          | `sort` keys                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /admin/users`                 | `q` (username, display name, email), `status`, `role`, `verified` (`true`/`false`)       | `createdAt` · `lastActiveAt` · `followersCount` · `videosCount` · `username` |
+| `GET /admin/users/:id/activity`    | – (paged)                                                                                | newest first                                                                 |
+| `GET /admin/videos`                | `q` (caption, hashtag), `moderationStatus`, `processingStatus`, `categoryId`, `authorId` | `createdAt` · `views` · `likes` · `comments`                                 |
+| `GET /admin/comments`              | `q` (body), `moderationStatus`                                                           | `createdAt` · `likesCount`                                                   |
+| `GET /admin/categories`            | – (default page size 50)                                                                 | `sortOrder` · `name` · `videosCount` · `updatedAt`                           |
+| `GET /admin/hashtags`              | `q`, `isBlocked`                                                                         | `videosCount` · `createdAt` · `tag`                                          |
+| `GET /admin/moderation/cases`      | `status`, `targetType`, `assigneeId`, `priority` (exact integer)                         | `priority` · `createdAt` · `reportsCount`                                    |
+| `GET /admin/moderation/actions`    | `action` (`ModerationActionType`)                                                        | `createdAt`                                                                  |
+| `GET /admin/moderation/rules`      | `type`, `action`, `isActive`                                                             | `name` · `severity` · `createdAt` · `updatedAt`                              |
+| `GET /admin/moderation/appeals`    | `status`                                                                                 | `createdAt`                                                                  |
+| `GET /admin/verification-requests` | `status`                                                                                 | `createdAt`                                                                  |
+| `GET /admin/audit-logs`            | `actorId`, `action`, `entityType`, `from`, `to` (ISO instants)                           | `createdAt` (default `desc`)                                                 |
 
 Analytics endpoints take `from` / `to` as `YYYY-MM-DD` (inclusive, UTC); `growth` also takes
 `interval=day|week`. `retention`, `storage` and `processing` take no parameters.
@@ -149,8 +149,8 @@ Bodies: `POST …/cases/:id/assign` is sent with an **empty object** (the API as
 the dashboard never assigns to anyone else); `/notes { body }`;
 `/resolve { resolution, note, remove?, suspendUntil? }`;
 `POST …/appeals/:id/resolve { status: 'UPHELD'|'OVERTURNED', note }`.
-`flags` are automated suggestions: the dashboard labels them *"automated suggestion – human review
-required"* and never acts on them automatically.
+`flags` are automated suggestions: the dashboard labels them _"automated suggestion – human review
+required"_ and never acts on them automatically.
 
 ### Verification
 
@@ -182,12 +182,12 @@ read-only.
 
 ## 4. Behaviour the dashboard assumes (enforced server-side, mirrored as UI hints)
 
-| Rule | Where |
-| --- | --- |
-| `MODERATOR` may suspend only **with `until`**; indefinite suspension and `ban` are `ADMIN`+ | `POST /admin/users/:id/suspend`, `/ban` |
-| `verify` / `revoke-verification` need `verification:review` (ADMIN+) | contract §3.13 / §7 |
-| Hashtag block/unblock needs `categories:manage` (ADMIN+); listing needs `content:read` | `PATCH /admin/hashtags/:id` |
-| Role changes are SUPER_ADMIN only; the last SUPER_ADMIN cannot be demoted | `PATCH /admin/users/:id/role` |
-| Appeals go to a different moderator than the original actor when possible | appeals resolve |
-| Every mutation writes an `AuditLog` row | all |
-| Signed playback/document URLs expire; the dashboard re-fetches on every render and never caches them | video detail, verification |
+| Rule                                                                                                 | Where                                   |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `MODERATOR` may suspend only **with `until`**; indefinite suspension and `ban` are `ADMIN`+          | `POST /admin/users/:id/suspend`, `/ban` |
+| `verify` / `revoke-verification` need `verification:review` (ADMIN+)                                 | contract §3.13 / §7                     |
+| Hashtag block/unblock needs `categories:manage` (ADMIN+); listing needs `content:read`               | `PATCH /admin/hashtags/:id`             |
+| Role changes are SUPER_ADMIN only; the last SUPER_ADMIN cannot be demoted                            | `PATCH /admin/users/:id/role`           |
+| Appeals go to a different moderator than the original actor when possible                            | appeals resolve                         |
+| Every mutation writes an `AuditLog` row                                                              | all                                     |
+| Signed playback/document URLs expire; the dashboard re-fetches on every render and never caches them | video detail, verification              |

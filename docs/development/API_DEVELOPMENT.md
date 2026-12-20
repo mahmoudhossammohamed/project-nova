@@ -146,7 +146,7 @@ social module calls `RelationshipsService.invalidateBlockCache(a, b)`.
 
 ### Videos – `modules/videos` (exported building blocks)
 
-- **`VideoPresenter`** is *the* way to return videos (`VideoViewDto`: author summary, caption, hashtags,
+- **`VideoPresenter`** is _the_ way to return videos (`VideoViewDto`: author summary, caption, hashtags,
   localised category, sound, playback URLs, stats, viewer flags). Load rows with the exported
   `videoViewInclude` and call `toViews(rows, viewerId, { locale })` (or `toView`, or `viewsByIds(ids, viewerId)`
   which keeps the input order and silently drops ids that are not visible). It batches everything
@@ -164,7 +164,7 @@ social module calls `RelationshipsService.invalidateBlockCache(a, b)`.
   deletes an asset and its object.
 - **Publish hook**: inject `VideoEventsService` and call `onPublished(handler)` in `onModuleInit` (follower
   notifications, search indexing, analytics). Handlers run after the commit with `{ videoId, authorId, trigger,
-  publishedAt }`; failures are logged and never fail the request. No follower fan-out is implemented by default.
+publishedAt }`; failures are logged and never fail the request. No follower fan-out is implemented by default.
 - `AffinityService.bump(userId, categoryId, delta, tx?)` feeds `UserCategoryAffinity` (used by the feed).
 - Hashtag rules: `normalizeHashtag`, `collectHashtags(caption, explicit, max)`; counters are maintained in the
   same transaction as the video change (`VideoHashtagsService.replace/decrement`).
@@ -176,11 +176,11 @@ social module calls `RelationshipsService.invalidateBlockCache(a, b)`.
 Social features call modules owned by other teams through injection tokens, resolved lazily by
 `FeaturePortsService` (`ModuleRef.get(token, { strict: false })`), so a missing implementation never breaks boot:
 
-| Token | Implemented by | When unbound |
-| --- | --- | --- |
-| `NOTIFICATIONS_PORT` (`notify(NotifyInput)`) | `notifications` module (global) | no-op |
-| `REPORTS_PORT` (`submit(ReportSubmission) → { id }`; throw `409 ALREADY_REPORTED` for duplicates) | `moderation` module | report is dropped with a warning, returns a random id |
-| `VIDEO_VIEWS_PORT` (`viewsByIds(ids, viewerId)`, no visibility check) | `VideoPresenter` (`videos`) | throws (profiles/projects need it) |
+| Token                                                                                             | Implemented by                  | When unbound                                          |
+| ------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------- |
+| `NOTIFICATIONS_PORT` (`notify(NotifyInput)`)                                                      | `notifications` module (global) | no-op                                                 |
+| `REPORTS_PORT` (`submit(ReportSubmission) → { id }`; throw `409 ALREADY_REPORTED` for duplicates) | `moderation` module             | report is dropped with a warning, returns a random id |
+| `VIDEO_VIEWS_PORT` (`viewsByIds(ids, viewerId)`, no visibility check)                             | `VideoPresenter` (`videos`)     | throws (profiles/projects need it)                    |
 
 Events emitted by `social`, `comments` and `projects` (`entityType`): `NEW_FOLLOWER`, `FOLLOW_REQUEST`,
 `FOLLOW_REQUEST_ACCEPTED` (`user`/`follow_request`), `COMMENT`, `COMMENT_REPLY`, `COMMENT_LIKE`, `MENTION`
