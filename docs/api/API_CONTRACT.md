@@ -291,7 +291,7 @@ every mutating call writes an `AuditLog` row. Page-based pagination.
 | `GET /admin/settings` · `PUT /admin/settings/:key` | `settings:read` / `settings:write` | feature flags and limits (`AppSetting`) |
 
 ### 3.14 Internal (worker → API) – module `internal`
-Header `X-Internal-Token: <INTERNAL_API_TOKEN>` (constant-time comparison; not in Swagger public docs group).
+Header `X-Internal-Token: <INTERNAL_API_TOKEN>` (constant-time comparison). Implementation note: the endpoints are kept in the exported OpenAPI under the `Internal` tag (so the worker contract is machine-readable); they answer `200 { outcome: 'applied' | 'ignored' }`, and `410` for a deleted video.
 | Method & path | Body |
 | --- | --- |
 | `POST /internal/videos/:id/processing-progress` | `{ progress: 0..100, stage }` |

@@ -144,6 +144,33 @@ social module calls `RelationshipsService.invalidateBlockCache(a, b)`.
   the database, never URLs.** `STORAGE_PROVIDER` (`common/media`) injects the raw `@nova/storage`
   `StorageProvider` for uploads/deletes; never implement providers in the API.
 
+### Videos – `modules/videos` (exported building blocks)
+
+- **`VideoPresenter`** is *the* way to return videos (`VideoViewDto`: author summary, caption, hashtags,
+  localised category, sound, playback URLs, stats, viewer flags). Load rows with the exported
+  `videoViewInclude` and call `toViews(rows, viewerId, { locale })` (or `toView`, or `viewsByIds(ids, viewerId)`
+  which keeps the input order and silently drops ids that are not visible). It batches everything
+  (authors via `UserPresenter`, like/save/follow flags, media URLs): **one query per list, never per video**.
+  Playback URLs are minted per response: public + published + not moderated → stable public/CDN URLs;
+  anything else → prefix-signed URLs; videos that are not `READY` have none. The presenter does not filter:
+  always query with `VisibilityService.videoVisibleWhere(viewerId)`.
+- **`VideoListingService.latest|trending(viewerId, where, { cursor, limit, locale })`** returns a visibility
+  filtered keyset page through the presenter; feature modules only add their own `where`
+  (category, hashtag, author, …). Reuse it for new video lists instead of writing another query.
+- `VIDEO_VIEWS_PORT` (`common/ports`) is bound to `VideoPresenter`, so messaging/share/search get the same view
+  through `FeaturePortsService.videoViews`.
+- **Upload ownership**: `MediaAssetsService.claim(userId, uploadId|key, purpose)` (media module) proves the
+  key belongs to the caller, has the purpose and is `UPLOADED`; call it before storing any key. `release`
+  deletes an asset and its object.
+- **Publish hook**: inject `VideoEventsService` and call `onPublished(handler)` in `onModuleInit` (follower
+  notifications, search indexing, analytics). Handlers run after the commit with `{ videoId, authorId, trigger,
+  publishedAt }`; failures are logged and never fail the request. No follower fan-out is implemented by default.
+- `AffinityService.bump(userId, categoryId, delta, tx?)` feeds `UserCategoryAffinity` (used by the feed).
+- Hashtag rules: `normalizeHashtag`, `collectHashtags(caption, explicit, max)`; counters are maintained in the
+  same transaction as the video change (`VideoHashtagsService.replace/decrement`).
+- **Internal callbacks** (`/internal/*`, `X-Internal-Token`, constant-time) are in the Swagger tag `Internal`
+  and applied idempotently by `VideoProcessingService`; a result for a deleted video answers `410`.
+
 ### Feature ports – `common/ports`, `common/notifications-port`
 
 Social features call modules owned by other teams through injection tokens, resolved lazily by
