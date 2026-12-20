@@ -17,6 +17,7 @@
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:seed": "tsx prisma/seed.ts",
+    "db:search-indexes": "node scripts/apply-search-indexes.mjs",
     "openapi:export": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js"
   },
   "dependencies": {

@@ -12,7 +12,7 @@ import { AppConfigService } from '../../config';
  * triggered by shutdown can still unsubscribe).
  */
 export class RealtimeIoAdapter extends IoAdapter {
-  private readonly logger = new Logger(RealtimeIoAdapter.name);
+  private readonly log = new Logger(RealtimeIoAdapter.name);
   private readonly connections: Redis[] = [];
 
   constructor(private readonly context: INestApplicationContext) {
@@ -27,7 +27,7 @@ export class RealtimeIoAdapter extends IoAdapter {
     } as ServerOptions) as Server;
     const connect = () => {
       const connection = new Redis(config.redis.url, { maxRetriesPerRequest: null });
-      connection.on('error', (err: Error) => this.logger.warn(`Redis error: ${err.message}`));
+      connection.on('error', (err: Error) => this.log.warn(`Redis error: ${err.message}`));
       this.connections.push(connection);
       return connection;
     };

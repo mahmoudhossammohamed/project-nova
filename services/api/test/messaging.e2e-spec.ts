@@ -371,12 +371,13 @@ describe('Messaging (e2e)', () => {
       const seen: string[] = [];
       let cursor: string | null = null;
       do {
-        const res = await auth(
-          ctx.http
-            .get(`${API}/conversations/${conv.id}/messages`)
-            .query({ limit: 3, ...(cursor ? { cursor } : {}) }),
-          a.accessToken,
-        ).expect(200);
+        const res: { body: { items: Array<{ body: string }>; nextCursor: string | null } } =
+          await auth(
+            ctx.http
+              .get(`${API}/conversations/${conv.id}/messages`)
+              .query({ limit: 3, ...(cursor ? { cursor } : {}) }),
+            a.accessToken,
+          ).expect(200);
         seen.push(...res.body.items.map((m: { body: string }) => m.body));
         cursor = res.body.nextCursor;
       } while (cursor);

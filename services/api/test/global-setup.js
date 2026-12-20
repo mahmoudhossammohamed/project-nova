@@ -14,4 +14,10 @@ module.exports = async () => {
     [require.resolve('prisma/build/index.js', { paths: [root] }), 'db', 'push'],
     { cwd: root, env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' },
   );
+  // pg_trgm indexes of /search (Prisma cannot express them)
+  execFileSync(process.execPath, [path.join(root, 'scripts/apply-search-indexes.mjs')], {
+    cwd: root,
+    env: { ...process.env, DATABASE_URL: url },
+    stdio: 'pipe',
+  });
 };
