@@ -54,6 +54,8 @@ jobs:
       - run: npm run build ${{ env.NODE_WORKSPACES }}
       - name: Unit tests (contracts, storage, api, worker)
         run: npm test ${{ env.NODE_WORKSPACES }}
+      - name: Environment docs match the validation schemas
+        run: node scripts/gen-env-docs.mjs --check
       - name: Migrations match schema.prisma
         run: npm run prisma:migrate:verify -w @nova/api
       - name: OpenAPI snapshot is up to date

@@ -34,6 +34,7 @@ step "OpenAPI snapshot is up to date" npm run openapi:check -w @nova/api
 if [ "$RUN_E2E" = 1 ]; then
   step "API e2e tests" npm run test:e2e -w @nova/api
 fi
+step "env docs match the schemas" node scripts/gen-env-docs.mjs --check
 step "secret scan" scripts/check-secrets.sh
 step "npm audit (production, high)" npm audit --omit=dev --audit-level=high
 if [ "$RUN_DOCKER" = 1 ]; then
