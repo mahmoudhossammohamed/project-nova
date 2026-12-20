@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 10
+    groups:
+      nest: { patterns: ['@nestjs/*'] }
+      prisma: { patterns: ['prisma', '@prisma/*'] }
+      next-react:
+        { patterns: ['next', 'react', 'react-dom', 'eslint-config-next', '@types/react*'] }
+      lint-format: { patterns: ['eslint*', '@eslint/*', 'typescript-eslint', 'prettier'] }
+      testing:
+        {
+          patterns: ['jest*', '@types/jest', 'ts-jest', 'vitest*', 'supertest', '@types/supertest'],
+        }
+    ignore:
+      # typescript-eslint and ts-jest do not support TypeScript >= 6.1 yet; TypeScript is pinned to ~5.9.x.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major, version-update:semver-minor]
+  - package-ecosystem: pub
+    directory: /apps/mobile
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directories: [/services/api, /services/video-worker, /apps/admin]
+    schedule: { interval: weekly, day: monday }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }

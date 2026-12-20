@@ -1,0 +1,162 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+  # Node workspaces covered by the `node` job (the admin dashboard has its own job).
+  NODE_WORKSPACES: -w @nova/shared-contracts -w @nova/storage -w @nova/api -w @nova/video-worker
+
+jobs:
+  node:
+    name: node (api, worker, packages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nova
+          POSTGRES_PASSWORD: nova
+          POSTGRES_DB: nova_api_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nova" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nova:nova@localhost:5432/nova_api_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Install FFmpeg (worker tests use the real binaries)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint ${{ env.NODE_WORKSPACES }}
+      - run: npm run build ${{ env.NODE_WORKSPACES }}
+      - name: Unit tests (contracts, storage, api, worker)
+        run: npm test ${{ env.NODE_WORKSPACES }}
+      - name: Migrations match schema.prisma
+        run: npm run prisma:migrate:verify -w @nova/api
+      - name: OpenAPI snapshot is up to date
+        run: npm run openapi:check -w @nova/api
+      - name: API e2e (applies migrations to a fresh schema)
+        run: npm run test:e2e -w @nova/api
+
+  admin:
+    name: admin (typecheck, lint, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w @nova/admin
+      - run: npm run lint -w @nova/admin
+      - run: npm test -w @nova/admin
+      - run: npm run build -w @nova/admin
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+  mobile:
+    name: mobile (flutter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.x
+          cache: true
+      - name: Dependencies and code generation (freezed, riverpod, l10n)
+        run: tool/bootstrap.sh
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze
+      - run: flutter test
+      - name: Bundle compiles (assets + kernel; store builds live in mobile-release.yml)
+        run: flutter build bundle
+
+  docker:
+    name: docker (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            file: services/api/Dockerfile
+            target: runtime
+          - image: api-migrate
+            file: services/api/Dockerfile
+            target: migrate
+          - image: worker
+            file: services/video-worker/Dockerfile
+            target: runtime
+          - image: admin
+            file: apps/admin/Dockerfile
+            target: runtime
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose files are valid (development and production with the example env file)
+        if: matrix.image == 'api'
+        run: |
+          docker compose config -q
+          docker compose --profile app --profile s3 config -q
+          docker compose --env-file .env.production.example -f docker-compose.prod.yml config -q
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.image }} (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  security:
+    name: security (audit, secret scan, dependency review)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: npm audit (production dependencies, high and critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Secret scan (regex based, see scripts/check-secrets.sh)
+        run: scripts/check-secrets.sh
+      - name: Dependency review (new vulnerable dependencies introduced by the PR)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

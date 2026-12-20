@@ -1,0 +1,213 @@
+name: mobile-release
+
+# Manual, opt-in build of SIGNED store artifacts (Android App Bundle / iOS IPA) as workflow artifacts.
+# It NEVER uploads to Google Play or App Store Connect: download the artifact and submit it yourself
+# (Play Console / Transporter) after testing on real devices. See docs/STORE_RELEASE.md.
+#
+# Each platform builds only when its signing secrets exist; otherwise the run fails fast with a message
+# that lists what is missing. Required repository/environment configuration:
+#   variable  API_BASE_URL                 https://api.example.com          (compile-time, public)
+#   variable  WS_URL (optional)            wss://api.example.com
+#   Android secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   iOS secrets:     IOS_CERTIFICATE_P12_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64,
+#                    IOS_TEAM_ID, IOS_BUNDLE_ID, IOS_PROFILE_NAME
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which artifact to build
+        type: choice
+        options: [android, ios, both]
+        default: android
+      build_name:
+        description: Version name (x.y.z); empty keeps pubspec.yaml
+        type: string
+        required: false
+      build_number:
+        description: Build number; empty keeps pubspec.yaml
+        type: string
+        required: false
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: preflight (signing secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.check.outputs.android }}
+      ios: ${{ steps.check.outputs.ios }}
+    env:
+      PLATFORM: ${{ inputs.platform }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+      IOS_PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
+    steps:
+      - id: check
+        run: |
+          missing() { for v in "$@"; do [ -n "${!v}" ] || printf ' %s' "$v"; done; }
+          fail=0
+          m=$(missing API_BASE_URL)
+          if [ -n "$m" ]; then echo "::error::Missing repository variable(s):$m"; fail=1; fi
+          want_android=false; want_ios=false
+          case "$PLATFORM" in android|both) want_android=true ;; esac
+          case "$PLATFORM" in ios|both) want_ios=true ;; esac
+          if $want_android; then
+            m=$(missing ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD)
+            if [ -n "$m" ]; then echo "::error::Android signing is not configured. Missing secret(s):$m. Nothing was built."; fail=1; fi
+          fi
+          if $want_ios; then
+            m=$(missing IOS_CERTIFICATE_P12_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_TEAM_ID IOS_BUNDLE_ID IOS_PROFILE_NAME)
+            if [ -n "$m" ]; then echo "::error::iOS signing is not configured. Missing secret(s):$m. Nothing was built."; fail=1; fi
+          fi
+          echo "android=$want_android" >> "$GITHUB_OUTPUT"
+          echo "ios=$want_ios" >> "$GITHUB_OUTPUT"
+          exit $fail
+
+  android:
+    name: android app bundle
+    needs: preflight
+    if: needs.preflight.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.x
+          cache: true
+      - run: tool/bootstrap.sh
+      - name: Verify before building
+        run: flutter analyze && flutter test
+      - name: Install the upload keystore (runner only, removed afterwards)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+          } > android/key.properties
+      - name: Build the signed App Bundle
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          WS_URL: ${{ vars.WS_URL }}
+        run: |
+          args=(--release --dart-define=API_BASE_URL="$API_BASE_URL")
+          [ -n "$WS_URL" ] && args+=(--dart-define=WS_URL="$WS_URL")
+          [ -n "$BUILD_NAME" ] && args+=(--build-name="$BUILD_NAME")
+          [ -n "$BUILD_NUMBER" ] && args+=(--build-number="$BUILD_NUMBER")
+          flutter build appbundle "${args[@]}"
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-android-aab
+          path: apps/mobile/build/app/outputs/bundle/release/*.aab
+          retention-days: 14
+          if-no-files-found: error
+
+  ios:
+    name: ios ipa
+    needs: preflight
+    if: needs.preflight.outputs.ios == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.x
+          cache: true
+      - run: tool/bootstrap.sh
+      - name: Verify before building
+        run: flutter analyze && flutter test
+      - name: Import signing certificate and provisioning profile (temporary keychain)
+        env:
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/nova-signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(uuidgen)
+          echo "$IOS_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode \
+            > "$HOME/Library/MobileDevice/Provisioning Profiles/nova.mobileprovision"
+          rm -f "$RUNNER_TEMP/cert.p12"
+      - name: Build the signed IPA
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          WS_URL: ${{ vars.WS_URL }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+          IOS_PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>${IOS_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict><key>${IOS_BUNDLE_ID}</key><string>${IOS_PROFILE_NAME}</string></dict>
+          </dict></plist>
+          PLIST
+          args=(--release --export-options-plist="$RUNNER_TEMP/ExportOptions.plist" --dart-define=API_BASE_URL="$API_BASE_URL")
+          [ -n "$WS_URL" ] && args+=(--dart-define=WS_URL="$WS_URL")
+          [ -n "$BUILD_NAME" ] && args+=(--build-name="$BUILD_NAME")
+          [ -n "$BUILD_NUMBER" ] && args+=(--build-number="$BUILD_NUMBER")
+          flutter build ipa "${args[@]}"
+      - name: Remove signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/nova-signing.keychain-db" || true
+          rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles/nova.mobileprovision"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-ios-ipa
+          path: apps/mobile/build/ios/ipa/*.ipa
+          retention-days: 14
+          if-no-files-found: error

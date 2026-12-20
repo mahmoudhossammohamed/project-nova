@@ -11,8 +11,8 @@
 
 ## Areas touched
 
-- [ ] `services/api`  - [ ] `services/video-worker`  - [ ] `apps/mobile`  - [ ] `apps/admin`
-- [ ] `packages/*`  - [ ] database schema / migration  - [ ] API contract  - [ ] infrastructure
+- [ ] `services/api` - [ ] `services/video-worker` - [ ] `apps/mobile` - [ ] `apps/admin`
+- [ ] `packages/*` - [ ] database schema / migration - [ ] API contract - [ ] infrastructure
 
 ## Checklist
 

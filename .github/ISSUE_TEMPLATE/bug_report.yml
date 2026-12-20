@@ -6,7 +6,8 @@ body:
     id: area
     attributes:
       label: Area
-      options: [Mobile app, Admin dashboard, API, Video worker, Infrastructure / Docker, Documentation]
+      options:
+        [Mobile app, Admin dashboard, API, Video worker, Infrastructure / Docker, Documentation]
     validations:
       required: true
   - type: textarea
