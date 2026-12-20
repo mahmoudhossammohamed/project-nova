@@ -77,6 +77,11 @@ const envSchema = z.object({
     .trim()
     .regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL')
     .optional(),
+  QUEUE_PREFIX: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9:_-]{1,64}$/, 'must be 1-64 characters of A-Z a-z 0-9 : _ -')
+    .default('bull'),
 
   JWT_ACCESS_SECRET: z.string().trim().optional(),
   JWT_ACCESS_TTL: z.string().trim().default('15m'),
@@ -252,7 +257,7 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
       url: env.DATABASE_URL ?? DEV_DATABASE_URL,
       poolMax: env.DATABASE_POOL_MAX,
     },
-    redis: { url: env.REDIS_URL ?? DEV_REDIS_URL },
+    redis: { url: env.REDIS_URL ?? DEV_REDIS_URL, queuePrefix: env.QUEUE_PREFIX },
     jwt: {
       accessSecret: env.JWT_ACCESS_SECRET ?? DEV_JWT_ACCESS_SECRET,
       accessTtlSeconds,

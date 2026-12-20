@@ -25,7 +25,8 @@ export interface AppConfig {
   swaggerEnabled: boolean;
   bodyLimit: string;
   database: { url: string; poolMax: number };
-  redis: { url: string };
+  /** `queuePrefix` is the BullMQ key prefix; the video worker must use the same value (`QUEUE_PREFIX`). */
+  redis: { url: string; queuePrefix: string };
   jwt: { accessSecret: string; accessTtlSeconds: number; issuer: string };
   internalApiToken: string;
   mediaSigningSecret: string;

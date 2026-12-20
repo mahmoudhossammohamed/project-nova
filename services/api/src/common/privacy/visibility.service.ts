@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, UserStatus } from '../../generated/prisma/client';
-import { RelationshipsService } from './relationships.service';
+import { RelationshipsService, type UserRelation } from './relationships.service';
 import {
   commentVisibleWhere,
   projectVisibleWhere,
@@ -28,6 +28,23 @@ export interface AccessTarget {
   id: string;
   isPrivate: boolean;
   status: UserStatus;
+}
+
+/**
+ * Pure access decision once the viewer↔target relation is known (use it when relations were already
+ * loaded in a batch, e.g. by `UserPresenter`).
+ */
+export function resolveUserAccess(
+  viewerId: string | null,
+  target: AccessTarget,
+  relation: Pick<UserRelation, 'isBlocked' | 'isFollowing'> | null,
+): UserAccess {
+  if (viewerId && viewerId === target.id) return 'SELF';
+  if (target.status !== UserStatus.ACTIVE) return 'UNAVAILABLE';
+  if (!viewerId) return target.isPrivate ? 'PRIVATE' : 'ALLOWED';
+  if (relation?.isBlocked) return 'BLOCKED';
+  if (!target.isPrivate || relation?.isFollowing) return 'ALLOWED';
+  return 'PRIVATE';
 }
 
 /**
@@ -72,14 +89,12 @@ export class VisibilityService {
 
   /** Decides how much of `target` the viewer may see (one query for authenticated viewers). */
   async getUserAccess(viewerId: string | null, target: AccessTarget): Promise<UserAccess> {
-    if (viewerId && viewerId === target.id) return 'SELF';
-    if (target.status !== UserStatus.ACTIVE) return 'UNAVAILABLE';
-    if (!viewerId) return target.isPrivate ? 'PRIVATE' : 'ALLOWED';
-
-    const relation = await this.relationships.getRelation(viewerId, target.id);
-    if (relation.isBlocked) return 'BLOCKED';
-    if (!target.isPrivate || relation.isFollowing) return 'ALLOWED';
-    return 'PRIVATE';
+    if (!viewerId || viewerId === target.id) return resolveUserAccess(viewerId, target, null);
+    return resolveUserAccess(
+      viewerId,
+      target,
+      await this.relationships.getRelation(viewerId, target.id),
+    );
   }
 
   /** Whether the viewer may see the target's videos/projects/follow lists (`ProfileView.canViewContent`). */

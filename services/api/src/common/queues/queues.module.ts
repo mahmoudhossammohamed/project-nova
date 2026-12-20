@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
 import { DEFAULT_JOB_OPTIONS } from '@nova/shared-contracts';
+import { AppConfigService } from '../../config';
 import { RedisService } from '../redis/redis.service';
 import { ALL_QUEUE_NAMES, QueuesService } from './queues.service';
 
@@ -13,8 +14,9 @@ import { ALL_QUEUE_NAMES, QueuesService } from './queues.service';
 @Module({
   imports: [
     BullModule.forRootAsync({
-      inject: [RedisService],
-      useFactory: (redis: RedisService) => ({
+      inject: [RedisService, AppConfigService],
+      useFactory: (redis: RedisService, config: AppConfigService) => ({
+        prefix: config.redis.queuePrefix,
         // BullMQ requires `maxRetriesPerRequest: null` on connections used by workers.
         connection: redis.createConnection({
           maxRetriesPerRequest: null,

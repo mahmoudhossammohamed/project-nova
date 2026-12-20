@@ -176,6 +176,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const mapped = mapPrismaError(exception);
       if (mapped) return mapped;
     } else if (exception instanceof HttpException) {
+      // Nest wraps body-parser / http-errors failures; the original carries the precise `type`.
+      const fromCause =
+        typeof exception.cause === 'object' && exception.cause !== null
+          ? mapHttpError(exception.cause as { status?: number; statusCode?: number; type?: string })
+          : null;
+      if (fromCause) return fromCause;
       const status = exception.getStatus();
       const response = exception.getResponse();
       const raw =
