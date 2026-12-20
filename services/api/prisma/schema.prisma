@@ -409,6 +409,8 @@ model MediaAsset {
   isPrivate   Boolean          @default(false)
   createdAt   DateTime         @default(now())
   uploadedAt  DateTime?
+  expiresAt   DateTime? // upload deadline (signed URL expiry); PENDING assets past it are cleaned up
+  claimedAt   DateTime? // set by MediaAssetsService.claim when another entity references the key
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
