@@ -36,8 +36,7 @@ WORKDIR /app
 COPY --from=manifests /src ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
-      -w @nova/shared-contracts -w @nova/storage -w @nova/video-worker \
- && npm cache clean --force
+      -w @nova/shared-contracts -w @nova/storage -w @nova/video-worker
 
 # ── 4. runtime ──────────────────────────────────────────────────────────────────────────────────
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime

@@ -1,0 +1,22 @@
+# Used by `docker build -f apps/admin/Dockerfile .` (BuildKit picks <Dockerfile>.dockerignore).
+*
+**/.*
+
+!package.json
+!package-lock.json
+!packages/*/package.json
+!services/*/package.json
+!apps/*/package.json
+
+!tsconfig.base.json
+!packages/shared-contracts/**
+!apps/admin/**
+
+**/node_modules
+**/dist
+**/tmp
+**/.data
+**/.next
+**/coverage
+**/.env
+**/.env.*

@@ -71,6 +71,14 @@ npm run test:e2e -w @nova/api -- test/auth.e2e-spec.ts -t "refresh"   # a single
 memory, cheap Argon2, huge throttles). The harness refuses to run against a database that is not named `*_test`.
 Use `--detectOpenHandles` to debug a suite that does not exit.
 
+## Docker
+
+`services/api/Dockerfile` (build context = repository root) has two targets: `migrate` (Prisma CLI only; runs
+`prisma migrate deploy` and exits) and `runtime` (non-root, production dependencies, `HEALTHCHECK` on `/health/live`).
+`docker compose --profile app up -d --build` starts migrate → api → video-worker (shared `QUEUE_PREFIX`, 75 s stop
+grace) and the admin dashboard (`apps/admin/Dockerfile`, port 3001). Builds need ≈3 GB of free disk; run
+`COMPOSE_PARALLEL_LIMIT=1` on small machines. The image logs JSON when `pino-pretty` (a devDependency) is absent.
+
 ## Environment
 
 All variables are validated at boot with zod (`src/config/env.schema.ts`) – the process exits listing **every**

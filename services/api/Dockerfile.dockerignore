@@ -1,0 +1,24 @@
+# Used by `docker build -f services/api/Dockerfile .` (BuildKit picks <Dockerfile>.dockerignore).
+*
+**/.*
+
+!package.json
+!package-lock.json
+!packages/*/package.json
+!services/*/package.json
+!apps/*/package.json
+
+!tsconfig.base.json
+!packages/shared-contracts/**
+!packages/storage/**
+!services/api/**
+
+**/node_modules
+**/dist
+**/tmp
+**/.data
+**/coverage
+**/.env
+**/.env.*
+services/api/test/**
+services/api/src/generated

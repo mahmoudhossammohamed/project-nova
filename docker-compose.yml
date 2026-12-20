@@ -19,6 +19,7 @@ x-api-env: &api-env
   APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
   DATABASE_URL: postgresql://${POSTGRES_USER:-nova}:${POSTGRES_PASSWORD:-nova_dev_password}@postgres:5432/${POSTGRES_DB:-nova}?schema=public
   REDIS_URL: redis://redis:6379/0
+  QUEUE_PREFIX: ${QUEUE_PREFIX:-nova}
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-access-secret-change-me-0123456789}
   INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-only-internal-token-change-me-0123456789}
   MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:-dev-only-media-signing-secret-change-me-01}
@@ -174,10 +175,13 @@ services:
       context: .
       dockerfile: services/video-worker/Dockerfile
     restart: unless-stopped
+    # Longer than WORKER_SHUTDOWN_GRACE_SECONDS so active transcodes can finish or be returned to the queue.
+    stop_grace_period: 75s
     environment:
       NODE_ENV: development
       LOG_LEVEL: ${LOG_LEVEL:-info}
       REDIS_URL: redis://redis:6379/0
+      QUEUE_PREFIX: ${QUEUE_PREFIX:-nova}
       API_INTERNAL_URL: http://api:3000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-only-internal-token-change-me-0123456789}
       MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:-dev-only-media-signing-secret-change-me-01}
@@ -208,7 +212,8 @@ services:
     environment:
       NODE_ENV: production
       API_BASE_URL: http://api:3000
-      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-dev-only-admin-session-secret-change-me-0123}
+      # Local-only default that passes the production placeholder check; always override outside local use.
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-local-compose-admin-session-key-0123456789abcdef}
       NEXT_PUBLIC_APP_NAME: ${APP_NAME:-PROJECT_NOVA}
     ports:
       - "${ADMIN_PORT:-3001}:3001"

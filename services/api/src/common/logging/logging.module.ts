@@ -42,6 +42,16 @@ export function generateRequestId(req: IncomingMessage, res: ServerResponse): st
 }
 
 /** Structured logging (nestjs-pino): JSON in production, pretty in development, silent in tests. */
+/** `pino-pretty` is a devDependency: images built with production dependencies fall back to JSON logs. */
+function hasPinoPretty(): boolean {
+  try {
+    require.resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 @Module({
   imports: [
     LoggerModule.forRootAsync({
@@ -78,7 +88,7 @@ export function generateRequestId(req: IncomingMessage, res: ServerResponse): st
             res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
           },
           transport:
-            config.isProduction || config.isTest
+            config.isProduction || config.isTest || !hasPinoPretty()
               ? undefined
               : {
                   target: 'pino-pretty',
