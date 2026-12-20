@@ -151,8 +151,8 @@ ShareMetadata   { type: "user"|"video"|"project", url, deepLink, title, descript
 | `POST /uploads` | user | `{ purpose, mimeType, sizeBytes, fileName? }` → `UploadTarget`. Validates purpose-specific MIME allow-list and size limits (`UPLOAD_MAX_*`). Direct-to-storage `PUT` (signed URL); API never proxies large bodies in production. |
 | `POST /uploads/:id/complete` | user | verifies object exists (HEAD), size ≤ declared + sniffs magic bytes → `{ id, status, key, sizeBytes }` |
 | `DELETE /uploads/:id` | user | abort/cleanup owned, not-yet-claimed asset → `204` |
-| `PUT /storage/local/*key?exp&sig` | signed | **dev storage adapter only** (streaming write, size-capped, HMAC verified) |
-| `GET /media/*key` | public/signed | dev/local media serving; private prefixes require `?exp&sig` |
+| `PUT /storage/local/*key?exp&max&sig` | signed | **dev storage adapter only** (streaming write, size-capped to `max`, HMAC verified; the request `Content-Type` must equal the signed one). Verify with `verifyLocalRequest` from `@nova/storage`, write with `LocalStorageProvider.put({ …, maxBytes })` |
+| `GET /media/*key` | public/signed | dev/local media serving; private prefixes require `?exp&sig` (object token) or `?exp&sig&prefix=<prefix/>` (prefix token covering every object under the prefix, e.g. a whole HLS tree). Support `Range`; when serving an `.m3u8` for a prefix token pass it through `appendQueryToPlaylist` so relative segment URLs keep the token. Verify with `verifyLocalRequest` from `@nova/storage` |
 
 ### 3.5 Videos, feed, discovery – modules `videos`, `feed`, `categories`, `discover`
 | Method & path | Auth | Notes |

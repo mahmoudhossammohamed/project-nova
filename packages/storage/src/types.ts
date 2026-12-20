@@ -12,13 +12,21 @@ export interface SignedUpload {
 
 export type ObjectHead =
   | { exists: false }
-  | { exists: true; sizeBytes: number; contentType?: string; etag?: string };
+  | { exists: true; sizeBytes: number; contentType?: string; etag?: string; lastModified?: Date };
+
+/** Inclusive byte range; `end` omitted means "until the end of the object". */
+export interface ByteRange {
+  start: number;
+  end?: number;
+}
 
 export interface PutObjectInput {
   key: string;
   body: Buffer | Readable;
   contentType: string;
   cacheControl?: string;
+  /** Abort with `PayloadTooLargeError` (and store nothing) when the body exceeds this many bytes. */
+  maxBytes?: number;
 }
 
 /**
@@ -58,7 +66,8 @@ export interface StorageProvider {
   head(key: string): Promise<ObjectHead>;
   /** Inclusive byte range, used for magic-byte sniffing after upload. */
   readRange(key: string, start: number, endInclusive: number): Promise<Buffer>;
-  getStream(key: string): Promise<Readable>;
+  /** Streams an object (optionally only a byte range, for HTTP Range requests). */
+  getStream(key: string, range?: ByteRange): Promise<Readable>;
   download(key: string, destinationPath: string): Promise<void>;
   put(input: PutObjectInput): Promise<void>;
   upload(
@@ -80,6 +89,8 @@ export interface LocalStorageConfig {
   apiPublicUrl: string;
   /** HMAC secret for signed URLs (MEDIA_SIGNING_SECRET). */
   signingSecret: string;
+  /** Optional CDN/proxy in front of `{apiPublicUrl}/api/v1/media`; public keys map to `{cdnBaseUrl}/<key>`. */
+  cdnBaseUrl?: string;
 }
 
 export interface S3StorageConfig {
