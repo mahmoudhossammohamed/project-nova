@@ -1,0 +1,103 @@
+# PROJECT_NOVA – Caddy reverse proxy (used by docker-compose.prod.yml).
+#
+# Environment (from .env.production): API_DOMAIN, ADMIN_DOMAIN, ACME_EMAIL, API_MAX_BODY.
+# TLS: Caddy obtains and renews Let's Encrypt/ZeroSSL certificates automatically for both host names
+# (DNS A/AAAA records must point at this host and ports 80/443 must be reachable). Names such as
+# *.localhost use Caddy's internal CA instead, which is what the local rehearsal in docs/DEPLOYMENT.md uses.
+#
+# Validate:  docker run --rm -e API_DOMAIN=api.example.com -e ADMIN_DOMAIN=admin.example.com \
+#              -e ACME_EMAIL=ops@example.com -v "$PWD/infrastructure/deployment/Caddyfile:/etc/caddy/Caddyfile:ro" \
+#              caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile
+
+{
+	email {$ACME_EMAIL}
+
+	servers {
+		# Large direct uploads (STORAGE_PROVIDER=local) are slow on mobile links; keep generous body/idle timeouts.
+		timeouts {
+			read_body 10m
+			read_header 15s
+			idle 5m
+		}
+		protocols h1 h2 h3
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+	}
+}
+
+(access_log) {
+	log {
+		output stdout
+		format json
+	}
+}
+
+# ── API + WebSocket (Socket.IO at /socket.io, namespace /realtime) ──────────────────────────────────
+{$API_DOMAIN} {
+	import security_headers
+	import access_log
+	encode zstd gzip
+
+	# Never expose operational endpoints to the internet: Prometheus scrapes the API over the private network
+	# and the worker calls /api/v1/internal/* directly (INTERNAL_API_TOKEN), not through the proxy.
+	@private path /metrics /metrics/* /api/v1/internal /api/v1/internal/*
+	respond @private 404
+
+	# Uploads go straight to the object store with signed URLs, so the API only sees small JSON bodies.
+	# With STORAGE_PROVIDER=local raise API_MAX_BODY to the largest upload (e.g. 320MB).
+	request_body {
+		max_size {$API_MAX_BODY:2MB}
+	}
+
+	# WebSocket upgrades (Connection: Upgrade) are proxied transparently; flush_interval -1 disables buffering
+	# for long-polling/streams. With several API replicas add sticky sessions for the polling transport, e.g.
+	#   lb_policy cookie
+	# inside this block and list every replica after `reverse_proxy`.
+	reverse_proxy api:3000 {
+		flush_interval -1
+		health_uri /health/ready
+		health_interval 15s
+		health_timeout 5s
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 60s
+		}
+	}
+
+	# ── Rate limiting ──────────────────────────────────────────────────────────────────────────────
+	# The API already rate-limits per user/IP (Redis-backed @nestjs/throttler, THROTTLE_* variables; the client IP
+	# comes from X-Forwarded-For because TRUST_PROXY=1). Stock Caddy has no rate-limit module; for an extra
+	# edge limit build Caddy with github.com/mholt/caddy-ratelimit (xcaddy) and add, before reverse_proxy:
+	#   rate_limit {
+	#       zone per_ip { key {remote_host}  events 300  window 1m }
+	#   }
+	# or put Cloudflare / a WAF in front and keep the API limits as the second line of defence.
+}
+
+# ── Admin dashboard (Next.js; sets its own nonce-based CSP) ─────────────────────────────────────────
+{$ADMIN_DOMAIN} {
+	import security_headers
+	import access_log
+	encode zstd gzip
+
+	request_body {
+		max_size 1MB
+	}
+
+	# Optional: restrict the dashboard to a VPN / office range.
+	#   @outside not remote_ip 203.0.113.0/24
+	#   respond @outside 403
+
+	reverse_proxy admin:3001 {
+		health_uri /login
+		health_interval 15s
+	}
+}

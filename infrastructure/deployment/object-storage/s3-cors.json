@@ -1,0 +1,20 @@
+{
+  "CORSRules": [
+    {
+      "ID": "direct-uploads-from-the-app",
+      "AllowedOrigins": ["https://admin.nova.example.com", "https://nova.example.com"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["content-type", "content-length", "x-amz-*"],
+      "ExposeHeaders": ["ETag"],
+      "MaxAgeSeconds": 3000
+    },
+    {
+      "ID": "playback-from-web-clients",
+      "AllowedOrigins": ["https://admin.nova.example.com", "https://nova.example.com"],
+      "AllowedMethods": ["GET", "HEAD"],
+      "AllowedHeaders": ["range", "if-none-match", "origin"],
+      "ExposeHeaders": ["Content-Length", "Content-Range", "ETag"],
+      "MaxAgeSeconds": 86400
+    }
+  ]
+}

@@ -1,0 +1,417 @@
+# PROJECT_NOVA – single-host production stack (Caddy → API / admin, worker, PostgreSQL, Redis).
+#
+#   cp .env.production.example .env.production      # then replace EVERY placeholder (see docs/DEPLOYMENT.md)
+#   docker compose --env-file .env.production -f docker-compose.prod.yml config -q      # validate
+#   docker compose --env-file .env.production -f docker-compose.prod.yml pull
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --wait
+#   add `--profile monitoring` for Prometheus + Grafana (127.0.0.1 only)
+#
+# There are NO development defaults here: every secret and every environment-specific value is required and
+# the stack refuses to start while one is missing (`${VAR:?message}`). Only Caddy publishes ports; PostgreSQL,
+# Redis, the API, the worker and the admin dashboard live on private Docker networks.
+#
+# Images: NOVA_IMAGE_REPO + NOVA_VERSION select the application images published by .github/workflows/release.yml
+# (ghcr.io/<owner>/<repo>/{api,api-migrate,worker,admin}:<version>). Pin a released version, never `latest`.
+# For digest pinning set the per-image variables (NOVA_API_IMAGE=ghcr.io/…/api@sha256:…). Third-party images
+# (PostgreSQL, Redis, Caddy, Prometheus, Grafana) are pinned by minor version via *_IMAGE variables; re-pin them to
+# digests when you adopt them (`docker buildx imagetools inspect <image>`).
+#
+# For a local rehearsal without a registry: NOVA_IMAGE_REPO=nova-local NOVA_VERSION=local and
+# `docker compose … build` (the `build:` sections build exactly what the release workflow publishes).
+
+name: nova-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+  restart: unless-stopped
+
+x-node-hardening: &node-hardening
+  <<: *hardening
+  read_only: true
+  cap_drop: [ALL]
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+
+x-api-env: &api-env
+  NODE_ENV: production
+  APP_NAME: ${APP_NAME:?APP_NAME is required}
+  PORT: '3000'
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  API_PUBLIC_URL: ${API_PUBLIC_URL:?API_PUBLIC_URL is required (https://api.example.com)}
+  APP_PUBLIC_URL: ${APP_PUBLIC_URL:?APP_PUBLIC_URL is required (https://example.com)}
+  CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required (explicit origins, no wildcard)}
+  # Caddy is the single trusted proxy hop in front of the API.
+  TRUST_PROXY: '1'
+  SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+  DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB is required}?schema=public
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+  QUEUE_PREFIX: ${QUEUE_PREFIX:-nova}
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required (openssl rand -base64 48)}
+  INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required (openssl rand -base64 48)}
+  MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?MEDIA_SIGNING_SECRET is required (openssl rand -base64 48)}
+  STORAGE_PROVIDER: ${STORAGE_PROVIDER:?STORAGE_PROVIDER is required (s3 recommended; local = single node)}
+  STORAGE_ALLOW_LOCAL_IN_PRODUCTION: ${STORAGE_ALLOW_LOCAL_IN_PRODUCTION:-false}
+  STORAGE_LOCAL_DIR: /data/media
+  CDN_BASE_URL: ${CDN_BASE_URL:-}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+  MAIL_PROVIDER: smtp
+  MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is required}
+  SMTP_HOST: ${SMTP_HOST:?SMTP_HOST is required}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  PRIVACY_POLICY_URL: ${PRIVACY_POLICY_URL:-}
+  TERMS_OF_SERVICE_URL: ${TERMS_OF_SERVICE_URL:-}
+  FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
+  ANDROID_APP_ID: ${ANDROID_APP_ID:-}
+  ANDROID_SHA256_CERT_FINGERPRINTS: ${ANDROID_SHA256_CERT_FINGERPRINTS:-}
+  ANDROID_STORE_URL: ${ANDROID_STORE_URL:-}
+  IOS_TEAM_ID: ${IOS_TEAM_ID:-}
+  IOS_BUNDLE_ID: ${IOS_BUNDLE_ID:-}
+  IOS_STORE_URL: ${IOS_STORE_URL:-}
+  APP_DEEP_LINK_SCHEME: ${APP_DEEP_LINK_SCHEME:-nova}
+  UPLOAD_MAX_VIDEO_MB: ${UPLOAD_MAX_VIDEO_MB:-300}
+  UPLOAD_MAX_VIDEO_SECONDS: ${UPLOAD_MAX_VIDEO_SECONDS:-180}
+  UPLOAD_MAX_IMAGE_MB: ${UPLOAD_MAX_IMAGE_MB:-10}
+  METRICS_ENABLED: 'true'
+  METRICS_TOKEN: ${METRICS_TOKEN:?METRICS_TOKEN is required (openssl rand -hex 32)}
+
+services:
+  postgres:
+    <<: *hardening
+    image: ${POSTGRES_IMAGE:-postgres:16.10-alpine}
+    # Official image starts as root to prepare PGDATA, then drops to the postgres user.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /run/postgresql:size=8m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+    volumes:
+      - nova_postgres:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    shm_size: 256mb
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits: { cpus: '2.0', memory: 1536M }
+
+  redis:
+    <<: *hardening
+    image: ${REDIS_IMAGE:-redis:7.4-alpine}
+    read_only: true
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    # BullMQ needs noeviction; AOF (everysec) + RDB snapshots keep queues/presence across restarts.
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec
+        --maxmemory 256mb --maxmemory-policy noeviction --save 900 1 --save 300 100
+    volumes:
+      - nova_redis:/data
+    networks: [data]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 384M }
+
+  # One-shot: applies pending Prisma migrations, then exits. The API only starts after it succeeded.
+  migrate:
+    <<: *hardening
+    image: ${NOVA_API_MIGRATE_IMAGE:-${NOVA_IMAGE_REPO:?NOVA_IMAGE_REPO is required}/api-migrate:${NOVA_VERSION:?NOVA_VERSION is required}}
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+      target: migrate
+    restart: 'no'
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      npm_config_cache: /tmp/.npm
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data]
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 512M }
+
+  api:
+    <<: *node-hardening
+    image: ${NOVA_API_IMAGE:-${NOVA_IMAGE_REPO:?NOVA_IMAGE_REPO is required}/api:${NOVA_VERSION:?NOVA_VERSION is required}}
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+      target: runtime
+    environment:
+      <<: *api-env
+    volumes:
+      # Only used by STORAGE_PROVIDER=local (single node); unused (empty) with S3.
+      - nova_media:/data/media
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    networks: [edge, data]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '1.5', memory: 1024M }
+
+  video-worker:
+    <<: *node-hardening
+    image: ${NOVA_WORKER_IMAGE:-${NOVA_IMAGE_REPO:?NOVA_IMAGE_REPO is required}/worker:${NOVA_VERSION:?NOVA_VERSION is required}}
+    build:
+      context: .
+      dockerfile: services/video-worker/Dockerfile
+    # Longer than WORKER_SHUTDOWN_GRACE_SECONDS so active transcodes can finish or be returned to the queue.
+    stop_grace_period: 75s
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+      QUEUE_PREFIX: ${QUEUE_PREFIX:-nova}
+      API_INTERNAL_URL: http://api:3000
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?MEDIA_SIGNING_SECRET is required}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:?API_PUBLIC_URL is required}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:?STORAGE_PROVIDER is required}
+      STORAGE_ALLOW_LOCAL_IN_PRODUCTION: ${STORAGE_ALLOW_LOCAL_IN_PRODUCTION:-false}
+      STORAGE_LOCAL_DIR: /data/media
+      CDN_BASE_URL: ${CDN_BASE_URL:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      UPLOAD_MAX_VIDEO_MB: ${UPLOAD_MAX_VIDEO_MB:-300}
+      UPLOAD_MAX_VIDEO_SECONDS: ${UPLOAD_MAX_VIDEO_SECONDS:-180}
+      UPLOAD_MAX_IMAGE_MB: ${UPLOAD_MAX_IMAGE_MB:-10}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+      WORKER_STORY_CONCURRENCY: ${WORKER_STORY_CONCURRENCY:-1}
+      WORKER_SHUTDOWN_GRACE_SECONDS: '60'
+      FFMPEG_PRESET: ${FFMPEG_PRESET:-veryfast}
+      FFMPEG_THREADS: ${FFMPEG_THREADS:-0}
+    volumes:
+      - nova_media:/data/media
+      # Per-job scratch space for FFmpeg (downloads, renditions): disk-backed, not RAM, and cleaned per job.
+      - nova_worker_work:/work
+    depends_on:
+      redis: { condition: service_healthy }
+      api: { condition: service_healthy }
+    # `data` reaches Redis and the API; `egress` lets it download/upload to the object store.
+    networks: [data, egress]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '${WORKER_CPUS:-2.0}', memory: '${WORKER_MEMORY:-2G}' }
+
+  admin:
+    <<: *node-hardening
+    image: ${NOVA_ADMIN_IMAGE:-${NOVA_IMAGE_REPO:?NOVA_IMAGE_REPO is required}/admin:${NOVA_VERSION:?NOVA_VERSION is required}}
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_NAME: ${APP_NAME}
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/apps/admin/.next/cache:size=128m,uid=1000,gid=1000
+    environment:
+      NODE_ENV: production
+      API_BASE_URL: http://api:3000
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?ADMIN_SESSION_SECRET is required (openssl rand -base64 48)}
+      ADMIN_COOKIE_SECURE: 'true'
+      ADMIN_ALLOWED_ORIGINS: ${ADMIN_DOMAIN:?ADMIN_DOMAIN is required (admin.example.com)}
+      ADMIN_MEDIA_ORIGINS: ${ADMIN_MEDIA_ORIGINS:-}
+      ADMIN_IDLE_TIMEOUT_MINUTES: ${ADMIN_IDLE_TIMEOUT_MINUTES:-30}
+      ADMIN_SESSION_MAX_HOURS: ${ADMIN_SESSION_MAX_HOURS:-12}
+      NEXT_PUBLIC_APP_NAME: ${APP_NAME}
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [edge]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 512M }
+
+  # TLS termination + reverse proxy: the ONLY published ports of the stack.
+  caddy:
+    <<: *hardening
+    image: ${CADDY_IMAGE:-caddy:2.10-alpine}
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required (api.example.com)}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN is required (admin.example.com)}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required (certificate expiry notices)}
+      API_MAX_BODY: ${API_MAX_BODY:-2MB}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./infrastructure/deployment/Caddyfile:/etc/caddy/Caddyfile:ro
+      - nova_caddy_data:/data
+      - nova_caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      admin: { condition: service_healthy }
+    networks: [edge]
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 192M }
+
+  # ── optional observability (profile "monitoring"; UIs bound to localhost – tunnel or put behind Caddy auth) ──
+
+  prometheus:
+    <<: *hardening
+    profiles: ['monitoring']
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}
+    read_only: true
+    user: '65534:65534'
+    # The scrape token is written at start-up so that it never lives in a file inside the repository.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        printf '%s' "$$METRICS_TOKEN" > /tmp/metrics-token &&
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml
+        --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+        --web.listen-address=:9090
+    environment:
+      METRICS_TOKEN: ${METRICS_TOKEN}
+    tmpfs:
+      - /tmp:size=8m,uid=65534,gid=65534
+    volumes:
+      - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - nova_prometheus:/prometheus
+    ports:
+      - '127.0.0.1:9090:9090'
+    networks: [edge]
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 512M }
+
+  grafana:
+    <<: *hardening
+    profiles: ['monitoring']
+    image: ${GRAFANA_IMAGE:-grafana/grafana-oss:12.1.0}
+    read_only: true
+    user: '472:472'
+    tmpfs:
+      - /tmp:size=16m,uid=472,gid=472
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+    volumes:
+      - nova_grafana:/var/lib/grafana
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - '127.0.0.1:3030:3000'
+    depends_on:
+      - prometheus
+    networks: [edge]
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 384M }
+
+networks:
+  # Caddy ↔ API / admin (the only network with published ports).
+  edge:
+  # Private: PostgreSQL, Redis, API, worker, migrate. No route to the outside world.
+  data:
+    internal: true
+  # Outbound-only network for the worker (object storage) – the API already has outbound access through `edge`.
+  egress:
+
+volumes:
+  nova_postgres:
+  nova_redis:
+  nova_media:
+  nova_worker_work:
+  nova_caddy_data:
+  nova_caddy_config:
+  nova_prometheus:
+  nova_grafana:

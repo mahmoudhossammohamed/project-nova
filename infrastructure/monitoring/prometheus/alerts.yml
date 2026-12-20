@@ -1,0 +1,105 @@
+# Alert rules for PROJECT_NOVA. Validate with:
+#   docker run --rm --entrypoint promtool -v "$PWD/infrastructure/monitoring/prometheus:/p:ro" prom/prometheus:v3.5.0 check rules /p/alerts.yml
+groups:
+  - name: nova-availability
+    rules:
+      - alert: NovaApiDown
+        expr: up{job="nova-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: API is not scrapeable
+          description: Prometheus could not scrape {{ $labels.instance }} for 2 minutes (process down, /metrics token mismatch or network).
+
+      - alert: NovaApiHighErrorRate
+        expr: |
+          sum(rate(nova_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(nova_http_requests_total[5m])), 1e-9) > 0.05
+          and sum(rate(nova_http_requests_total[5m])) > 0.2
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 5% of API responses are 5xx
+          description: '{{ $value | humanizePercentage }} of requests failed over the last 5 minutes.'
+
+      - alert: NovaApiHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(nova_http_request_duration_seconds_bucket{route!~"/health.*"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: API p95 latency above 1 s
+          description: p95 request duration is {{ $value | humanizeDuration }}.
+
+      - alert: NovaEventLoopLag
+        expr: nova_nodejs_eventloop_lag_p99_seconds > 0.25
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Node.js event loop is lagging
+          description: p99 event loop lag {{ $value | humanizeDuration }} on {{ $labels.instance }} (CPU bound or blocking work).
+
+      - alert: NovaApiMemoryHigh
+        expr: nova_process_resident_memory_bytes{job="nova-api"} > 0.85 * 1024 * 1024 * 1024
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: API resident memory above 870 MiB (limit 1 GiB in docker-compose.prod.yml)
+          description: Possible leak or undersized limit on {{ $labels.instance }}.
+
+  - name: nova-queues
+    rules:
+      - alert: NovaQueueFailedJobs
+        expr: increase(nova_queue_jobs{state="failed"}[1h]) > 10 and nova_queue_jobs{state="failed"} > 10
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Queue {{ $labels.queue }} accumulates failed jobs'
+          description: '{{ $value }} more failed jobs in the last hour (inspect with the admin video/ops views or BullMQ tooling).'
+
+      - alert: NovaVideoQueueBacklog
+        expr: nova_queue_jobs{queue="video-processing",state="waiting"} > 50
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Video processing backlog above 50 jobs for 15 minutes
+          description: Add worker replicas or raise WORKER_CONCURRENCY/CPU.
+
+      - alert: NovaWorkerStalled
+        expr: |
+          nova_queue_jobs{queue=~"video-processing|story-processing",state="waiting"} > 0
+          and on (queue) nova_queue_jobs{queue=~"video-processing|story-processing",state="active"} == 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Jobs are waiting in {{ $labels.queue }} but nothing is being processed'
+          description: The video worker is down, unhealthy or cannot reach Redis/the API. Check `docker compose logs video-worker`.
+
+      - alert: NovaMailQueueBacklog
+        expr: nova_queue_jobs{queue=~"mail|push",state="waiting"} > 200
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $labels.queue }} queue backlog above 200'
+          description: SMTP/FCM may be unreachable or throttling.
+
+      - alert: NovaQueueMetricsMissing
+        expr: absent(nova_queue_jobs{queue="video-processing",state="waiting"})
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Queue gauges are missing
+          description: The API cannot read BullMQ counts (Redis unreachable?).
+
+  - name: nova-realtime
+    rules:
+      - alert: NovaWebsocketConnectionsDrop
+        expr: |
+          nova_ws_connections < 0.3 * (max_over_time(nova_ws_connections[30m]) )
+          and max_over_time(nova_ws_connections[30m]) > 50
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: WebSocket connections dropped by more than 70%
+          description: Possible proxy/API restart or a regional outage.

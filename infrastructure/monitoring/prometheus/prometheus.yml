@@ -1,0 +1,30 @@
+# Prometheus scrape configuration for PROJECT_NOVA (used by the `monitoring` profile of docker-compose.prod.yml).
+# The bearer token is written to /tmp/metrics-token from METRICS_TOKEN by the container entrypoint.
+# Running Prometheus elsewhere: put the same token in a file and point `credentials_file` at it (or use
+# `static_configs` with the API's private address and a `metrics_token_allowed_ips` CIDR instead of a token,
+# see docs/DEPLOYMENT.md#monitoring).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    service: project-nova
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: nova-api
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /tmp/metrics-token
+    static_configs:
+      # With several API replicas use DNS service discovery instead:
+      #   dns_sd_configs: [{ names: [api], type: A, port: 3000 }]
+      - targets: ['api:3000']
+        labels:
+          component: api
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

@@ -1,0 +1,23 @@
+{
+  "Rules": [
+    {
+      "ID": "abort-incomplete-multipart-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 2 }
+    },
+    {
+      "ID": "expire-noncurrent-versions",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 30 },
+      "Expiration": { "ExpiredObjectDeleteMarker": true }
+    },
+    {
+      "ID": "tier-original-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "videos/" },
+      "Transitions": [{ "Days": 30, "StorageClass": "STANDARD_IA" }]
+    }
+  ]
+}
