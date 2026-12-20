@@ -8,6 +8,7 @@ import 'package:nova_app/core/connectivity/connectivity_service.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/l10n/locale_controller.dart';
 import 'package:nova_app/core/network/network_providers.dart';
+import 'package:nova_app/core/realtime/realtime_providers.dart';
 import 'package:nova_app/core/storage/app_preferences.dart';
 import 'package:nova_app/core/storage/token_store.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
@@ -16,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_connectivity.dart';
 import 'fake_http_adapter.dart';
+import 'fake_realtime.dart';
 import 'fixtures.dart';
 
 /// Test configuration: no real network is ever touched.
@@ -92,6 +94,10 @@ class TestHarness {
       ),
     ),
     httpClientAdapterProvider.overrideWithValue(http),
+    realtimeSocketFactoryProvider.overrideWithValue(
+      ({required url, required token}) =>
+          FakeRealtimeSocket(url: url, token: token),
+    ),
   ];
 
   /// A container with the fakes, disposed with the test.

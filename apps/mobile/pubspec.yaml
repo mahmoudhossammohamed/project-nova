@@ -34,12 +34,17 @@ dependencies:
 
   # Formatting (pinned by flutter_localizations)
   intl: ^0.20.2
+  socket_io_client: ^3.1.6
+  video_player: ^2.11.1
+  image_picker: ^1.2.4
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   build_runner: ^2.15.1
+  fake_async: ^1.3.3
   freezed: ^3.2.5
   json_serializable: ^6.14.1
   mocktail: ^1.0.5
