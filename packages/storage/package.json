@@ -1,0 +1,24 @@
+{
+  "name": "@nova/storage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Object storage abstraction (local filesystem + S3-compatible) shared by the API and video worker.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test dist/__tests__/"
+  },
+  "dependencies": {
+    "@nova/shared-contracts": "0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^22.0.0"
+  }
+}
