@@ -67,6 +67,14 @@ export interface AppConfig {
     androidSha256CertFingerprints: string[];
     iosTeamId: string | null;
     iosBundleId: string | null;
+    /** Store fallbacks of the share landing pages (no hardcoded stores). */
+    androidStoreUrl: string | null;
+    iosStoreUrl: string | null;
   };
-  fcm: { serviceAccountJson: string | null; serviceAccountPath: string | null };
+  fcm: {
+    serviceAccountJson: string | null;
+    serviceAccountPath: string | null;
+    /** `false` = deliver pushes inline instead of through the BullMQ `push` queue (tests). */
+    queueEnabled: boolean;
+  };
 }

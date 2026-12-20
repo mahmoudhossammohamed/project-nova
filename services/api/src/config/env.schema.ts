@@ -122,6 +122,7 @@ const envSchema = z.object({
 
   MAINTENANCE_ENABLED: z.stringbool().default(true),
   MAIL_QUEUE_ENABLED: z.stringbool().default(true),
+  PUSH_QUEUE_ENABLED: z.stringbool().default(true),
 
   PRIVACY_POLICY_URL: httpUrl.optional(),
   TERMS_OF_SERVICE_URL: httpUrl.optional(),
@@ -129,6 +130,8 @@ const envSchema = z.object({
   ANDROID_SHA256_CERT_FINGERPRINTS: csv.optional(),
   IOS_TEAM_ID: z.string().trim().optional(),
   IOS_BUNDLE_ID: z.string().trim().optional(),
+  ANDROID_STORE_URL: httpUrl.optional(),
+  IOS_STORE_URL: httpUrl.optional(),
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   FCM_SERVICE_ACCOUNT_PATH: z.string().trim().optional(),
 });
@@ -316,10 +319,13 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
       androidSha256CertFingerprints: env.ANDROID_SHA256_CERT_FINGERPRINTS ?? [],
       iosTeamId: env.IOS_TEAM_ID ?? null,
       iosBundleId: env.IOS_BUNDLE_ID ?? null,
+      androidStoreUrl: env.ANDROID_STORE_URL ?? null,
+      iosStoreUrl: env.IOS_STORE_URL ?? null,
     },
     fcm: {
       serviceAccountJson: env.FCM_SERVICE_ACCOUNT_JSON ?? null,
       serviceAccountPath: env.FCM_SERVICE_ACCOUNT_PATH ?? null,
+      queueEnabled: env.PUSH_QUEUE_ENABLED,
     },
   };
 }
