@@ -1,0 +1,1156 @@
+// PROJECT_NOVA data model (single source of truth for the database).
+//
+// Conventions
+//  - Tables are snake_case plural via @@map; columns stay camelCase.
+//  - Primary keys are time-ordered UUIDv7 (good for cursor pagination + index locality).
+//  - Counters (likesCount, ...) are denormalised and MUST be changed inside the same
+//    transaction as the row that causes the change (see docs/architecture/DATABASE.md).
+//  - Polymorphic targets (reports, moderation) use (targetType, targetId) with app-level integrity.
+//
+// NOTE for Prisma 7+: the datasource `url` lives in prisma.config.ts and the client is created
+// with a driver adapter (@prisma/adapter-pg). The generator/datasource header below may be adapted
+// to the installed Prisma major; the models and enums are the contract.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  PENDING_DELETION
+  DELETED
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum Visibility {
+  PUBLIC
+  FOLLOWERS
+  PRIVATE
+}
+
+enum ProcessingStatus {
+  PENDING_UPLOAD
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+// Moderation state of user generated content (videos, comments, projects, stories).
+enum ModerationStatus {
+  ACTIVE
+  PENDING_REVIEW
+  REMOVED
+}
+
+enum MediaPurpose {
+  VIDEO_SOURCE
+  VIDEO_COVER
+  AVATAR
+  PROFILE_COVER
+  PROJECT_IMAGE
+  STORY_MEDIA
+  CHAT_IMAGE
+  CHAT_VIDEO
+  VERIFICATION_DOCUMENT
+}
+
+enum MediaAssetStatus {
+  PENDING
+  UPLOADED
+  REJECTED
+  DELETED
+}
+
+enum FollowRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELED
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  SHARED_VIDEO
+  SHARED_PROJECT
+  SHARED_PROFILE
+}
+
+enum NotificationType {
+  NEW_FOLLOWER
+  FOLLOW_REQUEST
+  FOLLOW_REQUEST_ACCEPTED
+  VIDEO_LIKE
+  COMMENT
+  COMMENT_REPLY
+  COMMENT_LIKE
+  MENTION
+  MESSAGE
+  PROJECT_LIKE
+  VIDEO_PUBLISHED
+  MODERATION
+  VERIFICATION
+  SYSTEM
+}
+
+enum ReportTargetType {
+  USER
+  VIDEO
+  COMMENT
+  PROJECT
+  STORY
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  HATE_SPEECH
+  VIOLENCE
+  NUDITY_OR_SEXUAL
+  MISINFORMATION
+  COPYRIGHT
+  SELF_HARM
+  IMPERSONATION
+  OTHER
+}
+
+enum CaseStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+}
+
+enum CaseResolution {
+  NO_ACTION
+  CONTENT_REMOVED
+  USER_WARNED
+  USER_SUSPENDED
+  USER_BANNED
+}
+
+enum ModerationActionType {
+  REMOVE_CONTENT
+  RESTORE_CONTENT
+  WARN_USER
+  SUSPEND_USER
+  BAN_USER
+  RESTORE_USER
+  DISMISS_CASE
+  VERIFY_USER
+  REVOKE_VERIFICATION
+  CHANGE_ROLE
+  APPEAL_DECISION
+}
+
+enum RuleType {
+  KEYWORD
+  REGEX
+  LINK_DOMAIN
+}
+
+enum RuleAction {
+  FLAG
+  HOLD_FOR_REVIEW
+  BLOCK
+}
+
+enum FlagSource {
+  RULE
+  PROVIDER
+  USER_REPORT
+}
+
+enum AppealStatus {
+  PENDING
+  UPHELD
+  OVERTURNED
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+enum StoryMediaType {
+  IMAGE
+  VIDEO
+}
+
+enum ShareChannel {
+  COPY_LINK
+  EXTERNAL
+  DIRECT_MESSAGE
+  OTHER
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+model User {
+  id                  String     @id @default(uuid(7)) @db.Uuid
+  email               String     @unique // always stored lowercase
+  username            String     @unique // always stored lowercase, [a-z0-9._]{3,30}
+  passwordHash        String
+  role                UserRole   @default(USER)
+  status              UserStatus @default(ACTIVE)
+  statusReason        String?
+  suspendedUntil      DateTime?
+  isPrivate           Boolean    @default(false)
+  isVerified          Boolean    @default(false)
+  verifiedAt          DateTime?
+  emailVerifiedAt     DateTime?
+  lastActiveAt        DateTime?
+  deletionRequestedAt DateTime?
+  deletionScheduledAt DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  profile  Profile?
+  settings UserSettings?
+
+  refreshTokens       RefreshToken[]
+  authTokens          AuthToken[]
+  deviceTokens        DeviceToken[]
+  mediaAssets         MediaAsset[]
+  videos              Video[]
+  videoViews          VideoView[]
+  likes               VideoLike[]
+  saves               VideoSave[]
+  shares              VideoShare[]
+  comments            Comment[]
+  commentLikes        CommentLike[]
+  followers           Follow[]            @relation("Followers")
+  following           Follow[]            @relation("Following")
+  followRequestsSent  FollowRequest[]     @relation("RequestsSent")
+  followRequestsRecv  FollowRequest[]     @relation("RequestsReceived")
+  blocksMade          Block[]             @relation("Blocker")
+  blocksReceived      Block[]             @relation("Blocked")
+  projects            Project[]
+  projectLikes        ProjectLike[]
+  portfolioLinks      PortfolioLink[]
+  stories             Story[]
+  storyViews          StoryView[]
+  participants        ConversationParticipant[]
+  messagesSent        Message[]
+  messageDeletions    MessageDeletion[]
+  notifications       Notification[]      @relation("NotificationRecipient")
+  notificationsCaused Notification[]      @relation("NotificationActor")
+  searchHistory       SearchHistory[]
+  searchEvents        SearchEvent[]
+  categoryAffinities  UserCategoryAffinity[]
+  dailyActivity       UserDailyActivity[]
+  reportsFiled        Report[]            @relation("ReportReporter")
+  reportsAgainst      Report[]            @relation("ReportTargetUser")
+  casesAgainst        ModerationCase[]    @relation("CaseTargetUser")
+  casesAssigned       ModerationCase[]    @relation("CaseAssignee")
+  casesResolved       ModerationCase[]    @relation("CaseResolver")
+  actionsPerformed    ModerationAction[]  @relation("ActionModerator")
+  actionsReceived     ModerationAction[]  @relation("ActionTargetUser")
+  notes               ModerationNote[]
+  appeals             Appeal[]            @relation("AppealUser")
+  appealsReviewed     Appeal[]            @relation("AppealReviewer")
+  rulesCreated        ModerationRule[]
+  auditLogs           AuditLog[]
+  verificationRequests VerificationRequest[] @relation("VerificationSubject")
+  verificationsReviewed VerificationRequest[] @relation("VerificationReviewer")
+  settingsUpdated     AppSetting[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([lastActiveAt])
+  @@index([role])
+  @@map("users")
+}
+
+model Profile {
+  userId            String   @id @db.Uuid
+  displayName       String
+  bio               String?
+  avatarKey         String?
+  coverKey          String?
+  location          String?
+  website           String?
+  professionalTitle String?
+  socialLinks       Json     @default("[]") // [{ platform: string, url: string }]
+  skills            String[]
+  interests         String[]
+  followersCount    Int      @default(0)
+  followingCount    Int      @default(0)
+  videosCount       Int      @default(0)
+  likesReceived     Int      @default(0)
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model UserSettings {
+  userId               String   @id @db.Uuid
+  language             String   @default("en") // BCP-47, e.g. en | ar
+  theme                String   @default("system") // system | light | dark
+  // Privacy
+  whoCanMessage        String   @default("EVERYONE") // EVERYONE | FOLLOWING | NOBODY
+  showActivityStatus   Boolean  @default(true)
+  allowDownloads       Boolean  @default(true)
+  showLikedVideos      Boolean  @default(false)
+  discoverableByEmail  Boolean  @default(false)
+  // Notification preferences: { <NotificationType group>: { inApp: bool, push: bool } }
+  notificationPrefs    Json     @default("{}")
+  // Data preferences
+  dataSaver            Boolean  @default(false)
+  autoplayOnCellular   Boolean  @default(true)
+  analyticsOptIn       Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+// Rotating refresh tokens. All tokens issued from one login share a familyId; presenting an
+// already-rotated token revokes the whole family (reuse detection).
+model RefreshToken {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @db.Uuid
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique // SHA-256 of the opaque token
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  userAgent    String?
+  ipAddress    String?
+  deviceName   String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model AuthToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @db.Uuid
+  type      AuthTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("auth_tokens")
+}
+
+model DeviceToken {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  userId     String         @db.Uuid
+  token      String         @unique // FCM registration token
+  platform   DevicePlatform
+  createdAt  DateTime       @default(now())
+  lastSeenAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+// Every client upload (signed URL flow) is registered here. Entities reference storage keys;
+// the asset row is the proof of ownership, validated MIME/size and the basis for storage accounting.
+model MediaAsset {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  ownerId     String           @db.Uuid
+  purpose     MediaPurpose
+  key         String           @unique // object storage key
+  mimeType    String
+  sizeBytes   BigInt           @default(0) // declared at request time, verified on completion
+  status      MediaAssetStatus @default(PENDING)
+  isPrivate   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  uploadedAt  DateTime?
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, purpose])
+  @@index([status, createdAt])
+  @@map("media_assets")
+}
+
+// ───────────────────────────── Content ─────────────────────────────
+
+model Category {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  slug         String   @unique
+  name         String
+  translations Json     @default("{}") // { "ar": { "name": "...", "description": "..." } }
+  description  String?
+  iconKey      String?
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  videos     Video[]
+  affinities UserCategoryAffinity[]
+
+  @@index([isActive, sortOrder])
+  @@map("categories")
+}
+
+model Video {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  authorId          String           @db.Uuid
+  categoryId        String?          @db.Uuid
+  caption           String           @default("")
+  description       String?
+  visibility        Visibility       @default(PUBLIC)
+  allowComments     Boolean          @default(true)
+  // Sound metadata (original sound when both null)
+  soundTitle        String?
+  soundArtist       String?
+  // Upload + processing
+  processingStatus  ProcessingStatus @default(PENDING_UPLOAD)
+  processingError   String?
+  sourceKey         String?
+  hlsMasterKey      String? // e.g. videos/<id>/hls/master.m3u8
+  mp4Key            String? // progressive fallback rendition (also used for non-public playback)
+  thumbnailKey      String?
+  coverKey          String? // user selected cover (overrides generated thumbnail)
+  coverTimeMs       Int? // cover frame requested by the creator
+  trimStartMs       Int? // server-side trim applied by the video worker
+  trimEndMs         Int?
+  durationMs        Int?
+  width             Int?
+  height            Int?
+  sizeBytes         BigInt?
+  mimeType          String?
+  renditions        Json             @default("[]") // [{ name, width, height, bitrateKbps, playlistKey, sizeBytes }]
+  // Publishing: publishedAt == null means draft / not yet published.
+  publishRequested  Boolean          @default(false)
+  publishedAt       DateTime?
+  moderationStatus  ModerationStatus @default(ACTIVE)
+  moderationReason  String?
+  // Counters
+  viewsCount        Int              @default(0)
+  likesCount        Int              @default(0)
+  commentsCount     Int              @default(0)
+  sharesCount       Int              @default(0)
+  savesCount        Int              @default(0)
+  trendingScore     Float            @default(0)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  deletedAt         DateTime?
+
+  author     User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category   Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  hashtags   VideoHashtag[]
+  views      VideoView[]
+  likes      VideoLike[]
+  saves      VideoSave[]
+  shares     VideoShare[]
+  comments   Comment[]
+  projects   ProjectVideo[]
+  messages   Message[]
+
+  @@index([authorId, publishedAt(sort: Desc)])
+  @@index([publishedAt(sort: Desc)])
+  @@index([categoryId, publishedAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  @@index([processingStatus])
+  @@index([moderationStatus])
+  @@map("videos")
+}
+
+model Hashtag {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tag         String   @unique // lowercase, without '#'
+  videosCount Int      @default(0)
+  isBlocked   Boolean  @default(false) // admin-managed
+  createdAt   DateTime @default(now())
+
+  videos VideoHashtag[]
+
+  @@index([videosCount(sort: Desc)])
+  @@map("hashtags")
+}
+
+model VideoHashtag {
+  videoId   String @db.Uuid
+  hashtagId String @db.Uuid
+
+  video   Video   @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  hashtag Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, hashtagId])
+  @@index([hashtagId])
+  @@map("video_hashtags")
+}
+
+// One row per qualifying view (used for analytics, retention of "seen" videos and view counters).
+model VideoView {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  videoId    String   @db.Uuid
+  viewerId   String?  @db.Uuid
+  watchedMs  Int      @default(0)
+  completed  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  video  Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  viewer User? @relation(fields: [viewerId], references: [id], onDelete: SetNull)
+
+  @@index([videoId, createdAt])
+  @@index([viewerId, createdAt])
+  @@index([createdAt])
+  @@map("video_views")
+}
+
+model VideoLike {
+  userId    String   @db.Uuid
+  videoId   String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([videoId, createdAt])
+  @@index([userId, createdAt])
+  @@map("video_likes")
+}
+
+model VideoSave {
+  userId    String   @db.Uuid
+  videoId   String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([videoId])
+  @@index([userId, createdAt])
+  @@map("video_saves")
+}
+
+model VideoShare {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  videoId   String       @db.Uuid
+  userId    String?      @db.Uuid
+  channel   ShareChannel @default(OTHER)
+  createdAt DateTime     @default(now())
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([videoId, createdAt])
+  @@map("video_shares")
+}
+
+model Comment {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  videoId          String           @db.Uuid
+  authorId         String           @db.Uuid
+  parentId         String?          @db.Uuid // replies attach to a top-level comment (max depth 1)
+  replyToUserId    String?          @db.Uuid
+  body             String
+  likesCount       Int              @default(0)
+  repliesCount     Int              @default(0)
+  moderationStatus ModerationStatus @default(ACTIVE)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+
+  video   Video         @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  author  User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  Comment?      @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[]     @relation("Replies")
+  likes   CommentLike[]
+
+  @@index([videoId, parentId, createdAt(sort: Desc)])
+  @@index([parentId, createdAt])
+  @@index([authorId])
+  @@map("comments")
+}
+
+model CommentLike {
+  userId    String   @db.Uuid
+  commentId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@index([commentId])
+  @@map("comment_likes")
+}
+
+// Learned (very simple) per-user interest weights for the baseline ranking. See docs/architecture/FEED_RANKING.md
+model UserCategoryAffinity {
+  userId     String   @db.Uuid
+  categoryId String   @db.Uuid
+  score      Float    @default(0)
+  updatedAt  DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([userId, categoryId])
+  @@index([userId, score(sort: Desc)])
+  @@map("user_category_affinities")
+}
+
+// ───────────────────────────── Social graph ─────────────────────────────
+
+model Follow {
+  followerId  String   @db.Uuid
+  followingId String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("Followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId, createdAt(sort: Desc)])
+  @@index([followerId, createdAt(sort: Desc)])
+  @@map("follows")
+}
+
+model FollowRequest {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  requesterId String              @db.Uuid
+  targetId    String              @db.Uuid
+  status      FollowRequestStatus @default(PENDING)
+  createdAt   DateTime            @default(now())
+  respondedAt DateTime?
+
+  requester User @relation("RequestsSent", fields: [requesterId], references: [id], onDelete: Cascade)
+  target    User @relation("RequestsReceived", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, targetId])
+  @@index([targetId, status, createdAt(sort: Desc)])
+  @@map("follow_requests")
+}
+
+model Block {
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
+}
+
+// ───────────────────────────── Projects & portfolio ─────────────────────────────
+
+model Project {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  ownerId          String           @db.Uuid
+  name             String
+  description      String?
+  skills           String[]
+  externalUrl      String?
+  completedAt      DateTime?
+  visibility       Visibility       @default(PUBLIC)
+  isFeatured       Boolean          @default(false) // shown in the Portfolio tab
+  moderationStatus ModerationStatus @default(ACTIVE)
+  likesCount       Int              @default(0)
+  viewsCount       Int              @default(0)
+  sortOrder        Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+
+  owner    User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  images   ProjectImage[]
+  videos   ProjectVideo[]
+  likes    ProjectLike[]
+
+  @@index([ownerId, sortOrder, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("projects")
+}
+
+model ProjectImage {
+  id        String @id @default(uuid(7)) @db.Uuid
+  projectId String @db.Uuid
+  key       String
+  caption   String?
+  sortOrder Int    @default(0)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, sortOrder])
+  @@map("project_images")
+}
+
+model ProjectVideo {
+  projectId String @db.Uuid
+  videoId   String @db.Uuid
+  sortOrder Int    @default(0)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  video   Video   @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, videoId])
+  @@index([videoId])
+  @@map("project_videos")
+}
+
+model ProjectLike {
+  userId    String   @db.Uuid
+  projectId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@index([projectId])
+  @@map("project_likes")
+}
+
+model PortfolioLink {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  title     String
+  url       String
+  kind      String? // e.g. website | github | behance | dribbble | other (free-form, optional)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sortOrder])
+  @@map("portfolio_links")
+}
+
+// ───────────────────────────── Stories (optional module) ─────────────────────────────
+
+model Story {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  authorId         String           @db.Uuid
+  mediaType        StoryMediaType
+  mediaKey         String
+  thumbnailKey     String?
+  durationMs       Int?
+  caption          String?
+  visibility       Visibility       @default(FOLLOWERS) // PUBLIC | FOLLOWERS (PRIVATE = only me / archive)
+  processingStatus ProcessingStatus @default(READY)
+  moderationStatus ModerationStatus @default(ACTIVE)
+  viewsCount       Int              @default(0)
+  expiresAt        DateTime
+  createdAt        DateTime         @default(now())
+
+  author User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  views  StoryView[]
+
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("stories")
+}
+
+model StoryView {
+  storyId  String   @db.Uuid
+  viewerId String   @db.Uuid
+  viewedAt DateTime @default(now())
+
+  story  Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer User  @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@id([storyId, viewerId])
+  @@index([viewerId, viewedAt])
+  @@map("story_views")
+}
+
+// ───────────────────────────── Messaging ─────────────────────────────
+
+model Conversation {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  // "<smallerUserId>:<largerUserId>" – guarantees a single DIRECT conversation per pair.
+  directKey     String    @unique
+  lastMessageId String?   @unique @db.Uuid
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  participants ConversationParticipant[]
+  messages     Message[]                 @relation("ConversationMessages")
+  lastMessage  Message?                  @relation("LastMessage", fields: [lastMessageId], references: [id], onDelete: SetNull)
+
+  @@index([lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  conversationId String    @db.Uuid
+  userId         String    @db.Uuid
+  joinedAt       DateTime  @default(now())
+  lastReadAt     DateTime? // messages created <= lastReadAt are read by this participant
+  clearedAt      DateTime? // "delete conversation" for me: history before this is hidden
+  hiddenAt       DateTime? // conversation hidden from my list until a new message arrives
+  mutedUntil     DateTime?
+  unreadCount    Int       @default(0)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId, hiddenAt])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  conversationId   String      @db.Uuid
+  senderId         String      @db.Uuid
+  clientMessageId  String? // idempotency key supplied by the client
+  type             MessageType @default(TEXT)
+  body             String?
+  mediaKey         String? // private object key (IMAGE | VIDEO)
+  mediaMeta        Json? // { width, height, durationMs, mimeType, sizeBytes }
+  sharedVideoId    String?     @db.Uuid
+  sharedProjectId  String?     @db.Uuid
+  sharedUserId     String?     @db.Uuid
+  replyToId        String?     @db.Uuid
+  createdAt        DateTime    @default(now())
+  deliveredAt      DateTime?
+  readAt           DateTime?
+  deletedAt        DateTime? // deleted for everyone (tombstone, body/media removed)
+
+  conversation Conversation       @relation("ConversationMessages", fields: [conversationId], references: [id], onDelete: Cascade)
+  lastOf       Conversation?      @relation("LastMessage")
+  sender       User               @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  sharedVideo  Video?             @relation(fields: [sharedVideoId], references: [id], onDelete: SetNull)
+  replyTo      Message?           @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]          @relation("MessageReplies")
+  deletions    MessageDeletion[]
+
+  @@unique([senderId, clientMessageId])
+  @@index([conversationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([senderId])
+  @@map("messages")
+}
+
+// "Delete for me".
+model MessageDeletion {
+  messageId String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@map("message_deletions")
+}
+
+// ───────────────────────────── Notifications ─────────────────────────────
+
+model Notification {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  userId     String           @db.Uuid // recipient
+  actorId    String?          @db.Uuid
+  type       NotificationType
+  entityType String? // video | comment | project | user | conversation | ...
+  entityId   String?
+  data       Json             @default("{}") // small denormalised payload for rendering (no secrets)
+  readAt     DateTime?
+  createdAt  DateTime         @default(now())
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+// ───────────────────────────── Search ─────────────────────────────
+
+model SearchHistory {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  query     String
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, query])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("search_history")
+}
+
+// Raw search events power "trending searches". Pruned by a scheduled job.
+model SearchEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String?  @db.Uuid
+  query     String // normalised (lowercase, trimmed)
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt, query])
+  @@map("search_events")
+}
+
+// ───────────────────────────── Moderation & administration ─────────────────────────────
+
+// One case per moderation target while open; reports and automated flags attach to it.
+model ModerationCase {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  targetType   ReportTargetType
+  targetId     String
+  targetUserId String?          @db.Uuid // owner/author of the target
+  // "<targetType>:<targetId>" while the case is not RESOLVED, NULL afterwards (partial-unique emulation).
+  activeKey    String?          @unique
+  status       CaseStatus       @default(OPEN)
+  priority     Int              @default(0)
+  reportsCount Int              @default(0)
+  assigneeId   String?          @db.Uuid
+  resolution   CaseResolution?
+  resolutionNote String?
+  resolvedById String?          @db.Uuid
+  resolvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  targetUser User?  @relation("CaseTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+  assignee   User?  @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  resolver   User?  @relation("CaseResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  reports    Report[]
+  flags      AutoFlag[]
+  actions    ModerationAction[]
+  notes      ModerationNote[]
+  appeals    Appeal[]
+
+  @@index([status, priority(sort: Desc), createdAt])
+  @@index([targetType, targetId])
+  @@map("moderation_cases")
+}
+
+model Report {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  caseId       String           @db.Uuid
+  reporterId   String           @db.Uuid
+  targetType   ReportTargetType
+  targetId     String
+  targetUserId String?          @db.Uuid
+  reason       ReportReason
+  details      String?
+  createdAt    DateTime         @default(now())
+
+  case       ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  reporter   User           @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUser User?          @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@unique([reporterId, targetType, targetId]) // one report per reporter per target
+  @@index([caseId])
+  @@index([targetType, targetId])
+  @@map("reports")
+}
+
+// Output of automated assistance (rules / third-party providers). Advisory only: a human decides.
+model AutoFlag {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  caseId    String     @db.Uuid
+  source    FlagSource
+  ruleId    String?    @db.Uuid
+  provider  String?
+  labels    Json       @default("[]") // [{ label, score }]
+  excerpt   String?
+  createdAt DateTime   @default(now())
+
+  case ModerationCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  rule ModerationRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@index([caseId])
+  @@map("auto_flags")
+}
+
+model ModerationRule {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  name        String
+  type        RuleType
+  pattern     String
+  appliesTo   String[] // CAPTION | COMMENT | BIO | USERNAME | PROJECT
+  action      RuleAction @default(FLAG)
+  severity    Int        @default(1)
+  isActive    Boolean    @default(true)
+  createdById String?    @db.Uuid
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  createdBy User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  flags     AutoFlag[]
+
+  @@index([isActive])
+  @@map("moderation_rules")
+}
+
+// Immutable history of moderator/admin decisions.
+model ModerationAction {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  caseId       String?              @db.Uuid
+  moderatorId  String               @db.Uuid
+  action       ModerationActionType
+  targetType   ReportTargetType?
+  targetId     String?
+  targetUserId String?              @db.Uuid
+  reason       String?
+  metadata     Json                 @default("{}")
+  createdAt    DateTime             @default(now())
+
+  case       ModerationCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  moderator  User            @relation("ActionModerator", fields: [moderatorId], references: [id], onDelete: Restrict)
+  targetUser User?           @relation("ActionTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+  appeals    Appeal[]
+
+  @@index([targetUserId, createdAt(sort: Desc)])
+  @@index([moderatorId, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("moderation_actions")
+}
+
+model ModerationNote {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  caseId    String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  case   ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, createdAt])
+  @@map("moderation_notes")
+}
+
+model Appeal {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  userId     String       @db.Uuid
+  actionId   String       @db.Uuid // the moderation action being appealed
+  caseId     String?      @db.Uuid
+  message    String
+  status     AppealStatus @default(PENDING)
+  reviewerId String?      @db.Uuid
+  reviewNote String?
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  user     User             @relation("AppealUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User?            @relation("AppealReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  action   ModerationAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  case     ModerationCase?  @relation(fields: [caseId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, actionId]) // one appeal per decision
+  @@index([status, createdAt])
+  @@map("appeals")
+}
+
+model VerificationRequest {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  userId        String             @db.Uuid
+  status        VerificationStatus @default(PENDING)
+  category      String? // free-form, e.g. creator | business | organisation | public_figure | other
+  submittedInfo Json               @default("{}") // { fullName, statement, links: [], documentKeys: [] }
+  reviewerId    String?            @db.Uuid
+  reviewNote    String?
+  createdAt     DateTime           @default(now())
+  reviewedAt    DateTime?
+
+  user     User  @relation("VerificationSubject", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("verification_requests")
+}
+
+// Append-only security/admin audit trail (logins, password changes, deletions, every admin write).
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  actorId    String?  @db.Uuid
+  actorRole  UserRole?
+  action     String // dot-separated, e.g. auth.login, admin.user.suspend
+  entityType String?
+  entityId   String?
+  metadata   Json     @default("{}") // never contains secrets or message content
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// Runtime configuration & feature flags editable from the admin dashboard
+// (e.g. stories.enabled, verification.enabled, registration.open, upload.maxDurationSeconds).
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("app_settings")
+}
+
+// ───────────────────────────── Analytics ─────────────────────────────
+
+// One row per user per UTC day they were active (retention + DAU/WAU/MAU come from here).
+model UserDailyActivity {
+  userId String   @db.Uuid
+  day    DateTime @db.Date
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("user_daily_activity")
+}

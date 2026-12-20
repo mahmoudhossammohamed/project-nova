@@ -1,0 +1,22 @@
+{
+  "name": "@nova/shared-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared constants and types (error codes, permissions, queues, socket events, storage keys) for PROJECT_NOVA services and apps.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "openapi.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test dist/__tests__/"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^22.0.0"
+  }
+}
