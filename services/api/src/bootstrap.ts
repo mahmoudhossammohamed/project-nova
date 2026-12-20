@@ -6,8 +6,16 @@ import { AppConfigService } from './config';
 import { RealtimeIoAdapter } from './modules/messaging/realtime-io.adapter';
 import { SWAGGER_PATH, setupSwagger } from './common/swagger';
 
-/** Routes served without the `/api` prefix and without a version (infrastructure probes). */
-export const UNPREFIXED_ROUTES = ['health/live', 'health/ready'];
+/** Routes served without the `/api` prefix and without a version (infrastructure probes and the public share pages / app-link files). */
+export const UNPREFIXED_ROUTES = [
+  'health/live',
+  'health/ready',
+  'u/:username',
+  'v/:id',
+  'p/:id',
+  '.well-known/assetlinks.json',
+  '.well-known/apple-app-site-association',
+];
 
 const baseHelmet = helmet({
   // The API only serves JSON and media; a strict CSP is safe. Media may be embedded cross-origin.
