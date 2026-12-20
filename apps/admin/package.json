@@ -6,9 +6,9 @@
   "license": "MIT",
   "scripts": {
     "ensure:contracts": "node scripts/ensure-contracts.mjs",
-    "dev": "npm run ensure:contracts && next dev",
+    "dev": "npm run ensure:contracts && next dev -p 3001",
     "build": "npm run ensure:contracts && next build",
-    "start": "next start",
+    "start": "next start -p 3001",
     "lint": "eslint . && prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{ts,mts,mjs,json}\"",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{ts,mts,mjs,json}\"",
     "typecheck": "npm run ensure:contracts && tsc --noEmit",
