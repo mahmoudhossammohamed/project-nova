@@ -1,0 +1,2 @@
+// Launcher label placeholder; the in-app name comes from the APP_NAME dart-define.
+APP_DISPLAY_NAME = PROJECT_NOVA

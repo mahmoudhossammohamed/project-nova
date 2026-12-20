@@ -1,0 +1,75 @@
+name: nova_app
+description: PROJECT_NOVA mobile app (Flutter, Clean Architecture, Riverpod).
+publish_to: none
+
+# Overridable with `flutter build --build-name/--build-number`.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State management & routing
+  flutter_riverpod: ^2.6.1 # 3.x needs newer meta/test_api than Flutter 3.41 pins
+  go_router: ^17.5.0
+
+  # Networking & persistence
+  dio: ^5.11.1
+  flutter_secure_storage: ^11.2.0 # refresh/access tokens (Keychain / Keystore)
+  shared_preferences: ^2.5.6 # non-sensitive prefs: theme, locale, onboarding
+
+  # Models / serialization (code generated, see tool/bootstrap.sh)
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.12.0
+
+  # Platform services
+  connectivity_plus: ^7.3.2 # offline banner
+  package_info_plus: ^10.2.2 # app version in Settings → About
+  url_launcher: ^6.3.3 # privacy policy / terms links
+
+  # Formatting (pinned by flutter_localizations)
+  intl: ^0.20.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.15.1
+  freezed: ^3.2.5
+  json_serializable: ^6.14.1
+  mocktail: ^1.0.5
+
+flutter:
+  uses-material-design: true
+  generate: true # runs `flutter gen-l10n` (see l10n.yaml) on pub get / run / test
+
+  assets:
+    - assets/fonts/inter/OFL.txt
+    - assets/fonts/ibm_plex_sans_arabic/OFL.txt
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/inter/Inter-Bold.ttf
+          weight: 700
+    - family: IBM Plex Sans Arabic
+      fonts:
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf
+          weight: 700

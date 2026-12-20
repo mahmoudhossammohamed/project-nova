@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher label placeholder; the in-app name comes from the APP_NAME dart-define. -->
+    <string name="app_name">PROJECT_NOVA</string>
+</resources>
