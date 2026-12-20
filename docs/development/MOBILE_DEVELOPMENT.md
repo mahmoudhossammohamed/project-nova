@@ -251,8 +251,8 @@ Example: "Followers" under `features/social`.
    error), plus an a11y guideline test for new screens (see §10).
 10. Update this guide if you introduce a new cross-cutting convention.
 
-Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) is the placeholder the messaging
-wave overrides/replaces with real unread counts; the shell already watches it.
+Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) is real: unread messages
+(`/conversations/unread-count` + realtime `unread:update`) plus unread notifications; the shell watches it.
 
 ## 10. Testing
 
@@ -302,3 +302,46 @@ wave overrides/replaces with real unread counts; the shell already watches it.
 * `minAppVersion` gating from `GET /config` is not implemented.
 * The runtime config is loaded once at startup (no automatic retry; defaults apply when it fails).
 * Identity placeholders: application id/bundle id `com.example.nova`, privacy/terms URLs.
+
+## 13. Inbox, chat, notifications, stories
+
+**Realtime (`core/realtime`).** `RealtimeClient` is the interface features use; `SocketRealtimeClient` implements it
+over a `RealtimeSocket` (production: `SocketIoRealtimeSocket` on `socket_io_client`, namespace `/realtime`, JWT in the
+handshake `auth.token`, never in the URL). Tests inject `FakeRealtimeSocket`/`FakeRealtimeClient`
+(`test/support/fake_realtime.dart`; the shared harness already overrides the socket factory so nothing opens a real
+connection). Each attempt uses a fresh socket; a token expiring within 30 s is refreshed first; `unauthorized` ⇒
+refresh + reconnect (max 2 consecutive, then give up); other failures ⇒ exponential back-off (1 s … 30 s, ±20 %
+jitter). `realtimeLifecycleProvider` (watched by `AppShell`) connects when signed in **and** foregrounded and
+disconnects on logout/background. `message:new` is auto-acked (⇒ DELIVERED). `ConnectionIndicator` shows the state.
+Events are decoded into the sealed `RealtimeEvent` family (`realtime_event.dart`).
+
+**Chat (`features/chat`).** `chatControllerProvider(conversationId)` holds the newest-first timeline. Sending is
+optimistic (`local:<clientMessageId>`); `MessageSender` uses the socket ack and falls back to REST on not-connected or
+ack timeout, always with the same `clientMessageId` (idempotent). Offline/timeout ⇒ `queued` (flushed on reconnect or
+connectivity), anything else ⇒ `failed` with retry/discard. A `403` blocks the composer. Media: pick ⇒ upload to the
+signed URL (`POST /uploads`, `CHAT_IMAGE`/`CHAT_VIDEO`, progress) ⇒ send with `uploadId`. **The offline queue is in
+memory only**: queued messages are lost if the process is killed. Delete: *me* any message, *everyone* only own
+messages within 48 h (tombstone). Typing: `typing:start` once (refreshed every 4 s), `typing:stop` after 3 s idle.
+Entry points for other features:
+
+* `openConversationWithUser(context, userId)` (profile "Message" button) / `AppRoutes.chatWithUser(userId)`.
+* `showShareToChatSheet(context, ShareVideo|ShareProject|ShareProfile)` – picks a user/conversation and sends
+  `SHARED_VIDEO/PROJECT/PROFILE`. Shared cards open `AppRoutes.video/project/user`.
+
+**Notifications.** `notificationsProvider` (paged, realtime prepend, mark read/all/delete with rollback) and
+`unreadNotificationsProvider`. Navigation target is derived in `notification_target.dart` from `entityType`
+(`VIDEO|COMMENT|USER|PROJECT|CONVERSATION`) and `data.videoId/projectId/conversationId/username`, falling back to the
+notification type. **These key names are assumptions** of the contract's free-form `data`; adjust there when the
+backend settles them.
+
+**Stories** (flag `featureFlagsProvider.stories`). Everything lives in `features/stories`; delete the folder, the two
+routes and the tray usage to remove it. `StoriesTray` (flag-gated, renders nothing when off) is shown at the top of the
+Inbox; **F1/Home integrators can drop the same widget at the top of Home**. Routes (`storyViewer`, `storyCreate`) are
+registered unconditionally because the router is built before `/config` loads; the tray/create entry is the gate.
+`StoryTimeline` (pure, unit-tested with manual ticks) drives progress segments; the viewer ticks it every 50 ms.
+
+**Push.** See [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md): `firebase_messaging` is not added; a no-op
+`PushService` + device registration flow ships. Delivery is **unverified**.
+
+**Not verified on device.** No Android SDK/Xcode/device was available: camera/gallery picking, video playback, real
+Socket.IO transport and push were only exercised through fakes/unit/widget tests.
