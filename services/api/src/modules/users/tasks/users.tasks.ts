@@ -27,7 +27,7 @@ export class DeleteExpiredAccountsTask implements MaintenanceTaskHandler {
 
 const TOKEN_RETENTION_MS = 24 * 60 * 60 * 1000;
 
-/** Piggybacks on the daily account job to drop expired refresh / one-time tokens (no job of its own). */
+/** Piggybacks on the account-deletion job (no job of its own) to drop long-expired refresh / one-time tokens. */
 @Injectable()
 @MaintenanceTask({ job: JOBS.DELETE_EXPIRED_ACCOUNTS })
 export class PruneExpiredTokensTask implements MaintenanceTaskHandler {
