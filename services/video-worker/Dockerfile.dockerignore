@@ -1,0 +1,26 @@
+# Used by `docker build -f services/video-worker/Dockerfile .` (BuildKit picks <Dockerfile>.dockerignore).
+# Deny everything, then allow exactly what the worker image needs. Later rules win.
+*
+**/.*
+
+# every workspace manifest + lockfile (npm needs them all to resolve the lockfile)
+!package.json
+!package-lock.json
+!packages/*/package.json
+!services/*/package.json
+!apps/*/package.json
+
+# sources of the three workspaces that are built into the image
+!tsconfig.base.json
+!packages/shared-contracts/**
+!packages/storage/**
+!services/video-worker/**
+
+# never ship build output, dependencies, scratch data, env files or tests' fixtures
+**/node_modules
+**/dist
+**/tmp
+**/.data
+**/coverage
+**/.env
+**/.env.*

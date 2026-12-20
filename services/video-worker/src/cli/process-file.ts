@@ -79,12 +79,14 @@ async function main(): Promise<number> {
     return values.help ? 0 : 2;
   }
 
-  const input = path.resolve(positionals[0]);
+  // `npm run -w` starts in the workspace dir; INIT_CWD is where the user typed the command.
+  const cwd = process.env.INIT_CWD ?? process.cwd();
+  const input = path.resolve(cwd, positionals[0]);
   await fs.access(input).catch(() => {
     throw new Error(`Input file not found: ${input}`);
   });
   const videoId = randomUUID();
-  const outDir = path.resolve(values.out ?? `nova-out-${videoId.slice(0, 8)}`);
+  const outDir = path.resolve(cwd, values.out ?? `nova-out-${videoId.slice(0, 8)}`);
   await fs.mkdir(outDir, { recursive: true });
 
   const storage = new LocalStorageProvider({
@@ -98,7 +100,11 @@ async function main(): Promise<number> {
   let customCoverKey: string | undefined;
   if (values.cover) {
     customCoverKey = storageKeys.videoCover(videoId, path.extname(values.cover).slice(1) || 'jpg');
-    await storage.upload(customCoverKey, path.resolve(values.cover), 'application/octet-stream');
+    await storage.upload(
+      customCoverKey,
+      path.resolve(cwd, values.cover),
+      'application/octet-stream',
+    );
   }
 
   const logger = createLogger(values.quiet ? 'silent' : 'info', 'production');
