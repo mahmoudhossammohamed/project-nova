@@ -15,7 +15,7 @@ dependencies:
     sdk: flutter
 
   # State management & routing
-  flutter_riverpod: ^2.6.1 # 3.x needs newer meta/test_api than Flutter 3.41 pins
+  flutter_riverpod: ^3.5.0 # 3.x needs newer meta/test_api than Flutter 3.41 pins
   go_router: ^17.5.0
 
   # Networking & persistence
