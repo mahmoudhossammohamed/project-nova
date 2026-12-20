@@ -43,10 +43,13 @@ class DiscoverScreen extends ConsumerWidget {
                         ? ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
-                              EmptyState(
-                                icon: Icons.explore_outlined,
-                                title: l10n.discoverEmptyTitle,
-                                message: l10n.discoverEmptyBody,
+                              SizedBox(
+                                height: 420,
+                                child: EmptyState(
+                                  icon: Icons.explore_outlined,
+                                  title: l10n.discoverEmptyTitle,
+                                  message: l10n.discoverEmptyBody,
+                                ),
                               ),
                             ],
                           )

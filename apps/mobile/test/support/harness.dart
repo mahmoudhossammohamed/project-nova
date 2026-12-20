@@ -172,4 +172,27 @@ void signedInRoutes(TestHarness harness, {Map<String, Object?>? me}) {
       'nextCursor': null,
     });
   }
+  harness.http
+    ..onJson('GET', '/discover/overview', 200, <String, Object?>{
+      'categories': <Object?>[],
+      'trendingHashtags': <Object?>[],
+      'popularCreators': <Object?>[],
+      'trendingVideos': <Object?>[],
+    })
+    ..onJson('GET', '/users/ada', 200, profileJson());
 }
+
+/// `GET /users/:username` body for the default test user.
+Map<String, Object?> profileJson({
+  String displayName = 'Ada Lovelace',
+  String username = 'ada',
+}) => {
+  'id': 'user-1',
+  'username': username,
+  'displayName': displayName,
+  'bio': 'Analytical engines.',
+  'followersCount': 1200,
+  'followingCount': 34,
+  'videosCount': 5,
+  'likesReceived': 15300,
+};

@@ -41,12 +41,11 @@ class PagedListSliver<T> extends StatelessWidget {
     }
     if (state.hasBlockingError) {
       return SliverFillRemaining(
-        hasScrollBody: false,
         child: ErrorState(failure: state.error!, onRetry: onRetry),
       );
     }
     if (state.isEmpty) {
-      return SliverFillRemaining(hasScrollBody: false, child: empty);
+      return SliverFillRemaining(child: empty);
     }
     return SliverMainAxisGroup(
       slivers: [

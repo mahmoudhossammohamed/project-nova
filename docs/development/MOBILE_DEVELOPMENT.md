@@ -393,3 +393,39 @@ nothing beyond `INTERNET`/`ACCESS_NETWORK_STATE` (the photo picker and system ca
 `test/features/comments` (sheet states, RTL/dark), `test/features/video_create` (form validation, trim/cover widgets),
 `test/shared` (uploader with a stream-draining fake adapter: progress, back-off, cancel, expiry refresh; manager).
 **Not verified on device:** real HLS/MP4 playback, scrubbing, camera/gallery, native permission prompts, large uploads.
+
+## 15. Profiles, discovery, settings
+
+**Features.** `features/discover` (overview, category, hashtag, trending/popular/suggested lists), `features/search`
+(debounced suggestions, tabs All/Users/Videos/Hashtags/Categories/Projects, filters, history), `features/profile`
+(own + other profiles, follow lists, follow requests, blocked users, edit profile), `features/projects` (detail, form,
+portfolio links), `features/settings` (home + privacy, security/sessions, password, email, notification preferences, data,
+verification), `features/analytics`, `features/deep_links` (`/v/:id` single-video page). Shared pieces live in
+`shared/{social,lists,forms,share,widgets}`; `core` imports none of them.
+
+**Patterns.** Follow state is one provider (`followOverridesProvider`) so a follow in search shows on the profile:
+optimistic flip, rollback + rethrow on failure. Likes (projects), settings, notification prefs, sessions and search
+history use the same optimistic-with-rollback shape. Paged lists use `PagedLoaderMixin`. Search debounce is
+`searchDebounceProvider` (override in tests); stale suggestion responses are dropped. Settings: language/theme are saved
+locally first, then pushed best-effort with `PATCH /me/settings` (server values are **not** pulled into the local
+theme/language on login yet). Own profile = `GET /users/:username` (+ `/me` refresh). Concrete repositories are exposed
+through overridable providers (no interfaces). Analytics and verification payloads are not fixed by the contract and are
+parsed tolerantly. Editing a project re-sends images only when new ones are picked (full replace). Data export copies the
+JSON to the clipboard. Charts are a small `CustomPainter` (`SeriesChartPainter`, mirrors in RTL).
+
+**Deep links & share.** Decision: Flutter's built-in deep-link handling + `go_router` (`flutter_deeplinking_enabled`),
+no `app_links`. `DeepLinkMapper` maps `https://<host>/u/:username`, `/v/:id`, `/p/:id` and `nova://u/…` to routes;
+signed-out links survive login. Sharing uses `share_plus` with the API-provided share URLs (`ShareService`).
+
+**Store-release placeholders (must be replaced before release).**
+- Android: `manifestPlaceholders` in `android/app/build.gradle.kts` default to scheme `nova` and host
+  `novaapp.example.com`; override with `-PdeepLinkScheme=… -PdeepLinkHost=…`. The https filter uses `autoVerify`: host
+  `/.well-known/assetlinks.json` with the release signing SHA-256.
+- iOS: `ios/Flutter/Brand.xcconfig` `APP_DEEP_LINK_SCHEME` / `APP_LINK_HOST` feed `Info.plist` (`CFBundleURLTypes`) and
+  `Runner/Runner.entitlements` (`applinks:`). Host `/.well-known/apple-app-site-association` for paths `/u/*`, `/v/*`,
+  `/p/*`. `CODE_SIGN_ENTITLEMENTS` is set in the project; verify the entitlements/Associated Domains capability in Xcode.
+- None of this was built or run (no Android SDK/Xcode/device available).
+
+**Tests.** `test/features/{search,profile,projects,settings,analytics}` and `test/shared/follow_overrides_test.dart`
+(optimistic rollback, debounce, repositories with the fake adapter, profile public/private/blocked/own, RTL/dark,
+form validation, settings toggles, painter).

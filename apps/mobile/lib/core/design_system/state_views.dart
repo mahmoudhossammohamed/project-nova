@@ -137,7 +137,9 @@ class _StateLayout extends StatelessWidget {
         // Keeps pull-to-refresh working on top of the placeholder.
         physics: const AlwaysScrollableScrollPhysics(),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          constraints: BoxConstraints(
+            minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0,
+          ),
           child: Center(
             child: MaxContentWidth(
               maxWidth: NovaSizes.maxFormWidth,

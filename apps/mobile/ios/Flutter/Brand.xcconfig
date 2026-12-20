@@ -1,2 +1,6 @@
 // Launcher label placeholder; the in-app name comes from the APP_NAME dart-define.
 APP_DISPLAY_NAME = PROJECT_NOVA
+// PLACEHOLDERS for deep links: keep in sync with the APP_DEEP_LINK_SCHEME dart-define
+// and the API's APP_PUBLIC_URL host (see docs/development/MOBILE_DEVELOPMENT.md).
+APP_DEEP_LINK_SCHEME = nova
+APP_LINK_HOST = novaapp.example.com

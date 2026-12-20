@@ -26,6 +26,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // PLACEHOLDERS for deep links; override with -PdeepLinkScheme=… -PdeepLinkHost=…
+        // (must match APP_DEEP_LINK_SCHEME and the host of the API's APP_PUBLIC_URL).
+        manifestPlaceholders["deepLinkScheme"] =
+            (project.findProperty("deepLinkScheme") as String?) ?: "nova"
+        manifestPlaceholders["deepLinkHost"] =
+            (project.findProperty("deepLinkHost") as String?) ?: "novaapp.example.com"
     }
 
     buildTypes {

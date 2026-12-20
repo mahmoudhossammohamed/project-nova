@@ -252,7 +252,13 @@ class ProfileBody extends ConsumerStatefulWidget {
 
 class _ProfileBodyState extends ConsumerState<ProfileBody>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = _buildTabs();
+  late final TabController _tabs;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = _buildTabs();
+  }
 
   TabController _buildTabs() {
     final controller = TabController(
@@ -342,7 +348,6 @@ class _ProfileBodyState extends ConsumerState<ProfileBody>
             ),
             if (profile.isBlocked)
               SliverFillRemaining(
-                hasScrollBody: false,
                 child: EmptyState(
                   icon: Icons.block_rounded,
                   title: l10n.profileBlockedTitle,
@@ -351,7 +356,6 @@ class _ProfileBodyState extends ConsumerState<ProfileBody>
               )
             else if (locked)
               SliverFillRemaining(
-                hasScrollBody: false,
                 child: EmptyState(
                   icon: Icons.lock_outline_rounded,
                   title: l10n.profilePrivateTitle,

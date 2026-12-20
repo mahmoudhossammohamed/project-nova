@@ -159,6 +159,8 @@ void main() {
     testWidgets('delete account opens the explanation screen', (tester) async {
       await openSettings(tester);
       await scrollTo(tester, find.text('Delete account'));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Delete account'));
       await settle(tester);
       expect(find.textContaining('grace period'), findsOneWidget);
@@ -175,13 +177,23 @@ void main() {
         tokens: seededTokens,
       );
       var calls = 0;
-      h.http.on('GET', '/me', (_) {
-        calls++;
-        return FakeResponse.json(
-          200,
-          meJson(displayName: calls > 1 ? 'Ada Updated' : 'Ada Lovelace'),
-        );
-      });
+      h.http
+        ..onJson('GET', '/me', 200, meJson())
+        ..on('GET', '/users/ada', (_) {
+          calls++;
+          return FakeResponse.json(
+            200,
+            profileJson(
+              displayName: calls > 1 ? 'Ada Updated' : 'Ada Lovelace',
+            ),
+          );
+        });
+      for (final kind in ['for-you', 'following', 'latest']) {
+        h.http.onJson('GET', '/feed/$kind', 200, {
+          'items': <Object?>[],
+          'nextCursor': null,
+        });
+      }
       await tester.pumpWidget(
         ProviderScope(overrides: h.overrides, child: const NovaApp()),
       );
@@ -193,7 +205,12 @@ void main() {
       expect(find.text('1.2K'), findsOneWidget);
 
       await tester.fling(
-        find.byType(Scrollable).last,
+        find
+            .descendant(
+              of: find.byType(RefreshIndicator),
+              matching: find.byType(Scrollable),
+            )
+            .first,
         const Offset(0, 400),
         1000,
       );
