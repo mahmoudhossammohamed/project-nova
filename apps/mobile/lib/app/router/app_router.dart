@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nova_app/app/router/app_shell.dart';
 import 'package:nova_app/app/router/auth_redirect.dart';
+import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/core/routing/deep_link_mapper.dart';
 import 'package:nova_app/core/routing/routes.dart';
+import 'package:nova_app/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/auth/presentation/screens/account_restricted_screen.dart';
 import 'package:nova_app/features/auth/presentation/screens/delete_account_screen.dart';
@@ -16,17 +18,33 @@ import 'package:nova_app/features/auth/presentation/screens/register_screen.dart
 import 'package:nova_app/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:nova_app/features/auth/presentation/screens/splash_screen.dart';
 import 'package:nova_app/features/auth/presentation/screens/verify_email_screen.dart';
-import 'package:nova_app/features/create/presentation/screens/create_screen.dart';
-import 'package:nova_app/features/deep_links/presentation/screens/deep_link_placeholder_screen.dart';
+import 'package:nova_app/features/chat/presentation/screens/chat_screen.dart';
+import 'package:nova_app/features/chat/presentation/screens/chat_with_user_screen.dart';
+import 'package:nova_app/features/deep_links/presentation/screens/single_video_screen.dart';
 import 'package:nova_app/features/design_gallery/presentation/screens/design_gallery_screen.dart';
+import 'package:nova_app/features/discover/presentation/screens/discover_lists_screens.dart';
 import 'package:nova_app/features/discover/presentation/screens/discover_screen.dart';
-import 'package:nova_app/features/home/presentation/screens/home_screen.dart';
 import 'package:nova_app/features/inbox/presentation/screens/inbox_screen.dart';
 import 'package:nova_app/features/not_found/presentation/screens/not_found_screen.dart';
+import 'package:nova_app/features/notifications/presentation/screens/notifications_screen.dart';
 import 'package:nova_app/features/onboarding/presentation/onboarding_controller.dart';
 import 'package:nova_app/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:nova_app/features/profile/presentation/profile_providers.dart';
+import 'package:nova_app/features/profile/presentation/screens/edit_profile_screen.dart';
+import 'package:nova_app/features/profile/presentation/screens/follow_screens.dart';
 import 'package:nova_app/features/profile/presentation/screens/profile_screen.dart';
+import 'package:nova_app/features/projects/presentation/screens/portfolio_links_screen.dart';
+import 'package:nova_app/features/projects/presentation/screens/project_detail_screen.dart';
+import 'package:nova_app/features/projects/presentation/screens/project_form_screen.dart';
+import 'package:nova_app/features/search/presentation/screens/search_screen.dart';
 import 'package:nova_app/features/settings/presentation/screens/settings_screen.dart';
+import 'package:nova_app/features/settings/presentation/screens/settings_sub_screens.dart';
+import 'package:nova_app/features/stories/presentation/screens/create_story_screen.dart';
+import 'package:nova_app/features/stories/presentation/screens/story_viewer_screen.dart';
+import 'package:nova_app/features/video_create/presentation/screens/create_screen.dart';
+import 'package:nova_app/features/video_create/presentation/screens/draft_edit_screen.dart';
+import 'package:nova_app/features/video_create/presentation/screens/drafts_screen.dart';
+import 'package:nova_app/features/video_feed/presentation/screens/home_screen.dart';
 
 /// The application [GoRouter].
 ///
@@ -120,6 +138,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           fullscreenDialog: true,
           child: const CreateScreen(),
         ),
+        routes: [
+          GoRoute(
+            path: 'drafts',
+            builder: (context, state) => const DraftsScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) =>
+                    DraftEditScreen(videoId: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.settings,
@@ -135,22 +166,169 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (context, state) => const DesignGalleryScreen(),
         ),
       GoRoute(
+        path: AppRoutes.chatWithUserPattern,
+        builder: (context, state) =>
+            ChatWithUserScreen(userId: state.pathParameters['userId'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.chatPattern,
+        builder: (context, state) =>
+            ChatScreen(conversationId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      // Stories: only reachable through the flag-gated `StoriesTray`.
+      GoRoute(
+        path: AppRoutes.storyCreate,
+        builder: (context, state) => const CreateStoryScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.storyViewerPattern,
+        builder: (context, state) =>
+            StoryViewerScreen(userId: state.pathParameters['userId'] ?? ''),
+      ),
+      GoRoute(
         path: AppRoutes.userPattern,
-        builder: (context, state) => DeepLinkPlaceholderScreen(
-          reference: '@${state.pathParameters['username']}',
+        builder: (context, state) =>
+            ProfileScreen(username: state.pathParameters['username']),
+      ),
+      GoRoute(
+        path: AppRoutes.userFollowersPattern,
+        builder: (context, state) => FollowListScreen(
+          username: state.pathParameters['username'] ?? '',
+          followers: true,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.userFollowingPattern,
+        builder: (context, state) => FollowListScreen(
+          username: state.pathParameters['username'] ?? '',
+          followers: false,
         ),
       ),
       GoRoute(
         path: AppRoutes.videoPattern,
-        builder: (context, state) => DeepLinkPlaceholderScreen(
-          reference: state.pathParameters['id'] ?? '',
-        ),
+        builder: (context, state) =>
+            SingleVideoScreen(videoId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.projectEditPattern,
+        builder: (context, state) =>
+            ProjectFormScreen(projectId: state.pathParameters['id']),
       ),
       GoRoute(
         path: AppRoutes.projectPattern,
-        builder: (context, state) => DeepLinkPlaceholderScreen(
-          reference: state.pathParameters['id'] ?? '',
+        builder: (context, state) =>
+            ProjectDetailScreen(projectId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.projectNew,
+        builder: (context, state) => const ProjectFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.search,
+        builder: (context, state) =>
+            SearchScreen(initialQuery: state.uri.queryParameters['q']),
+      ),
+      GoRoute(
+        path: AppRoutes.trendingVideos,
+        builder: (context, state) => const TrendingVideosScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.popularCreators,
+        builder: (context, state) => const PopularCreatorsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.suggestedUsers,
+        builder: (context, state) => const SuggestedUsersScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.categoryPattern,
+        builder: (context, state) =>
+            CategoryScreen(slug: state.pathParameters['slug'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.hashtagPattern,
+        builder: (context, state) =>
+            HashtagScreen(tag: state.pathParameters['tag'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.editProfile,
+        builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.followRequests,
+        builder: (context, state) => const FollowRequestsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.savedVideos,
+        builder: (context, state) => VideoGridScreen(
+          title: context.l10n.profileSaved,
+          endpoint: ProfileEndpoints.saved,
+          emptyTitle: context.l10n.profileNoVideosOwn,
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.likedVideos,
+        builder: (context, state) => VideoGridScreen(
+          title: context.l10n.profileLiked,
+          endpoint: ProfileEndpoints.liked,
+          emptyTitle: context.l10n.profileNoVideosOwn,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.draftVideos,
+        builder: (context, state) => VideoGridScreen(
+          title: context.l10n.profileDrafts,
+          endpoint: ProfileEndpoints.drafts,
+          emptyTitle: context.l10n.profileNoVideosOwn,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.portfolioLinks,
+        builder: (context, state) => const PortfolioLinksScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.analytics,
+        builder: (context, state) => const AnalyticsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsPrivacy,
+        builder: (context, state) => const PrivacySettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsSecurity,
+        builder: (context, state) => const SecuritySettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.changePassword,
+        builder: (context, state) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.changeEmail,
+        builder: (context, state) => const ChangeEmailScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.sessions,
+        builder: (context, state) => const SessionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsNotifications,
+        builder: (context, state) => const NotificationPrefsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.blockedUsers,
+        builder: (context, state) => const BlockedUsersScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsData,
+        builder: (context, state) => const DataSettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.verification,
+        builder: (context, state) => const VerificationScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

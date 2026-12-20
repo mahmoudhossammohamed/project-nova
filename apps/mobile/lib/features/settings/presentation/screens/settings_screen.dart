@@ -16,6 +16,7 @@ import 'package:nova_app/core/utils/external_link.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/auth/presentation/widgets/verify_email_banner.dart';
 import 'package:nova_app/features/runtime_config/runtime_config_providers.dart';
+import 'package:nova_app/features/settings/presentation/settings_providers.dart';
 
 /// App settings: appearance (theme, language), account (email status, sign
 /// out, sign out everywhere, delete account), legal links and about.
@@ -101,9 +102,7 @@ class SettingsScreen extends ConsumerWidget {
                   title: l10n.settingsTheme,
                   value: themeMode,
                   options: themeLabels,
-                  onSelected: ref
-                      .read(themeModeControllerProvider.notifier)
-                      .select,
+                  onSelected: ref.read(settingsProvider.notifier).setTheme,
                 ),
               ),
               ListTile(
@@ -116,12 +115,59 @@ class SettingsScreen extends ConsumerWidget {
                   value: locale?.languageCode,
                   options: languageLabels,
                   onSelected: (code) => ref
-                      .read(localeControllerProvider.notifier)
-                      .select(code == null ? null : Locale(code)),
+                      .read(settingsProvider.notifier)
+                      .setLanguage(code == null ? null : Locale(code)),
                 ),
               ),
               if (user != null) ...[
                 _SectionHeader(l10n.settingsAccount),
+                for (final (icon, title, route) in [
+                  (
+                    Icons.person_outline_rounded,
+                    l10n.editProfileTitle,
+                    AppRoutes.editProfile,
+                  ),
+                  (
+                    Icons.privacy_tip_outlined,
+                    l10n.settingsPrivacy,
+                    AppRoutes.settingsPrivacy,
+                  ),
+                  (
+                    Icons.shield_outlined,
+                    l10n.settingsSecurity,
+                    AppRoutes.settingsSecurity,
+                  ),
+                  (
+                    Icons.notifications_none_rounded,
+                    l10n.settingsNotifications,
+                    AppRoutes.settingsNotifications,
+                  ),
+                  (
+                    Icons.block_rounded,
+                    l10n.blockedUsersTitle,
+                    AppRoutes.blockedUsers,
+                  ),
+                  (
+                    Icons.data_usage_rounded,
+                    l10n.settingsData,
+                    AppRoutes.settingsData,
+                  ),
+                  if (verificationEnabled)
+                    (
+                      Icons.verified_outlined,
+                      l10n.verificationTitle,
+                      AppRoutes.verification,
+                    ),
+                ])
+                  ListTile(
+                    leading: Icon(icon),
+                    title: Text(title),
+                    trailing: const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 16,
+                    ),
+                    onTap: () => context.push(route),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.alternate_email_rounded),
                   title: Text(l10n.settingsEmail),

@@ -48,6 +48,16 @@ abstract final class AppRoutes {
   /// Create/upload flow (modal, returns to the previous tab).
   static const create = '/create';
 
+  /// Server drafts list (child of [create]).
+  static const createDrafts = '/create/drafts';
+
+  /// Pattern of the draft editor.
+  static const createDraftPattern = '/create/drafts/:id';
+
+  /// Location of the draft editor for video [id].
+  static String createDraft(String id) =>
+      '/create/drafts/${Uri.encodeComponent(id)}';
+
   /// Settings.
   static const settings = '/settings';
 
@@ -56,6 +66,132 @@ abstract final class AppRoutes {
 
   /// Debug-only component gallery (child of [settings]).
   static const designGallery = '/settings/design-gallery';
+
+  // ---- inbox, chat, notifications, stories ----------------------------------
+  /// Notifications list (opened from the Inbox top bar).
+  static const notifications = '/notifications';
+
+  /// Pattern of a conversation.
+  static const chatPattern = '/chat/:id';
+
+  /// Pattern that opens (creating it when needed) the conversation with a
+  /// user; replaces itself with [chatPattern]. Used by profile "Message".
+  static const chatWithUserPattern = '/chat/with/:userId';
+
+  /// Location of the conversation [id].
+  static String chat(String id) => '/chat/${Uri.encodeComponent(id)}';
+
+  /// Location that opens the conversation with the user [userId].
+  static String chatWithUser(String userId) =>
+      '/chat/with/${Uri.encodeComponent(userId)}';
+
+  /// Pattern of the story viewer, starting at the stories of a user.
+  static const storyViewerPattern = '/stories/view/:userId';
+
+  /// Location of the story viewer for the stories of [userId].
+  static String storyViewer(String userId) =>
+      '/stories/view/${Uri.encodeComponent(userId)}';
+
+  /// Create a story (full screen).
+  static const storyCreate = '/stories/new';
+
+  // ---- discovery & search ---------------------------------------------------
+  /// Unified search.
+  static const search = '/search';
+
+  /// Trending videos grid.
+  static const trendingVideos = '/discover/trending';
+
+  /// Popular creators list.
+  static const popularCreators = '/discover/creators';
+
+  /// "People you may know" list.
+  static const suggestedUsers = '/discover/suggested';
+
+  /// Pattern for a category's videos.
+  static const categoryPattern = '/discover/categories/:slug';
+
+  /// Pattern for a hashtag page (videos using `#tag`).
+  static const hashtagPattern = '/hashtags/:tag';
+
+  /// Location of the category [slug].
+  static String category(String slug) =>
+      '/discover/categories/${Uri.encodeComponent(slug)}';
+
+  /// Location of the hashtag page for [tag] (without the leading `#`).
+  static String hashtag(String tag) =>
+      '/hashtags/${Uri.encodeComponent(tag.startsWith('#') ? tag.substring(1) : tag)}';
+
+  // ---- profile, projects, analytics ------------------------------------------
+  /// Edit the own profile.
+  static const editProfile = '/profile/edit';
+
+  /// Incoming follow requests (private accounts).
+  static const followRequests = '/profile/follow-requests';
+
+  /// Own saved videos.
+  static const savedVideos = '/profile/saved';
+
+  /// Own liked videos.
+  static const likedVideos = '/profile/liked';
+
+  /// Own unpublished drafts.
+  static const draftVideos = '/profile/drafts';
+
+  /// Manage portfolio links.
+  static const portfolioLinks = '/profile/portfolio-links';
+
+  /// Create a project.
+  static const projectNew = '/projects/new';
+
+  /// Pattern for editing a project.
+  static const projectEditPattern = '/p/:id/edit';
+
+  /// Creator analytics.
+  static const analytics = '/analytics';
+
+  /// Pattern for a user's followers list.
+  static const userFollowersPattern = '/u/:username/followers';
+
+  /// Pattern for a user's following list.
+  static const userFollowingPattern = '/u/:username/following';
+
+  /// Followers of [username].
+  static String userFollowers(String username) => '${user(username)}/followers';
+
+  /// Accounts [username] follows.
+  static String userFollowing(String username) => '${user(username)}/following';
+
+  /// Edit form of the project [id].
+  static String projectEdit(String id) => '${project(id)}/edit';
+
+  // ---- settings sub-pages ----------------------------------------------------
+  /// Privacy settings.
+  static const settingsPrivacy = '/settings/privacy';
+
+  /// Password, sessions and e-mail.
+  static const settingsSecurity = '/settings/security';
+
+  /// Change password.
+  static const changePassword = '/settings/security/password';
+
+  /// Change e-mail.
+  static const changeEmail = '/settings/security/email';
+
+  /// Active sessions.
+  static const sessions = '/settings/security/sessions';
+
+  /// Notification preferences.
+  static const settingsNotifications = '/settings/notifications';
+
+  /// Blocked accounts.
+  static const blockedUsers = '/settings/blocked';
+
+  /// Data saver, autoplay, analytics, export.
+  static const settingsData = '/settings/data';
+
+  /// Verification request (feature-flagged).
+  static const verification = '/settings/verification';
 
   // ---- deep-link targets ---------------------------------------------------
   /// Pattern for a public profile.
