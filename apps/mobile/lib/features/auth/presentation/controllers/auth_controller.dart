@@ -1,0 +1,150 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nova_app/core/errors/crash_reporter.dart';
+import 'package:nova_app/core/network/network_providers.dart';
+import 'package:nova_app/core/network/token_manager.dart';
+import 'package:nova_app/features/auth/auth_providers.dart';
+import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
+import 'package:nova_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:nova_app/shared/models/me_view.dart';
+
+/// Owns the app-wide [AuthState]: session restore at startup, login/logout,
+/// reaction to session expiry and restricted accounts.
+///
+/// The async value is *loading* while the stored session is being restored
+/// and an *error* (an `AppFailure`) when the server could not be reached –
+/// the splash screen then offers a retry (`ref.invalidate`). Mutating methods
+/// throw an `AppFailure` and leave the state untouched on failure, so forms
+/// can show errors without the router reacting.
+class AuthController extends AsyncNotifier<AuthState> {
+  AuthRepository get _repository => ref.read(authRepositoryProvider);
+
+  @override
+  Future<AuthState> build() async {
+    final subscription = ref
+        .watch(tokenManagerProvider)
+        .events
+        .listen(_onSessionEvent);
+    ref.onDispose(subscription.cancel);
+
+    final user = await _repository.restoreSession();
+    _identify(user);
+    return user == null ? const AuthUnauthenticated() : AuthAuthenticated(user);
+  }
+
+  /// The signed-in user, if any.
+  MeView? get currentUser => switch (state.valueOrNull) {
+    AuthAuthenticated(:final user) => user,
+    _ => null,
+  };
+
+  /// Signs in with email or username.
+  Future<void> login({
+    required String identifier,
+    required String password,
+  }) async {
+    final user = await _repository.login(
+      identifier: identifier.trim(),
+      password: password,
+    );
+    _setUser(user);
+  }
+
+  /// Creates an account and signs in.
+  Future<void> register({
+    required String email,
+    required String username,
+    required String password,
+    String? displayName,
+  }) async {
+    final user = await _repository.register(
+      email: email.trim().toLowerCase(),
+      username: username.trim().toLowerCase(),
+      password: password,
+      displayName: displayName?.trim().isEmpty ?? true
+          ? null
+          : displayName!.trim(),
+    );
+    _setUser(user);
+  }
+
+  /// Signs out of this device.
+  Future<void> logout() async {
+    await _repository.logout();
+    _signedOut();
+  }
+
+  /// Signs out of every device.
+  Future<void> logoutAll() async {
+    await _repository.logoutAll();
+    _signedOut();
+  }
+
+  /// Re-fetches `GET /me` (pull-to-refresh, after verifying the email, …).
+  Future<void> refreshMe() async {
+    final user = await _repository.fetchMe();
+    if (state.valueOrNull is AuthAuthenticated) _setUser(user);
+  }
+
+  /// Schedules account deletion, then signs out locally. Returns the date
+  /// the account will be purged unless the user signs in again before.
+  Future<DateTime> deleteAccount({required String password}) async {
+    final scheduledAt = await _repository.deleteAccount(password: password);
+    await _repository.clearLocalSession();
+    _signedOut(
+      reason: SignedOutReason.deletionScheduled,
+      deletionScheduledAt: scheduledAt,
+    );
+    return scheduledAt;
+  }
+
+  void _setUser(MeView user) {
+    _identify(user);
+    state = AsyncData(AuthAuthenticated(user));
+  }
+
+  void _signedOut({
+    SignedOutReason reason = SignedOutReason.none,
+    DateTime? deletionScheduledAt,
+  }) {
+    _identify(null);
+    state = AsyncData(
+      AuthUnauthenticated(
+        reason: reason,
+        deletionScheduledAt: deletionScheduledAt,
+      ),
+    );
+  }
+
+  void _identify(MeView? user) =>
+      ref.read(crashReporterProvider).setUserId(user?.id);
+
+  void _onSessionEvent(SessionEvent event) {
+    switch (event) {
+      case SessionEvent.expired:
+        _signedOut(reason: SignedOutReason.sessionExpired);
+      case SessionEvent.restricted:
+        unawaited(refreshMe().catchError((Object _) {}));
+    }
+  }
+}
+
+/// The global authentication controller.
+final authControllerProvider = AsyncNotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);
+
+/// Synchronous view of the auth state: `AuthUnknown` while restoring or when
+/// restoring failed (the splash shows the error).
+final authStateProvider = Provider<AuthState>(
+  (ref) => ref.watch(authControllerProvider).valueOrNull ?? const AuthUnknown(),
+);
+
+/// The signed-in user or `null`.
+final currentUserProvider = Provider<MeView?>(
+  (ref) => switch (ref.watch(authStateProvider)) {
+    AuthAuthenticated(:final user) => user,
+    _ => null,
+  },
+);

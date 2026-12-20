@@ -1,0 +1,62 @@
+import 'package:nova_app/features/auth/domain/entities/auth_models.dart';
+import 'package:nova_app/shared/models/me_view.dart';
+
+/// Authentication & account operations (`/auth/*`, `/me`, `/me/delete`).
+///
+/// Implementations persist/clear the session tokens themselves; callers only
+/// deal with domain objects. Every method throws an `AppFailure` on error.
+abstract interface class AuthRepository {
+  /// `POST /auth/login` with an email **or** username [identifier].
+  Future<MeView> login({
+    required String identifier,
+    required String password,
+    String? deviceName,
+  });
+
+  /// `POST /auth/register`; also signs the user in.
+  Future<MeView> register({
+    required String email,
+    required String username,
+    required String password,
+    String? displayName,
+  });
+
+  /// Restores the stored session: `null` when signed out, otherwise the
+  /// fresh `GET /me`. Network errors propagate so the caller can offer a retry
+  /// (the stored session is kept).
+  Future<MeView?> restoreSession();
+
+  /// `GET /me`.
+  Future<MeView> fetchMe();
+
+  /// `POST /auth/logout`; the local session is wiped even if the call fails.
+  Future<void> logout();
+
+  /// `POST /auth/logout-all` (revokes every device); wipes the local session.
+  Future<void> logoutAll();
+
+  /// Wipes the local session without calling the API (expired session).
+  Future<void> clearLocalSession();
+
+  /// `POST /auth/forgot-password` (always succeeds to avoid enumeration).
+  Future<void> forgotPassword({required String email});
+
+  /// `POST /auth/reset-password`.
+  Future<void> resetPassword({
+    required String token,
+    required String newPassword,
+  });
+
+  /// `POST /auth/verify-email`.
+  Future<void> verifyEmail({required String token});
+
+  /// `POST /auth/resend-verification`.
+  Future<void> resendVerification();
+
+  /// `GET /auth/username-available`.
+  Future<UsernameAvailability> checkUsername(String username);
+
+  /// `POST /me/delete`: schedules deletion after the grace period and
+  /// returns when it will be executed. The server revokes all sessions.
+  Future<DateTime> deleteAccount({required String password});
+}
