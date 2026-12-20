@@ -109,7 +109,11 @@ describe('admin: permissions, moderator limits, audit, sanctions', () => {
     for (const [method, path, min, body] of ROUTES) {
       await ctx.http[method.toLowerCase() as 'get'](`/api/v1${path}`).send(body).expect(401);
       for (const role of order) {
-        const res = await as(ctx, people[role])[method.toLowerCase() as 'get'](path, body);
+        const client = as(ctx, people[role]) as unknown as Record<
+          string,
+          (p: string, b?: unknown) => Promise<{ status: number; body: { code?: string } }>
+        >;
+        const res = await client[method.toLowerCase()](path, body);
         const allowed = order.indexOf(role) >= order.indexOf(min);
         if (allowed) {
           expect([method, path, role, res.status === 403 || res.status === 401]).toEqual([

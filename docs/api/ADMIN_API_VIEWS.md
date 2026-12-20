@@ -71,7 +71,8 @@ Analytics endpoints take `from` / `to` as `YYYY-MM-DD` (inclusive, UTC); `growth
   reportsByReason:[{ reason, count }], resolutions:[{ resolution, count }] }
 
 // GET /admin/analytics/storage
-{ totalBytes, byPurpose:[{ purpose: MediaPurpose, bytes, files }] }
+{ totalBytes, byPurpose:[{ purpose: MediaPurpose, bytes, files }],
+  processedVideoBytes, processedVideos }   // additive extras; totalBytes includes them
 
 // GET /admin/analytics/processing
 { byStatus:[{ status: ProcessingStatus, count }], averageDurationSeconds|null, failuresLast24h,
@@ -176,7 +177,7 @@ items carry everything a reviewer needs. `approve { note? }`, `reject { note }` 
 
 Keys and value types the dashboard edits (SUPER_ADMIN write, ADMIN read): `stories.enabled`,
 `verification.enabled`, `registration.open` (boolean); `upload.maxVideoSeconds` (integer 1..36000),
-`upload.maxVideoMb` (integer 1..10240); `app.minVersion` (`x.y.z`). Other keys returned by the API are listed
+`upload.maxVideoMb` (integer 1..10240 in the form; the API accepts at most 10000, higher values → `VALIDATION_FAILED`); `app.minVersion` (`x.y.z`). Other keys returned by the API are listed
 read-only.
 
 ## 4. Behaviour the dashboard assumes (enforced server-side, mirrored as UI hints)
