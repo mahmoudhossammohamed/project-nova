@@ -7,6 +7,7 @@ afterEach(() => {
 });
 
 if (typeof window !== 'undefined') {
+  HTMLMediaElement.prototype.load = () => {};
   class ResizeObserverStub {
     observe() {}
     unobserve() {}

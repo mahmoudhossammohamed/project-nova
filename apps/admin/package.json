@@ -9,8 +9,8 @@
     "dev": "npm run ensure:contracts && next dev",
     "build": "npm run ensure:contracts && next build",
     "start": "next start",
-    "lint": "eslint . && prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{ts,mjs,json}\"",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{ts,mjs,json}\"",
+    "lint": "eslint . && prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{ts,mts,mjs,json}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{ts,mts,mjs,json}\"",
     "typecheck": "npm run ensure:contracts && tsc --noEmit",
     "test": "npm run ensure:contracts && vitest run",
     "test:watch": "vitest"
