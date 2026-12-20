@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Permission } from '@nova/shared-contracts';
-import { Badge, StatusPill, priorityTone } from '@/components/ui/badge';
+import { Badge, StatusPill } from '@/components/ui/badge';
+import { priorityTone } from '@/components/ui/tones';
 import { LinkButton } from '@/components/ui/button';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { DateTime } from '@/components/ui/datetime';

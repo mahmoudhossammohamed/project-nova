@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { useT } from '@/i18n/client';
 import { cn } from '@/lib/cn';
 
-export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand';
+import type { Tone } from './tones';
+
+export type { Tone };
 
 const tones: Record<Tone, string> = {
   neutral: 'bg-subtle text-muted',
@@ -124,12 +126,4 @@ export function StatusPill({
       {label(kind, value)}
     </Badge>
   );
-}
-
-/** Numeric case priority → tone (higher is more urgent). */
-export function priorityTone(priority: number): Tone {
-  if (priority >= 10) return 'danger';
-  if (priority >= 5) return 'warning';
-  if (priority >= 1) return 'info';
-  return 'neutral';
 }
