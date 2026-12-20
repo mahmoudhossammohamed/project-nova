@@ -130,7 +130,7 @@ jobs:
       - name: Remove signing material
         if: always()
         run: rm -f android/key.properties "$RUNNER_TEMP/upload.jks"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nova-android-aab
           path: apps/mobile/build/app/outputs/bundle/release/*.aab
@@ -205,7 +205,7 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/nova-signing.keychain-db" || true
           rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles/nova.mobileprovision"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nova-ios-ipa
           path: apps/mobile/build/ios/ipa/*.ipa
