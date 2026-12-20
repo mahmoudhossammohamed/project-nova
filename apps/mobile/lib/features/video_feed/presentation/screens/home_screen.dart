@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nova_app/core/theme/app_theme.dart';
+import 'package:nova_app/core/theme/nova_tokens.dart';
+import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
+import 'package:nova_app/features/video_feed/presentation/widgets/feed_pager.dart';
+import 'package:nova_app/features/video_feed/presentation/widgets/feed_tabs.dart';
+import 'package:nova_app/shared/widgets/upload_progress_chip.dart';
+
+/// Home tab: the full-screen video feed with the For You / Following / Latest
+/// switch on top. The feed extends behind the status bar; the tab state is
+/// kept by the shell (`StatefulShellRoute.indexedStack`).
+class HomeScreen extends ConsumerWidget {
+  /// Creates the screen.
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kind = ref.watch(selectedFeedProvider);
+    final hasVideo = ref.watch(
+      feedProvider(kind).select((s) => s.items.isNotEmpty),
+    );
+    final topPadding = MediaQuery.paddingOf(context).top;
+    const tabsHeight = NovaSizes.minTapTarget;
+    final inset = topPadding + tabsHeight;
+    final foreground = hasVideo
+        ? context.nova.onVideo
+        : context.colors.onSurface;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          FeedPager(key: ValueKey(kind), kind: kind, topInset: inset),
+          PositionedDirectional(
+            top: topPadding,
+            start: 0,
+            end: 0,
+            height: tabsHeight,
+            child: FeedTabs(
+              selected: kind,
+              color: foreground,
+              onSelected: (value) =>
+                  ref.read(selectedFeedProvider.notifier).state = value,
+            ),
+          ),
+          PositionedDirectional(
+            top: inset + NovaSpacing.xs,
+            start: NovaSpacing.lg,
+            child: const UploadProgressChip(),
+          ),
+        ],
+      ),
+    );
+  }
+}

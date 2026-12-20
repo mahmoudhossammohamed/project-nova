@@ -39,6 +39,25 @@ class AppPreferences {
   /// Marks onboarding as seen.
   Future<void> setOnboardingSeen({bool seen = true}) =>
       _prefs.setBool(_onboardingSeenKey, seen);
+
+  static const _feedMutedKey = 'nova.pref.feedMuted';
+
+  /// Whether the video feed starts muted (persisted across launches).
+  bool get feedMuted => _prefs.getBool(_feedMutedKey) ?? false;
+
+  /// Persists the feed mute switch.
+  Future<void> setFeedMuted({required bool muted}) =>
+      _prefs.setBool(_feedMutedKey, muted);
+
+  static const _pendingUploadKey = 'nova.pref.pendingUpload';
+
+  /// JSON of the video upload that was interrupted (resume record).
+  String? get pendingUpload => _prefs.getString(_pendingUploadKey);
+
+  /// Stores (or clears, with `null`) the interrupted-upload record.
+  Future<void> setPendingUpload(String? json) => json == null
+      ? _prefs.remove(_pendingUploadKey)
+      : _prefs.setString(_pendingUploadKey, json);
 }
 
 /// Must be overridden in `bootstrap` (and in tests) with a real instance.

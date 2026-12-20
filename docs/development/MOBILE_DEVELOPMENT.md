@@ -345,3 +345,51 @@ registered unconditionally because the router is built before `/config` loads; t
 
 **Not verified on device.** No Android SDK/Xcode/device was available: camera/gallery picking, video playback, real
 Socket.IO transport and push were only exercised through fakes/unit/widget tests.
+
+## 14. Video feed & creation
+
+**Layout.** `features/video_feed` (Home), `features/comments` (sheet), `features/video_create` (create flow + drafts);
+shared pieces live in `shared/video` (`VideoRepository`, `VideoUploader`, `UploadManager`, `PlayerHandle`),
+`shared/models` (`video_upload_models`, `comment_view`, `report_reason`) and `shared/widgets`
+(`report_sheet`, `upload_progress_chip`). `HomeScreen` replaces the placeholder (tabs For You / Following / Latest,
+`feedProvider(kind)` keeps items and page index per tab; the selected kind is `selectedFeedProvider`).
+
+**Playback.** `VideoControllerPool` (`features/video_feed/playback`) is plain Dart over `PlayerHandle` (an interface
+over `VideoPlayerController`; production `VideoPlayerHandle`, tests `FakeHandle`). `FeedPager` tells it the window
+(current, next, previous – hard cap 3); everything else is disposed immediately, existing players are reused, only the
+current video initialises right away (neighbours wait until it is ready/failed) and only one plays. HLS is tried
+first, MP4 is the fallback on the same `PooledPlayer`. The pager pauses on app background, when `TickerMode` is off
+(inactive shell branch) and when `/` is not the top route; mute is persisted (`AppPreferences.feedMuted`). Views are
+reported once per viewing (`ViewTracker`: ≥ 1 s, `completed` at 90 % or after a loop). Portrait video fills, landscape
+is letterboxed (`FullScreenVideoFrame`); no stretching. Like/save/follow are optimistic with rollback; a repeated tap
+while a request is in flight is ignored; follow flips every loaded video of that creator. Share uses `share_plus` with
+the `shareUrl` from `POST /videos/:id/share` (sent with `channel: 'system'`).
+
+**Create flow.** `/create` (fullscreen modal) → pick (gallery or camera via `image_picker`) → preview with trim
+(`TrimEditor`, `RangeSlider`, min 1 s, max = `limits.maxVideoSeconds`, sent as `trimStartMs/trimEndMs`; **the server
+trims**) and cover (`CoverPicker`: frame time `coverTimeMs`, relative to the *source* file, or a custom image uploaded
+first as `VIDEO_COVER`) → details (caption, hashtags typed or as chips, category from `GET /categories`, description,
+visibility, comments) → **Publish** or **Save draft**. Field limits (caption 2200, description 2000, 10 hashtags, tag
+30) are client assumptions – the API revalidates. Drafts: `/create/drafts` (list from `GET /me/drafts`, delete) and
+`/create/drafts/:id` (edit, `PATCH` then publish, resume an interrupted upload). F2’s `AppRoutes.draftVideos`
+(`/profile/drafts`) is not wired; point it at `AppRoutes.createDrafts` or add an alias.
+
+**Upload protocol.** `VideoUploader`: `POST /videos` → `PUT` the file stream to the signed URL (a separate `Dio` with
+**no** auth interceptor, so the bearer token never reaches storage) with `onSendProgress` → `POST
+/videos/:id/upload-complete` → poll `GET /videos/:id/status` (2 s, 15 min cap) until `READY` → `POST /publish` when
+requested. Transient failures (offline, timeout, 5xx, 429) are retried with back-off 1/2/4 s (4 attempts); a 403 or an
+expired `expiresAt` refreshes the URL via `POST /videos/:id/upload-url` (≤ 2×); cancelling aborts the PUT and deletes
+the draft. `UploadManager` is a non-auto-dispose provider, so the upload survives leaving the screen;
+`UploadProgressChip` shows progress/cancel/retry on Home and in the create flow. The draft id, file path and publish
+flag are persisted (`pendingUpload`), so after a kill the create screen offers **Resume**.
+
+**Camera decision.** No `camera` plugin: `image_picker` video capture opens the system camera, needs no extra Android
+permission and keeps the dependency/permission surface minimal. In-app recording (filters, countdown, multi-clip) would
+need `camera` later. iOS `Info.plist` has `NSCameraUsageDescription`, `NSMicrophoneUsageDescription` and
+`NSPhotoLibraryUsageDescription` (photo access is only requested by the gallery picker); `AndroidManifest.xml` needs
+nothing beyond `INTERNET`/`ACCESS_NETWORK_STATE` (the photo picker and system camera intent need no permission).
+
+**Tests.** `test/features/video_feed` (pool lifecycle/cap/reuse/fallback, view tracker, feed notifier, item widget),
+`test/features/comments` (sheet states, RTL/dark), `test/features/video_create` (form validation, trim/cover widgets),
+`test/shared` (uploader with a stream-draining fake adapter: progress, back-off, cancel, expiry refresh; manager).
+**Not verified on device:** real HLS/MP4 playback, scrubbing, camera/gallery, native permission prompts, large uploads.

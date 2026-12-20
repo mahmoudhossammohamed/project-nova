@@ -1,0 +1,483 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nova_app/core/design_system/design_system.dart';
+import 'package:nova_app/core/errors/app_failure.dart';
+import 'package:nova_app/core/l10n/l10n.dart';
+import 'package:nova_app/core/pagination/paged_state.dart';
+import 'package:nova_app/core/routing/routes.dart';
+import 'package:nova_app/core/theme/nova_tokens.dart';
+import 'package:nova_app/features/comments/presentation/widgets/comments_sheet.dart';
+import 'package:nova_app/features/video_feed/playback/video_controller_pool.dart';
+import 'package:nova_app/features/video_feed/playback/view_tracker.dart';
+import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
+import 'package:nova_app/features/video_feed/presentation/controllers/playback_providers.dart';
+import 'package:nova_app/features/video_feed/presentation/widgets/feed_item.dart';
+import 'package:nova_app/shared/models/video_upload_models.dart';
+import 'package:nova_app/shared/models/video_view.dart';
+import 'package:nova_app/shared/video/player_handle.dart';
+import 'package:nova_app/shared/video/video_repository.dart';
+import 'package:nova_app/shared/widgets/report_sheet.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// Vertical, full-screen pager of one feed.
+///
+/// Owns the playback window: only the current video and its neighbours get a
+/// player (see `VideoControllerPool`), playback pauses when the page is
+/// hidden (tab switch, covered route, app in background) and watch time is
+/// reported when the viewer moves on.
+class FeedPager extends ConsumerStatefulWidget {
+  /// Creates the pager of [kind].
+  const FeedPager({required this.kind, super.key, this.topInset = 0});
+
+  /// Feed to show.
+  final FeedKind kind;
+
+  /// Space the overlay tabs occupy at the top.
+  final double topInset;
+
+  @override
+  ConsumerState<FeedPager> createState() => _FeedPagerState();
+}
+
+class _FeedPagerState extends ConsumerState<FeedPager>
+    with WidgetsBindingObserver {
+  /// Videos left before the end that trigger the next page.
+  static const int _prefetchDistance = 3;
+
+  late final VideoControllerPool _pool = ref.read(videoPoolProvider);
+  late final ViewReporter _reporter = ref.read(viewReporterProvider);
+  late final PageController _controller;
+  late int _index;
+  bool _userPaused = false;
+  bool _appResumed = true;
+  bool _tickerOn = true;
+  bool _routeOn = true;
+  GoRouter? _router;
+  ViewTracker? _tracker;
+  PooledPlayer? _watched;
+  PlayerSnapshot _lastSnapshot = PlayerSnapshot.idle;
+
+  FeedKind get _kind => widget.kind;
+  List<VideoView> get _items => ref.read(feedProvider(_kind)).items;
+  bool get _active => _appResumed && _tickerOn && _routeOn;
+  String? get _currentId => _index < _items.length ? _items[_index].id : null;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = ref.read(feedPositionProvider(_kind));
+    _controller = PageController(initialPage: _index);
+    WidgetsBinding.instance.addObserver(this);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncWindow();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ticker = TickerMode.valuesOf(context).enabled;
+    final router = GoRouter.maybeOf(context);
+    if (router != _router) {
+      _router?.routerDelegate.removeListener(_onRoute);
+      _router = router;
+      router?.routerDelegate.addListener(_onRoute);
+    }
+    final route = _computeRouteOn();
+    if (ticker != _tickerOn || route != _routeOn) {
+      _tickerOn = ticker;
+      _routeOn = route;
+      _applyActive();
+    }
+  }
+
+  bool _computeRouteOn() {
+    final router = _router;
+    if (router == null) return true;
+    return router.routerDelegate.currentConfiguration.uri.path ==
+        AppRoutes.home;
+  }
+
+  void _onRoute() {
+    final route = _computeRouteOn();
+    if (route == _routeOn) return;
+    _routeOn = route;
+    _applyActive();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed == _appResumed) return;
+    _appResumed = resumed;
+    _applyActive();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _router?.routerDelegate.removeListener(_onRoute);
+    _watched?.removeListener(_onPlayerTick);
+    final tracker = _tracker;
+    if (tracker != null) unawaited(_reporter.report(tracker));
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // ---- playback window -------------------------------------------------------
+
+  void _syncWindow() {
+    final items = _items;
+    if (items.isEmpty) {
+      _pool.updateWindow(const []);
+      _attach(null);
+      return;
+    }
+    _index = _index.clamp(0, items.length - 1);
+    final order = <int>[_index, _index + 1, _index - 1]
+        .where((i) => i >= 0 && i < items.length)
+        .map((i) => items[i])
+        .where((v) => v.playback.isPlayable)
+        .map(_requestFor)
+        .toList();
+    _pool.updateWindow(order);
+    _attach(_pool[items[_index].id]);
+    _ensureTracker();
+    _applyActive();
+    if (mounted) setState(() {});
+  }
+
+  PoolRequest _requestFor(VideoView video) {
+    final playback = video.playback;
+    return PoolRequest(
+      id: video.id,
+      sources: [
+        if (playback.hlsUrl != null)
+          PlayerSource.network(playback.hlsUrl!, isHls: true),
+        if (playback.mp4Url != null) PlayerSource.network(playback.mp4Url!),
+      ],
+    );
+  }
+
+  void _attach(PooledPlayer? player) {
+    if (identical(player, _watched)) return;
+    _watched?.removeListener(_onPlayerTick);
+    _watched = player;
+    _lastSnapshot = player?.value ?? PlayerSnapshot.idle;
+    player?.addListener(_onPlayerTick);
+    _onPlayerTick();
+  }
+
+  void _onPlayerTick() {
+    final player = _watched;
+    final tracker = _tracker;
+    if (player == null || tracker == null) return;
+    final snap = player.value;
+    final length = snap.duration;
+    if (length > Duration.zero &&
+        _lastSnapshot.position > length * 0.8 &&
+        snap.position < _lastSnapshot.position - length * 0.5) {
+      tracker.looped();
+    }
+    _lastSnapshot = snap;
+    if (snap.isPlaying && _active) {
+      tracker.play();
+    } else {
+      tracker.pause();
+    }
+  }
+
+  void _ensureTracker() {
+    final id = _currentId;
+    if (id == null) return;
+    if (_tracker?.videoId == id) return;
+    _flushTracker(startNew: false);
+    final video = _items[_index];
+    _tracker = ViewTracker(id, videoLength: video.duration);
+    _onPlayerTick();
+  }
+
+  void _flushTracker({required bool startNew}) {
+    final tracker = _tracker;
+    _tracker = null;
+    if (tracker != null) unawaited(_reporter.report(tracker));
+    if (startNew) {
+      final id = _currentId;
+      if (id != null) {
+        _tracker = ViewTracker(id, videoLength: _items[_index].duration);
+      }
+    }
+  }
+
+  void _applyActive() {
+    if (_items.isEmpty) return;
+    if (_active) {
+      _pool.playOnly(_userPaused ? null : _currentId);
+    } else {
+      _pool.pauseAll();
+      if (_tracker != null && _tracker!.shouldReport) {
+        _flushTracker(startNew: true);
+      }
+    }
+    _onPlayerTick();
+  }
+
+  void _onPageChanged(int page) {
+    if (page >= _items.length) return;
+    _flushTracker(startNew: false);
+    setState(() {
+      _index = page;
+      _userPaused = false;
+    });
+    ref.read(feedPositionProvider(_kind).notifier).state = page;
+    _syncWindow();
+    if (page >= _items.length - _prefetchDistance) {
+      unawaited(ref.read(feedProvider(_kind).notifier).loadMore());
+    }
+  }
+
+  void _onFeedChanged(PagedState<VideoView>? prev, PagedState<VideoView> next) {
+    final refreshed =
+        prev != null &&
+        prev.isRefreshing &&
+        !next.isRefreshing &&
+        next.items.isNotEmpty &&
+        (prev.items.isEmpty || prev.items.first.id != next.items.first.id);
+    if (refreshed) {
+      _index = 0;
+      ref.read(feedPositionProvider(_kind).notifier).state = 0;
+      if (_controller.hasClients) _controller.jumpToPage(0);
+      _flushTracker(startNew: false);
+    }
+    _syncWindow();
+  }
+
+  // ---- actions ---------------------------------------------------------------
+
+  void _failure(AppFailure? failure) {
+    if (failure != null && mounted) NovaSnack.failure(context, failure);
+  }
+
+  FeedNotifier get _notifier => ref.read(feedProvider(_kind).notifier);
+
+  Future<void> _share(VideoView video) async {
+    try {
+      final result = await ref.read(videoRepositoryProvider).share(video.id);
+      _notifier.setShares(video.id, result.sharesCount);
+      await SharePlus.instance.share(ShareParams(text: result.shareUrl));
+    } on AppFailure catch (failure) {
+      _failure(failure);
+    } on Object {
+      if (mounted) NovaSnack.show(context, context.l10n.feedShareFailed);
+    }
+  }
+
+  Future<void> _more(VideoView video) async {
+    final l10n = context.l10n;
+    final reportRequested = await showNovaBottomSheet<bool>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.flag_outlined),
+          title: Text(l10n.feedReportVideo),
+          minTileHeight: NovaSizes.minTapTarget,
+          onTap: () => Navigator.of(sheetContext).pop(true),
+        ),
+      ),
+    );
+    if (reportRequested != true || !mounted) return;
+    final sent = await showReportSheet(
+      context,
+      title: l10n.reportVideoTitle,
+      onSubmit: (reason, details) async {
+        try {
+          await ref
+              .read(videoRepositoryProvider)
+              .report(
+                video.id,
+                reason,
+                details: details?.trim().isEmpty ?? true
+                    ? null
+                    : details!.trim(),
+              );
+          return null;
+        } on AppFailure catch (failure) {
+          return failure;
+        }
+      },
+    );
+    if (sent && mounted) NovaSnack.success(context, l10n.reportThanks);
+  }
+
+  void _togglePlay() {
+    setState(() => _userPaused = !_userPaused);
+    _applyActive();
+  }
+
+  FeedItemActions _actionsFor(VideoView video) => FeedItemActions(
+    onTogglePlay: _togglePlay,
+    onToggleMute: ref.read(feedMutedProvider.notifier).toggle,
+    onLike: () async => _failure(await _notifier.toggleLike(video.id)),
+    onSave: () async => _failure(await _notifier.toggleSave(video.id)),
+    onFollow: () async => _failure(await _notifier.toggleFollow(video.id)),
+    onShare: () => unawaited(_share(video)),
+    onComment: () => unawaited(
+      showCommentsSheet(
+        context,
+        videoId: video.id,
+        commentCount: video.stats.comments,
+        allowComments: video.allowComments,
+        onCountDelta: (delta) => _notifier.adjustCommentCount(video.id, delta),
+      ),
+    ),
+    onCreator: () =>
+        unawaited(context.push<void>(AppRoutes.user(video.author.username))),
+    onHashtag: (tag) => unawaited(context.push<void>(AppRoutes.hashtag(tag))),
+    onMore: video.viewer.isOwner ? null : () => unawaited(_more(video)),
+    onRetry: () => unawaited(_pool.retry(video.id)),
+    onSeekEnd: (position) => unawaited(_pool[video.id]?.seekTo(position)),
+  );
+
+  // ---- build -----------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(feedProvider(_kind), _onFeedChanged);
+    final state = ref.watch(feedProvider(_kind));
+    final muted = ref.watch(feedMutedProvider);
+    final notifier = ref.read(feedProvider(_kind).notifier);
+    final l10n = context.l10n;
+
+    if (state.items.isEmpty) {
+      return _StateBackdrop(
+        topInset: widget.topInset,
+        onRefresh: notifier.refresh,
+        child: state.hasBlockingError
+            ? ErrorState(failure: state.error!, onRetry: notifier.retry)
+            : state.isEmpty
+            ? EmptyState(
+                icon: Icons.play_circle_outline_rounded,
+                title: _kind == FeedKind.following
+                    ? l10n.feedEmptyFollowingTitle
+                    : l10n.feedEmptyTitle,
+                message: _kind == FeedKind.following
+                    ? l10n.feedEmptyFollowingBody
+                    : l10n.feedEmptyBody,
+                actionLabel: l10n.feedRefresh,
+                onAction: notifier.refresh,
+              )
+            : const NovaSkeletonList(),
+      );
+    }
+
+    final hasFooter =
+        state.hasReachedEnd || state.isLoadingMore || state.hasInlineError;
+    final count = state.items.length + (hasFooter ? 1 : 0);
+    return RefreshIndicator(
+      edgeOffset: widget.topInset,
+      onRefresh: notifier.refresh,
+      child: PageView.builder(
+        controller: _controller,
+        scrollDirection: Axis.vertical,
+        physics: const ClampingScrollPhysics(),
+        itemCount: count,
+        onPageChanged: _onPageChanged,
+        itemBuilder: (context, i) {
+          if (i >= state.items.length) {
+            return _FeedFooter(
+              state: state,
+              onRetry: notifier.retry,
+              onRefresh: notifier.refresh,
+            );
+          }
+          final video = state.items[i];
+          return FeedItem(
+            key: ValueKey(video.id),
+            video: video,
+            player: _pool[video.id],
+            muted: muted,
+            userPaused: i == _index && _userPaused,
+            topInset: widget.topInset,
+            actions: _actionsFor(video),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StateBackdrop extends StatelessWidget {
+  const _StateBackdrop({
+    required this.topInset,
+    required this.onRefresh,
+    required this.child,
+  });
+
+  final double topInset;
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: RefreshIndicator(
+        edgeOffset: topInset,
+        onRefresh: onRefresh,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.only(top: topInset),
+            child: SizedBox(
+              height: (constraints.maxHeight - topInset).clamp(
+                0,
+                double.infinity,
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeedFooter extends StatelessWidget {
+  const _FeedFooter({
+    required this.state,
+    required this.onRetry,
+    required this.onRefresh,
+  });
+
+  final PagedState<VideoView> state;
+  final Future<void> Function() onRetry;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Center(
+        child: state.hasInlineError
+            ? ErrorState(failure: state.error!, onRetry: onRetry)
+            : state.isLoadingMore
+            ? Semantics(
+                label: l10n.feedLoadingMore,
+                child: const CircularProgressIndicator(),
+              )
+            : EmptyState(
+                icon: Icons.check_circle_outline_rounded,
+                title: l10n.feedEndTitle,
+                message: l10n.feedEndBody,
+                actionLabel: l10n.feedRefresh,
+                onAction: onRefresh,
+              ),
+      ),
+    );
+  }
+}

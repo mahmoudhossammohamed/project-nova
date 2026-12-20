@@ -166,4 +166,10 @@ Future<void> pumpWrapped(
 /// Seeds the session and `GET /me` so the app starts signed in.
 void signedInRoutes(TestHarness harness, {Map<String, Object?>? me}) {
   harness.http.onJson('GET', '/me', 200, me ?? meJson());
+  for (final kind in ['for-you', 'following', 'latest']) {
+    harness.http.onJson('GET', '/feed/$kind', 200, {
+      'items': <Object?>[],
+      'nextCursor': null,
+    });
+  }
 }

@@ -86,7 +86,7 @@ void main() {
     final c = await pumpApp(tester, h);
 
     expect(location(c), '/home');
-    expect(find.text('Your feed is on its way'), findsOneWidget);
+    expect(find.text('No videos yet'), findsOneWidget);
     for (final label in ['Home', 'Discover', 'Create', 'Inbox', 'Profile']) {
       expect(find.bySemanticsLabel(RegExp('^$label')), findsWidgets);
     }
@@ -144,7 +144,7 @@ void main() {
     await settle(tester);
 
     expect(location(c), '/create');
-    expect(find.text('Uploading isn’t available yet'), findsOneWidget);
+    expect(find.text('Share a video'), findsOneWidget);
     expect(find.text('Home'), findsNothing, reason: 'no bottom bar on Create');
 
     await tester.tap(
