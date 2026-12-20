@@ -307,7 +307,7 @@ services:
   # TLS termination + reverse proxy: the ONLY published ports of the stack.
   caddy:
     <<: *hardening
-    image: ${CADDY_IMAGE:-caddy:2.10-alpine}
+    image: ${CADDY_IMAGE:-caddy:2.11-alpine}
     read_only: true
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
