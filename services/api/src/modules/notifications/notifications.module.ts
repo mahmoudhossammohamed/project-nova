@@ -3,10 +3,7 @@ import { AppConfigService } from '../../config';
 import { NOTIFICATIONS_PORT } from '../../common/notifications-port';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
-import {
-  createFirebaseClientFactory,
-  FcmPushProvider,
-} from './push/fcm-push.provider';
+import { createFirebaseClientFactory, FcmPushProvider } from './push/fcm-push.provider';
 import { NoopPushProvider } from './push/noop-push.provider';
 import { PUSH_PROVIDER, type PushProvider } from './push/push.provider';
 import { PushProcessor } from './push/push.processor';

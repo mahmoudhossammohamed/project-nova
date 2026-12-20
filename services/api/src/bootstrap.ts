@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppConfigService } from './config';
+import { RealtimeIoAdapter } from './modules/messaging/realtime-io.adapter';
 import { SWAGGER_PATH, setupSwagger } from './common/swagger';
 
 /** Routes served without the `/api` prefix and without a version (infrastructure probes). */
@@ -74,6 +75,7 @@ export function configureApp(
   app.setGlobalPrefix('api', { exclude: UNPREFIXED_ROUTES });
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.enableShutdownHooks();
+  app.useWebSocketAdapter(new RealtimeIoAdapter(app));
 
   if (options.swagger ?? config.swaggerEnabled) setupSwagger(app as INestApplication);
 }

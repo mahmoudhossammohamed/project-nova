@@ -163,7 +163,10 @@ export class NotificationsService implements NotificationsPort {
   // ---------------------------------------------------------------------------------------------
 
   async list(userId: string, query: ListNotificationsQueryDto): Promise<Page<NotificationViewDto>> {
-    const q = keysetQuery<Prisma.NotificationWhereInput, Prisma.NotificationOrderByWithRelationInput>({
+    const q = keysetQuery<
+      Prisma.NotificationWhereInput,
+      Prisma.NotificationOrderByWithRelationInput
+    >({
       cursor: query.cursor,
       limit: query.limit,
     });
@@ -264,7 +267,12 @@ export class NotificationsService implements NotificationsPort {
       userId,
       OR: [
         { actorId: null },
-        { actor: { status: UserStatus.ACTIVE, ...(blocked.length ? { id: { notIn: blocked } } : {}) } },
+        {
+          actor: {
+            status: UserStatus.ACTIVE,
+            ...(blocked.length ? { id: { notIn: blocked } } : {}),
+          },
+        },
       ],
     };
   }

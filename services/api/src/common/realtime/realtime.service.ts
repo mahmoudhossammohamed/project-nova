@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { Namespace } from 'socket.io';
 import { DELIVERY_ACK_TIMEOUT_MS, userRoom } from './realtime.constants';
 
@@ -10,9 +10,14 @@ import { DELIVERY_ACK_TIMEOUT_MS, userRoom } from './realtime.constants';
  * Emission goes through the Socket.IO Redis adapter, so it reaches sockets on every API instance.
  */
 @Injectable()
-export class RealtimeService {
+export class RealtimeService implements OnModuleDestroy {
   private readonly logger = new Logger(RealtimeService.name);
   private namespace: Namespace | null = null;
+
+  /** Emits after shutdown started must not touch the (closing) Redis adapter. */
+  onModuleDestroy(): void {
+    this.namespace = null;
+  }
 
   attach(namespace: Namespace): void {
     this.namespace = namespace;

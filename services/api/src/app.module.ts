@@ -11,6 +11,7 @@ import { StorageModule } from './common/media';
 import { PresentersModule } from './common/presenters';
 import { PrivacyModule } from './common/privacy';
 import { QueuesModule } from './common/queues';
+import { RealtimeModule } from './common/realtime';
 import { RedisModule } from './common/redis';
 import { FeatureFlagGuard, SettingsModule } from './common/settings';
 import { AppThrottlerGuard, ThrottlingModule } from './common/throttling';
@@ -45,6 +46,7 @@ import { VideosModule } from './modules/videos/videos.module';
     DatabaseModule,
     RedisModule,
     QueuesModule,
+    RealtimeModule,
     ThrottlingModule,
     AuthCoreModule,
     SettingsModule,

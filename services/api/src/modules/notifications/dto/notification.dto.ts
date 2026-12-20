@@ -20,7 +20,11 @@ export class ListNotificationsQueryDto extends CursorPageQueryDto {
   @ApiPropertyOptional({ description: 'Only unread notifications' })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
-    value === 'true' || value === true ? true : value === 'false' || value === false ? false : value,
+    value === 'true' || value === true
+      ? true
+      : value === 'false' || value === false
+        ? false
+        : value,
   )
   @IsBoolean()
   unreadOnly?: boolean;
