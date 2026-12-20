@@ -37,6 +37,19 @@ export class RealtimeIoAdapter extends IoAdapter {
 
   override async dispose(): Promise<void> {
     await super.dispose();
-    for (const connection of this.connections.splice(0)) connection.disconnect();
+    // `quit` lets in-flight (p)subscribe commands finish; a plain `disconnect` rejects them as unhandled
+    // "Connection is closed" errors (seen when a short-lived app is shut down under load).
+    await Promise.allSettled(
+      this.connections.splice(0).map(async (connection) => {
+        const timer = setTimeout(() => connection.disconnect(), 2_000);
+        try {
+          await connection.quit();
+        } catch {
+          connection.disconnect();
+        } finally {
+          clearTimeout(timer);
+        }
+      }),
+    );
   }
 }
