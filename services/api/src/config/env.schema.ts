@@ -138,6 +138,10 @@ const envSchema = z.object({
   IOS_STORE_URL: httpUrl.optional(),
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   FCM_SERVICE_ACCOUNT_PATH: z.string().trim().optional(),
+
+  METRICS_ENABLED: z.stringbool().default(false),
+  METRICS_TOKEN: z.string().trim().optional(),
+  METRICS_ALLOWED_IPS: csv.optional(),
 });
 
 type RawEnv = Record<string, string | undefined>;
@@ -219,6 +223,10 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
   checkSecret('JWT_ACCESS_SECRET', env.JWT_ACCESS_SECRET, production, issues);
   checkSecret('INTERNAL_API_TOKEN', env.INTERNAL_API_TOKEN, production, issues);
   checkSecret('MEDIA_SIGNING_SECRET', env.MEDIA_SIGNING_SECRET, production, issues);
+  if (env.METRICS_TOKEN) checkSecret('METRICS_TOKEN', env.METRICS_TOKEN, production, issues);
+  if (env.METRICS_ENABLED && !env.METRICS_TOKEN && !env.METRICS_ALLOWED_IPS?.length) {
+    issues.push('METRICS_ENABLED=true requires METRICS_TOKEN and/or METRICS_ALLOWED_IPS');
+  }
 
   if (env.MAIL_PROVIDER === 'smtp' && !env.SMTP_HOST) {
     issues.push('SMTP_HOST is required when MAIL_PROVIDER=smtp');
@@ -333,6 +341,11 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
       serviceAccountJson: env.FCM_SERVICE_ACCOUNT_JSON ?? null,
       serviceAccountPath: env.FCM_SERVICE_ACCOUNT_PATH ?? null,
       queueEnabled: env.PUSH_QUEUE_ENABLED,
+    },
+    metrics: {
+      enabled: env.METRICS_ENABLED,
+      token: env.METRICS_TOKEN ?? null,
+      allowedIps: env.METRICS_ALLOWED_IPS ?? [],
     },
   };
 }

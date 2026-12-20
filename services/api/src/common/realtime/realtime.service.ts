@@ -23,6 +23,11 @@ export class RealtimeService implements OnModuleDestroy {
     this.namespace = namespace;
   }
 
+  /** Sockets connected to this instance (not cluster-wide). */
+  get connectionCount(): number {
+    return this.namespace?.sockets.size ?? 0;
+  }
+
   get attached(): boolean {
     return this.namespace !== null;
   }

@@ -79,4 +79,6 @@ export interface AppConfig {
     /** `false` = deliver pushes inline instead of through the BullMQ `push` queue (tests). */
     queueEnabled: boolean;
   };
+  /** Prometheus `/metrics` endpoint: disabled by default; needs a bearer token and/or an IP allow-list. */
+  metrics: { enabled: boolean; token: string | null; allowedIps: string[] };
 }

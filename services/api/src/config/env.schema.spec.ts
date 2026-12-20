@@ -102,3 +102,30 @@ describe('parseDuration', () => {
     expect(() => parseDuration(input)).toThrow();
   });
 });
+
+describe('metrics configuration', () => {
+  it('is off by default', () => {
+    expect(parseConfig(productionEnv()).metrics).toEqual({
+      enabled: false,
+      token: null,
+      allowedIps: [],
+    });
+  });
+
+  it('refuses an enabled endpoint without any access control', () => {
+    expect(() => parseConfig(productionEnv({ METRICS_ENABLED: 'true' }))).toThrow(/METRICS_TOKEN/);
+  });
+
+  it('refuses a weak token in production', () => {
+    expect(() =>
+      parseConfig(productionEnv({ METRICS_ENABLED: 'true', METRICS_TOKEN: 'short' })),
+    ).toThrow(/METRICS_TOKEN must be at least 32/);
+  });
+
+  it('parses the IP allow-list', () => {
+    const cfg = parseConfig(
+      productionEnv({ METRICS_ENABLED: 'true', METRICS_ALLOWED_IPS: '10.0.0.0/8, 127.0.0.1' }),
+    );
+    expect(cfg.metrics.allowedIps).toEqual(['10.0.0.0/8', '127.0.0.1']);
+  });
+});

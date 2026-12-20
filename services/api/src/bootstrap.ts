@@ -10,6 +10,7 @@ import { SWAGGER_PATH, setupSwagger } from './common/swagger';
 export const UNPREFIXED_ROUTES = [
   'health/live',
   'health/ready',
+  'metrics',
   'u/:username',
   'v/:id',
   'p/:id',

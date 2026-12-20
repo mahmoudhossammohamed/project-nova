@@ -8,6 +8,7 @@ import { HealthModule } from './common/health/health.module';
 import { LoggingModule } from './common/logging/logging.module';
 import { MailModule } from './common/mail';
 import { MaintenanceModule } from './common/maintenance';
+import { MetricsModule } from './common/metrics';
 import { StorageModule } from './common/media';
 import { PresentersModule } from './common/presenters';
 import { PrivacyModule } from './common/privacy';
@@ -59,6 +60,7 @@ import { VideosModule } from './modules/videos/videos.module';
     MailModule,
     MaintenanceModule,
     HealthModule,
+    MetricsModule,
     AuthModule,
     UsersModule,
     // feature modules (the next wave fills the empty ones)

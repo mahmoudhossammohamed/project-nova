@@ -87,6 +87,7 @@
   "GET /me/settings | authenticated",
   "GET /me/verification | authenticated",
   "GET /media/*key | public",
+  "GET /metrics | public",
   "GET /notifications | authenticated",
   "GET /notifications/unread-count | authenticated",
   "GET /p/:id | public",
