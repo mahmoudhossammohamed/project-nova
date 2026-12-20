@@ -374,9 +374,14 @@ API-only additions (all validated at boot, see `services/api/src/config/env.sche
 `ARGON2_TIME_COST` / `ARGON2_PARALLELISM`, `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_FAILURE_WINDOW_SECONDS`,
 `EMAIL_VERIFICATION_TTL_HOURS`, `PASSWORD_RESET_TTL_MINUTES`, `REGISTRATION_OPEN`, `THROTTLE_AUTH_TTL_SECONDS` /
 `THROTTLE_AUTH_LIMIT`, `THROTTLE_SENSITIVE_TTL_SECONDS` / `THROTTLE_SENSITIVE_LIMIT`, `MAIL_OUTBOX_DIR`,
-`MAINTENANCE_ENABLED`, `MAIL_QUEUE_ENABLED`; seed only: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`.
+`MAINTENANCE_ENABLED`, `MAIL_QUEUE_ENABLED`, `PUSH_QUEUE_ENABLED`, `ANDROID_STORE_URL`, `IOS_STORE_URL`; seed only: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`.
 In production the API refuses to start with missing/placeholder/short (< 32 chars) `JWT_ACCESS_SECRET`,
 `INTERNAL_API_TOKEN` or `MEDIA_SIGNING_SECRET`, a wildcard `CORS_ORIGINS`, or `MAIL_PROVIDER=console`.
+Implementation notes B3 (messaging/search/share; details in `docs/api/WEBSOCKET.md`, `docs/architecture/SEARCH.md`,
+`docs/architecture/NOTIFICATIONS.md`): no server-side conversation rooms (events go to each verified participant's
+`user:<id>` room); `presence:watch` only returns users sharing a conversation with, or followed by, the caller; search
+cursors are offsets into a bounded ranked window; trending/suggestions need ≥ 2 distinct users in 7 days; stories become
+visible to others once `READY`; trigram indexes come from `prisma/sql/search_indexes.sql`.
 Worker: `WORKER_CONCURRENCY`, `FFMPEG_PATH`, `FFPROBE_PATH`, `API_INTERNAL_URL`.
 Admin (server-side only): `API_BASE_URL`, `ADMIN_SESSION_SECRET`.
 Mobile (`--dart-define`): `API_BASE_URL`, `WS_URL`, `APP_NAME`, `PRIVACY_POLICY_URL`, `TERMS_OF_SERVICE_URL`.
