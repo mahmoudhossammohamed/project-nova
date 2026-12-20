@@ -30,7 +30,8 @@ void main() {
   );
 
   setUp(() {
-    http = FakeHttpAdapter();
+    // Transport-level tests use made-up paths and empty bodies on purpose.
+    http = FakeHttpAdapter()..contractCheck = false;
     logs = [];
     store = InMemoryTokenStore(seededTokens);
     refreshClient = ApiClient.withoutSession(

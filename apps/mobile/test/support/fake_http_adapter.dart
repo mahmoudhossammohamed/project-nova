@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'openapi_contract.dart';
 
 /// What a [FakeHttpAdapter] route answers.
 class FakeResponse {
@@ -97,6 +100,7 @@ class FakeHttpAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    _checkContract(options);
     final key = _routes.keys.where(
       (k) => k == '${options.method} ${_relative(options.path)}',
     );
@@ -119,6 +123,37 @@ class FakeHttpAdapter implements HttpClientAdapter {
     }
     return _toBody(response);
   }
+
+  /// Every request any test makes must conform to `openapi.json`; violations
+  /// fail the running test on teardown (so app code cannot swallow them).
+  void _checkContract(RequestOptions options) {
+    if (!contractCheck) return;
+    final base = Uri.tryParse(options.baseUrl);
+    final uri = options.uri;
+    if (uri.hasAuthority && base != null && uri.host != base.host) return;
+    final data = options.data;
+    final problems = OpenApiContract.instance.validate(
+      method: options.method,
+      path: uri.path,
+      query: {...uri.queryParameters},
+      body: data is Map ? data.cast<String, Object?>() : data,
+    );
+    if (problems.isEmpty) return;
+    final first = _violations.isEmpty;
+    _violations.addAll(problems);
+    if (first) {
+      addTearDown(() {
+        if (_violations.isNotEmpty) {
+          fail('Request violates openapi.json:\n  ${_violations.join('\n  ')}');
+        }
+      });
+    }
+  }
+
+  final List<String> _violations = [];
+
+  /// Set to `false` for tests that deliberately send non-contract requests.
+  bool contractCheck = true;
 
   String _relative(String path) {
     final uri = Uri.parse(path);

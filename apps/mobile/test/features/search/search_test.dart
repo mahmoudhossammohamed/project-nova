@@ -33,7 +33,9 @@ void main() {
         ..onTextChanged('f')
         ..onTextChanged('fl')
         ..onTextChanged('flu');
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await eventually(
+        () => c.read(searchControllerProvider).suggestions != null,
+      );
 
       expect(h.http.requestsTo('GET', '/search/suggestions'), hasLength(1));
       expect(

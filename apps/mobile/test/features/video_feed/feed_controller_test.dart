@@ -167,7 +167,9 @@ void main() {
       final c = h.container();
       const endpoint = PagedEndpoint('/hashtags/nova/videos');
       c.listen(pagedVideosProvider(endpoint), (_, _) {});
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await eventually(
+        () => c.read(pagedVideosProvider(endpoint)).items.isNotEmpty,
+      );
       expect(c.read(pagedVideosProvider(endpoint)).items, hasLength(2));
 
       const source = VideoListSource(endpoint, startVideoId: 'g2');

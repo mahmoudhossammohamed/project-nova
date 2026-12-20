@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -196,3 +198,15 @@ Map<String, Object?> profileJson({
   'videosCount': 5,
   'likesReceived': 15300,
 };
+
+/// Polls [condition] until it holds (real time, 10 s cap) instead of sleeping
+/// a fixed delay, which is flaky on a loaded machine.
+Future<void> eventually(bool Function() condition) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 10));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw TimeoutException('condition never became true');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
