@@ -17,7 +17,7 @@
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:seed": "tsx prisma/seed.ts",
-    "openapi:export": "tsx scripts/export-openapi.ts"
+    "openapi:export": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js"
   },
   "dependencies": {
     "@nestjs/bullmq": "^12.0.2",

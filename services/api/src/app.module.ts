@@ -5,7 +5,10 @@ import { AuditModule } from './common/audit';
 import { AllExceptionsFilter, createValidationPipe } from './common/errors';
 import { HealthModule } from './common/health/health.module';
 import { LoggingModule } from './common/logging/logging.module';
+import { MailModule } from './common/mail';
+import { MaintenanceModule } from './common/maintenance';
 import { StorageModule } from './common/media';
+import { PresentersModule } from './common/presenters';
 import { PrivacyModule } from './common/privacy';
 import { QueuesModule } from './common/queues';
 import { RedisModule } from './common/redis';
@@ -15,6 +18,8 @@ import { ConfigModule } from './config';
 import { DatabaseModule } from './database';
 import { AdminModule } from './modules/admin/admin.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { CommentsModule } from './modules/comments/comments.module';
 import { DiscoverModule } from './modules/discover/discover.module';
@@ -46,7 +51,12 @@ import { VideosModule } from './modules/videos/videos.module';
     StorageModule,
     PrivacyModule,
     AuditModule,
+    PresentersModule,
+    MailModule,
+    MaintenanceModule,
     HealthModule,
+    AuthModule,
+    UsersModule,
     // feature modules (the next wave fills the empty ones)
     VideosModule,
     FeedModule,

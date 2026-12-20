@@ -30,10 +30,13 @@ export function escapeHtml(value: string): string {
 
 /** Single line, no control characters: safe for the subject header and the greeting. */
 function clean(value: string | undefined, maxLength = 200): string {
-  return (value ?? '')
-    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
-    .trim()
-    .slice(0, maxLength);
+  return (
+    (value ?? '')
+      // eslint-disable-next-line no-control-regex -- stripping control characters is the point
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .trim()
+      .slice(0, maxLength)
+  );
 }
 
 function formatDate(iso: string | undefined, locale: Locale): string {
