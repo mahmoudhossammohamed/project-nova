@@ -256,7 +256,15 @@ Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) 
 
 ## 10. Testing
 
-* Run: `flutter test` (≈ 250 tests, ~35 s, no device). Layout mirrors `lib/`; `test/support/` holds the harness.
+* Run: `flutter test -j 2` (≈ 400 tests, ~1 min, no device; `-j 2` is faster than more workers on small
+  machines). Also required green: `dart format --set-exit-if-changed .` and `flutter analyze`.
+  Use `eventually(() => condition)` from `test/support/harness.dart` instead of fixed sleeps for debounces/async.
+* **Contract conformance**: `FakeHttpAdapter` validates *every* request made in *any* test against
+  `packages/shared-contracts/openapi.json` (`test/support/openapi_contract.dart`: path/method, query params, body
+  fields, required fields, types, enums); violations fail the test (opt out with `contractCheck: false`, only the
+  transport test does). `test/contract/openapi_conformance_test.dart` additionally scans `lib/**` call sites for
+  paths/methods/query keys and compares app enums (`ShareChannel`, `ReportReason`, …) and every `@JsonValue` to the
+  spec. This replaced a path-constant registry refactor: it checks the code actually used, with no churn. Layout mirrors `lib/`; `test/support/` holds the harness.
 * **Harness** (`test/support/harness.dart`): `TestHarness.create({tokens, preferences, online, withDefaultRoutes})`
   gives `overrides` (in-memory token store, fake connectivity, `FakeHttpAdapter`, fixed `PackageInfo`, in-memory
   `SharedPreferences`), `.app(child:, locale:, brightness:)`, `.container()`; helpers `pumpWrapped`, `signedInRoutes`.
@@ -272,17 +280,26 @@ Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) 
   for key screens in light/dark × en/ar. `textContrastGuideline` is a pixel heuristic that produces false results
   with bundled fonts/Arabic glyphs, so it runs on English variants only; **palette contrast is verified numerically**
   in `test/core/theme/theme_test.dart`.
-* **Optional smoke test against a running API** (`test/smoke/api_smoke_test.dart`, skipped by default): drives the
-  real repositories/`ApiClient` – config, username check, validation + duplicate-e-mail envelopes, register, `/me`,
-  rejected-token refresh with rotation, wrong-password login, logout/logout-all, `/me/delete` and cancel-by-login:
+* **Optional smoke test against a running API** (`test/smoke/api_smoke_test.dart`, skipped by default; 3 tests):
+  (1) auth lifecycle (register, `/me`, refresh rotation, logout, `/me/delete`); (2) creator journey: config,
+  categories, draft + signed PUT upload + upload-complete, **real worker transcoding**, publish, feeds, like/save/
+  share/comment, follow, conversation + REST message, notifications, search, settings, delete; (3) breadth over
+  blocks, follow requests, discover, projects, sessions, devices, stories, analytics, share metadata. Needs `ffmpeg`
+  on the PATH and the video worker running (see below):
 
   ```bash
   flutter test test/smoke --dart-define=NOVA_SMOKE_API_URL=http://localhost:3000
   ```
 
   It creates throw-away accounts (unique e-mail/username per run) – use a development database. Any mismatch with
-  the contract should be reported to the API owner rather than worked around in the app. (Last run against the
-  current `services/api` build: all steps passed, no mismatches.)
+  the contract should be reported to the API owner rather than worked around in the app. Last run (private DB,
+  built API + worker, local storage): 3/3 passed in ~4 s, HLS output verified; no mismatches.
+
+  Isolated recipe (own DB, private ports): create a DB, `prisma migrate deploy` + `npx tsx prisma/seed.ts`
+  (categories are cached 300 s in Redis key `cache:categories:active`; delete it after seeding), build API and
+  worker (`tsc --outDir`), start both with the same `DATABASE_URL`, `REDIS_URL` (own db index), `QUEUE_PREFIX`,
+  `STORAGE_LOCAL_DIR`, `INTERNAL_API_TOKEN` (+ `API_INTERNAL_URL` for the worker), raised throttle limits, a private
+  `PORT`; run the test with the `--dart-define` above; stop everything and drop the DB afterwards.
 
 ## 11. Running against the API
 
@@ -297,8 +314,12 @@ Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) 
 
 ## 12. Known limitations / follow-ups
 
-* Native builds, signing, App Links/associated domains, push notification setup, real crash reporter: store-prep and
-  later waves.
+* Native builds were never run (no Android SDK/Xcode/device). Release signing, App Links/associated domains
+  verification, FCM, real crash reporter: see `docs/STORE_RELEASE.md` and `PUSH_NOTIFICATIONS.md`.
+* Push is a `NoopPushService` (no FCM); the realtime socket delivers in-app notifications.
+* A grid→viewer hand-off passes the loaded list via route `extra`; on a cold `/v/:id` deep link the viewer shows
+  that single video (no neighbours).
+* `ProfileView` has no `canMessage`; "Message" always tries `openConversationWithUser` and shows the server error.
 * `minAppVersion` gating from `GET /config` is not implemented.
 * The runtime config is loaded once at startup (no automatic retry; defaults apply when it fails).
 * Identity placeholders: application id/bundle id `com.example.nova`, privacy/terms URLs.

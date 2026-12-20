@@ -21,8 +21,11 @@
 | `pushServiceProvider` | override with the real implementation |
 | `PushRegistrar` | registers/unregisters the token with the backend |
 
-Call `ref.read(pushRegistrarProvider).unregister()` **before** logout so the device stops receiving the user's pushes
-(not wired automatically yet — integrator task).
+`AuthController.logout()` calls `PushRegistrar.unregister()` (`DELETE /me/devices/:token`) **before**
+`POST /auth/logout`, while the access token is still valid; failures are swallowed so logout never blocks
+(covered by `auth_controller_test`). Device `platform` must be one of the API enum values (`IOS|ANDROID|WEB`).
+The real-API smoke test exercises register/delete of `/me/devices`. Android 13+ also needs the
+`POST_NOTIFICATIONS` permission in `AndroidManifest.xml` once FCM is added (deliberately absent today).
 
 ## Adding FCM
 

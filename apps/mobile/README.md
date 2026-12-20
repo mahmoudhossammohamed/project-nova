@@ -132,16 +132,39 @@ In debug builds **Settings → Design gallery** shows every component in light/d
 
 See the guide for details and examples.
 
+## Features
+
+Auth (register/login/reset/verify, token refresh, delete account), onboarding, vertical video feed (for-you,
+following, latest, trending; one shared pager also used by `/v/:id` and the hashtag/category/trending grids), video
+create/upload (signed PUT, drafts at `/create/drafts`, publish), comments, likes/saves/shares (share-to-chat sheet),
+profiles (follow/block/report, projects, portfolio), discover/search, settings (server-synced language/theme,
+sessions, notification prefs, privacy, data export), chat (REST + realtime), notifications, stories
+(`StoriesTray` on Home, feature-flag gated), push scaffolding (no FCM yet), en/ar with RTL.
+
+## Testing
+
+```bash
+dart format --set-exit-if-changed . && flutter analyze && flutter test -j 2
+# real API (isolated recipe: docs/development/MOBILE_DEVELOPMENT.md section 10)
+flutter test test/smoke --dart-define=NOVA_SMOKE_API_URL=http://127.0.0.1:3000
+```
+
+Every HTTP request in the tests is validated against `packages/shared-contracts/openapi.json`.
+Store release preparation: `docs/STORE_RELEASE.md`. Placeholder icons: `dart run tool/generate_placeholder_icons.dart`.
+
 ## Deep links
 
 Routes exist for `/u/:username`, `/v/:id`, `/p/:id`, `/reset-password?token=` and `/verify-email?token=`; both
-`https://<host>/...` and `nova://...` links are mapped to them (`DeepLinkMapper`). Registering Android App Links
-intent-filters and iOS associated domains/URL types with the production domain is part of the store-prep task
-(it needs the final domain and signing identities); the in-app handling is complete and tested.
+`https://<host>/...` and `nova://...` links are mapped to them (`DeepLinkMapper`). Android intent filters and the iOS
+associated-domains entitlement are in place and driven by `APP_LINK_HOST`/`APP_DEEP_LINK_SCHEME`; hosting
+`assetlinks.json` and `apple-app-site-association` on the production domain is still required
+(`docs/STORE_RELEASE.md`).
 
 ## Known limitations
 
 * No native (`apk`/`ipa`) build was possible in the authoring environment (no Android SDK/Xcode); analysis, tests
   and `flutter build bundle` were run instead.
 * `flutter_riverpod` is pinned to 2.6.x (3.x does not support the pinned Flutter SDK yet).
+* Push is a no-op (FCM not wired); see `docs/development/PUSH_NOTIFICATIONS.md`.
+* Application id / bundle id `com.example.nova`, icons and splash are placeholders.
 * Minimum-app-version gating from `GET /config` is not implemented yet.
