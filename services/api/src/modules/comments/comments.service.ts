@@ -415,7 +415,7 @@ export class CommentsService {
             liked: !removed && (row.likes?.length ?? 0) > 0,
             canDelete:
               !removed &&
-              viewer &&
+              !!viewer &&
               (row.authorId === viewer.id || videoOwnerId === viewer.id || canModerate),
           },
         },

@@ -143,11 +143,11 @@ Behaviour notes (implemented in `services/api`):
 | `GET /users/:id/mutual-followers` | user | cursor → `UserSummary[]` (people I follow who follow :id) |
 | `POST /users/:id/follow` | user | → `{ status: "FOLLOWING" \| "REQUESTED" }` (private target ⇒ creates FollowRequest + FOLLOW_REQUEST notification) |
 | `DELETE /users/:id/follow` | user | unfollow or cancel pending request → `204` |
-| `DELETE /users/:id/followers` | user | remove a follower → `204` |
+| `DELETE /users/:id/followers` | user | remove the follower `:id` from my followers → `204` (idempotent) |
 | `POST /follow-requests/:id/accept` · `/reject` | user | target user only → `204` |
 | `POST /users/:id/block` · `DELETE /users/:id/block` | user | `204` |
 | `POST /users/:id/report` | user | `{ reason, details? }` → `201 { id }` |
-| `GET /me/portfolio-links` · `POST` · `PATCH /me/portfolio-links/:id` · `DELETE` | user | `{ title, url, kind?, sortOrder? }` |
+| `GET /me/portfolio-links` · `POST` · `PATCH /me/portfolio-links/:id` · `DELETE` | user | `{ title, url, kind?, sortOrder? }` Implementation notes: `GET` returns a plain array (max 20 links, `title` ≤ 80, http(s) `url`); `PortfolioLink` additionally carries `sortOrder`. |
 | `POST /me/projects` | user | `{ name, description?, skills?, externalUrl?, completedAt?, visibility?, isFeatured?, imageUploadIds?, videoIds? }` → `ProjectView` |
 | `GET /projects/:id` | optional | `ProjectView` |
 | `PATCH /projects/:id` · `DELETE /projects/:id` | user (owner) | partial update (incl. `imageUploadIds` full replace, `videoIds` full replace – videos must be the owner's) |
@@ -181,7 +181,7 @@ Behaviour notes (implemented in `services/api`):
 | `POST /videos/:id/report` | user | `{ reason, details? }` |
 | `GET /videos/:id/comments` | optional | cursor, `sort=top\|new` → `CommentView[]` (top-level) |
 | `POST /videos/:id/comments` | user | `{ body (≤ 500), parentId? }` → `CommentView` (replies attach to the top-level comment; `@mention` notifications) |
-| `GET /comments/:id/replies` | optional | cursor → `CommentView[]` |
+| `GET /comments/:id/replies` | optional | cursor → `CommentView[]` (oldest first). A deleted/removed top-level comment that still has replies stays in the list as a tombstone (`isRemoved: true`, empty `body`); other removed comments are omitted |
 | `DELETE /comments/:id` | user | author, video owner or mod → `204` |
 | `POST /comments/:id/like` · `DELETE` | user | `{ liked, likesCount }` |
 | `POST /comments/:id/report` | user | |

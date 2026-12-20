@@ -192,10 +192,11 @@ describe('Comments (e2e)', () => {
       const seen: string[] = [];
       let cursor: string | null = null;
       do {
-        const res = await ctx.http
-          .get(`${API}/videos/${v.id}/comments`)
-          .query({ sort, limit: 2, ...(cursor ? { cursor } : {}) })
-          .expect(200);
+        const res: { body: { items: Array<{ id: string }>; nextCursor: string | null } } =
+          await ctx.http
+            .get(`${API}/videos/${v.id}/comments`)
+            .query({ sort, limit: 2, ...(cursor ? { cursor } : {}) })
+            .expect(200);
         seen.push(...res.body.items.map((i: { id: string }) => i.id));
         cursor = res.body.nextCursor;
       } while (cursor);

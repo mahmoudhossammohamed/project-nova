@@ -144,6 +144,23 @@ social module calls `RelationshipsService.invalidateBlockCache(a, b)`.
   the database, never URLs.** `STORAGE_PROVIDER` (`common/media`) injects the raw `@nova/storage`
   `StorageProvider` for uploads/deletes; never implement providers in the API.
 
+### Feature ports – `common/ports`, `common/notifications-port`
+
+Social features call modules owned by other teams through injection tokens, resolved lazily by
+`FeaturePortsService` (`ModuleRef.get(token, { strict: false })`), so a missing implementation never breaks boot:
+
+| Token | Implemented by | When unbound |
+| --- | --- | --- |
+| `NOTIFICATIONS_PORT` (`notify(NotifyInput)`) | `notifications` module (global) | no-op |
+| `REPORTS_PORT` (`submit(ReportSubmission) → { id }`; throw `409 ALREADY_REPORTED` for duplicates) | `moderation` module | report is dropped with a warning, returns a random id |
+| `VIDEO_VIEWS_PORT` (`viewsByIds(ids, viewerId)`, no visibility check) | `VideoPresenter` (`videos`) | throws (profiles/projects need it) |
+
+Events emitted by `social`, `comments` and `projects` (`entityType`): `NEW_FOLLOWER`, `FOLLOW_REQUEST`,
+`FOLLOW_REQUEST_ACCEPTED` (`user`/`follow_request`), `COMMENT`, `COMMENT_REPLY`, `COMMENT_LIKE`, `MENTION`
+(`comment`; at most one notification per recipient: reply > mention > comment) and `PROJECT_LIKE` (`project`).
+Exports for other modules: `UserAccessService` (profile access rules), `ProjectPresenter` + `projectSelect`
+(`ProjectView`), `CommentsService`.
+
 ### Settings and feature flags – `common/settings`
 
 `AppSettingsService.get/getBoolean/getNumber/getString(key)` (keys: `APP_SETTING_KEYS`, defaults from env/
