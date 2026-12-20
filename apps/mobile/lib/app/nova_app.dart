@@ -1,0 +1,38 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nova_app/app/router/app_router.dart';
+import 'package:nova_app/core/l10n/l10n.dart';
+import 'package:nova_app/core/l10n/locale_controller.dart';
+import 'package:nova_app/core/network/network_providers.dart';
+import 'package:nova_app/core/theme/app_theme.dart';
+import 'package:nova_app/core/theme/theme_mode_controller.dart';
+import 'package:nova_app/features/runtime_config/runtime_config_providers.dart';
+
+/// Root widget: wires the router, theme (light/dark + persisted mode) and the
+/// locale (persisted choice or system) into a [MaterialApp].
+class NovaApp extends ConsumerWidget {
+  /// Creates the app. Must run inside a `ProviderScope`.
+  const NovaApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(routerProvider);
+    final config = ref.watch(appConfigProvider);
+    final locale = ref.watch(effectiveLocaleProvider);
+    final themeMode = ref.watch(themeModeControllerProvider);
+    // Starts loading `GET /config` at launch; failures fall back to defaults.
+    ref.watch(runtimeConfigProvider);
+
+    return MaterialApp.router(
+      title: config.appName,
+      debugShowCheckedModeBanner: false,
+      routerConfig: router,
+      locale: locale,
+      supportedLocales: supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: AppTheme.light(locale.languageCode),
+      darkTheme: AppTheme.dark(locale.languageCode),
+      themeMode: themeMode,
+    );
+  }
+}
