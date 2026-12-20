@@ -1,0 +1,351 @@
+{
+  "@@locale": "en",
+
+  "commonRetry": "Try again",
+  "commonCancel": "Cancel",
+  "commonOk": "OK",
+  "commonContinue": "Continue",
+  "commonSkip": "Skip",
+  "commonNext": "Next",
+  "commonBack": "Back",
+  "commonDone": "Done",
+  "commonClose": "Close",
+  "commonLoading": "Loading…",
+  "commonOptional": "Optional",
+
+  "failureOffline": "You’re offline. Check your connection and try again.",
+  "failureTimeout": "The request took too long. Please try again.",
+  "failureValidation": "Please check the highlighted fields and try again.",
+  "failureUnauthorized": "Please sign in to continue.",
+  "failureInvalidCredentials": "Incorrect email, username or password.",
+  "failureSessionExpired": "Your session expired. Please sign in again.",
+  "failureForbidden": "You don’t have permission to do that.",
+  "failureAccountSuspended": "Your account is suspended. Most features are unavailable.",
+  "failureAccountBanned": "Your account has been banned.",
+  "failureEmailNotVerified": "Please verify your email address first.",
+  "failureNotFound": "We couldn’t find what you were looking for.",
+  "failureConflict": "That conflicts with existing data. Please review and try again.",
+  "failureEmailTaken": "An account with this email already exists.",
+  "failureUsernameTaken": "This username is already taken.",
+  "failureTokenInvalid": "This link is invalid or has expired.",
+  "failureWeakPassword": "That password is too weak. Choose a stronger one.",
+  "failureRateLimited": "Too many attempts. Please wait a moment and try again.",
+  "failureRateLimitedIn": "Too many attempts. Try again in {seconds, plural, one{1 second} other{{seconds} seconds}}.",
+  "@failureRateLimitedIn": {
+    "placeholders": {"seconds": {"type": "int", "format": "decimalPattern"}}
+  },
+  "failureServer": "Something went wrong on our side. Please try again shortly.",
+  "failureUnknown": "Something went wrong. Please try again.",
+  "failureReference": "Reference: {requestId}",
+  "@failureReference": {
+    "placeholders": {"requestId": {"type": "String"}}
+  },
+
+  "validationRequired": "This field is required.",
+  "validationEmailInvalid": "Enter a valid email address.",
+  "validationEmailTooLong": "That’s too long.",
+  "validationUsernameTooShort": "Use at least {min} characters.",
+  "@validationUsernameTooShort": {
+    "placeholders": {"min": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationUsernameTooLong": "Use at most {max} characters.",
+  "@validationUsernameTooLong": {
+    "placeholders": {"max": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationUsernameInvalidChars": "Only lowercase letters, numbers, dots and underscores.",
+  "validationUsernameInvalidEdges": "Can’t start or end with a dot or underscore.",
+  "validationUsernameConsecutiveDots": "Can’t contain two dots in a row.",
+  "validationPasswordTooShort": "Use at least {min} characters.",
+  "@validationPasswordTooShort": {
+    "placeholders": {"min": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationPasswordTooLong": "Use at most {max} characters.",
+  "@validationPasswordTooLong": {
+    "placeholders": {"max": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationPasswordNeedsLetter": "Include at least one letter.",
+  "validationPasswordNeedsDigit": "Include at least one number.",
+  "validationPasswordMismatch": "Passwords don’t match.",
+  "validationDisplayNameTooLong": "Use at most {max} characters.",
+  "@validationDisplayNameTooLong": {
+    "placeholders": {"max": {"type": "int", "format": "decimalPattern"}}
+  },
+
+  "authEmailLabel": "Email",
+  "authPasswordLabel": "Password",
+  "authUsernameLabel": "Username",
+  "authShowPassword": "Show password",
+  "authHidePassword": "Hide password",
+  "authLogoSemantics": "Logo",
+
+  "splashRetryTitle": "Can’t reach the server",
+
+  "onboardingPage1Title": "Short videos worth your time",
+  "onboardingPage1Body": "Discover creators and ideas in a feed built around what you care about.",
+  "onboardingPage2Title": "Show your craft",
+  "onboardingPage2Body": "Share your videos and projects, build your portfolio and grow your audience.",
+  "onboardingPage3Title": "Connect with people",
+  "onboardingPage3Body": "Follow creators and chat with the people who inspire you.",
+  "onboardingGetStarted": "Get started",
+  "onboardingPageSemantics": "Page {current} of {total}",
+  "@onboardingPageSemantics": {
+    "placeholders": {
+      "current": {"type": "int", "format": "decimalPattern"},
+      "total": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+
+  "loginTitle": "Welcome back",
+  "loginSubtitle": "Sign in to continue.",
+  "loginIdentifierLabel": "Email or username",
+  "loginSubmit": "Sign in",
+  "loginForgotPassword": "Forgot password?",
+  "loginNoAccount": "New here?",
+  "loginCreateAccount": "Create an account",
+  "loginSessionExpired": "Your session expired. Please sign in again.",
+  "loginDeletionScheduled": "Your account is scheduled for deletion on {date}. Sign in before then to cancel the deletion.",
+  "@loginDeletionScheduled": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+
+  "registerTitle": "Create your account",
+  "registerSubtitle": "Join in a minute. No spam, ever.",
+  "registerUsernameHelper": "3–30 characters: lowercase letters, numbers, dots and underscores.",
+  "registerDisplayNameLabel": "Display name",
+  "registerPasswordHint": "At least 8 characters, with a letter and a number.",
+  "registerAcceptTerms": "I agree to the {terms} and the {privacy}.",
+  "@registerAcceptTerms": {
+    "placeholders": {"terms": {"type": "String"}, "privacy": {"type": "String"}}
+  },
+  "registerAcceptTermsRequired": "Accept the Terms of Service and Privacy Policy to continue.",
+  "registerSubmit": "Create account",
+  "registerHaveAccount": "Already have an account?",
+  "registerClosedTitle": "Sign-ups are paused",
+  "registerClosedBody": "New registrations are temporarily closed. Please check back soon.",
+  "usernameChecking": "Checking availability…",
+  "usernameAvailable": "@{username} is available",
+  "@usernameAvailable": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "usernameUnavailable": "@{username} is already taken",
+  "@usernameUnavailable": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "usernameCheckFailed": "Couldn’t check availability right now.",
+  "passwordStrengthLabel": "Password strength: {level}",
+  "@passwordStrengthLabel": {
+    "placeholders": {"level": {"type": "String"}}
+  },
+  "passwordStrengthWeak": "Weak",
+  "passwordStrengthFair": "Fair",
+  "passwordStrengthGood": "Good",
+  "passwordStrengthStrong": "Strong",
+  "termsOfService": "Terms of Service",
+  "privacyPolicy": "Privacy Policy",
+  "linkOpenFailed": "Couldn’t open the link.",
+
+  "forgotTitle": "Reset your password",
+  "forgotSubtitle": "Enter the email address of your account and we’ll send you a link to reset your password.",
+  "forgotSubmit": "Send reset link",
+  "forgotSentTitle": "Check your inbox",
+  "forgotSentBody": "If an account exists for {email}, we’ve sent a password reset link. It can take a few minutes to arrive.",
+  "@forgotSentBody": {
+    "placeholders": {"email": {"type": "String"}}
+  },
+  "backToLogin": "Back to sign in",
+
+  "resetTitle": "Choose a new password",
+  "resetSubtitle": "Pick something you haven’t used elsewhere.",
+  "resetNewPasswordLabel": "New password",
+  "resetConfirmPasswordLabel": "Confirm new password",
+  "resetSubmit": "Update password",
+  "resetSuccessTitle": "Password updated",
+  "resetSuccessBody": "For your security you’ve been signed out on every device. Sign in with your new password.",
+  "resetMissingTokenTitle": "This link doesn’t work",
+  "resetMissingTokenBody": "The reset link is incomplete or has expired. Request a new one to continue.",
+  "resetRequestNew": "Request a new link",
+
+  "verifyTitle": "Verify your email",
+  "verifyBody": "We sent a verification link to {email}. Open it to confirm your address.",
+  "@verifyBody": {
+    "placeholders": {"email": {"type": "String"}}
+  },
+  "verifyBodyNoEmail": "Open the verification link we sent to your email address to confirm it.",
+  "verifyResend": "Resend email",
+  "verifyResendIn": "Resend in {seconds}s",
+  "@verifyResendIn": {
+    "placeholders": {"seconds": {"type": "int", "format": "decimalPattern"}}
+  },
+  "verifyResent": "Verification email sent.",
+  "verifyInProgress": "Verifying your email…",
+  "verifySuccessTitle": "Email verified",
+  "verifySuccessBody": "Thanks! Your email address is confirmed.",
+  "verifyFailedTitle": "We couldn’t verify your email",
+  "verifyBannerText": "Verify your email address to unlock every feature.",
+  "verifyBannerAction": "Verify",
+
+  "restrictedSuspendedTitle": "Account suspended",
+  "restrictedBannedTitle": "Account banned",
+  "restrictedBody": "Your account is restricted, so most features are unavailable. You can still sign out or delete your account.",
+  "restrictedRefresh": "Check status again",
+
+  "deleteAccountTitle": "Delete account",
+  "deleteAccountIntro": "Before you continue, please read what happens:",
+  "deleteAccountPointHidden": "Your profile and content are hidden right away.",
+  "deleteAccountPointSignedOut": "You’ll be signed out on every device.",
+  "deleteAccountPointPermanent": "After a grace period, your account and data are permanently deleted. This can’t be undone.",
+  "deleteAccountPointCancel": "Changed your mind? Sign in again before the deletion date to cancel it.",
+  "deleteAccountPasswordLabel": "Enter your password to confirm",
+  "deleteAccountSubmit": "Delete my account",
+  "deleteAccountConfirmTitle": "Delete your account?",
+  "deleteAccountConfirmBody": "Your account will be scheduled for permanent deletion.",
+  "deleteAccountScheduledTitle": "Deletion scheduled",
+  "deleteAccountScheduledBody": "Your account will be permanently deleted on {date}. Sign in again before then to cancel the deletion.",
+  "@deleteAccountScheduledBody": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+
+  "logoutConfirmTitle": "Sign out?",
+  "logoutConfirmBody": "You’ll need to sign in again to use your account on this device.",
+  "logoutAllConfirmTitle": "Sign out everywhere?",
+  "logoutAllConfirmBody": "This signs you out of every device, including this one.",
+
+  "bottomBarHome": "Home",
+  "bottomBarDiscover": "Discover",
+  "bottomBarCreate": "Create",
+  "bottomBarInbox": "Inbox",
+  "bottomBarProfile": "Profile",
+  "bottomBarNavigationSemantics": "Main navigation",
+  "inboxBadgeSemantics": "{count, plural, one{1 unread} other{{count} unread}}",
+  "@inboxBadgeSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+
+  "offlineBanner": "You’re offline. Some features are unavailable.",
+  "errorStateTitle": "Something went wrong",
+
+  "homeEmptyTitle": "Your feed is on its way",
+  "homeEmptyBody": "The video feed isn’t available in this version yet. Check back after the next update.",
+  "discoverEmptyTitle": "Discover is coming soon",
+  "discoverEmptyBody": "Search, trending videos and categories will show up here in an upcoming update.",
+  "inboxEmptyTitle": "No messages yet",
+  "inboxEmptyBody": "Messages and notifications will appear here once they’re available.",
+  "createTitle": "Create",
+  "createEmptyTitle": "Uploading isn’t available yet",
+  "createEmptyBody": "Recording and uploading videos is coming in an upcoming update.",
+
+  "notFoundTitle": "Page not found",
+  "notFoundBody": "We couldn’t find what you were looking for.",
+  "goHome": "Go home",
+  "deepLinkUnavailableTitle": "Not available yet",
+  "deepLinkUnavailableBody": "This content will open here in an upcoming update.",
+
+  "profileSettingsTooltip": "Settings",
+  "profileFollowers": "Followers",
+  "profileFollowing": "Following",
+  "profileVideos": "Videos",
+  "profileLikes": "Likes",
+  "profileNoBio": "No bio yet.",
+  "profileContentHint": "Your videos and projects will appear here once uploading is available.",
+  "profileStatSemantics": "{count} {label}",
+  "@profileStatSemantics": {
+    "placeholders": {"count": {"type": "String"}, "label": {"type": "String"}}
+  },
+
+  "settingsTitle": "Settings",
+  "settingsAppearance": "Appearance",
+  "settingsTheme": "Theme",
+  "themeSystem": "System default",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "settingsLanguage": "Language",
+  "languageSystem": "System default",
+  "languageEnglish": "English",
+  "languageArabic": "العربية",
+  "settingsAccount": "Account",
+  "settingsEmail": "Email",
+  "settingsEmailVerified": "Verified",
+  "settingsEmailNotVerified": "Not verified",
+  "settingsVerifyEmail": "Verify email",
+  "settingsLogout": "Sign out",
+  "settingsLogoutAll": "Sign out of all devices",
+  "settingsDeleteAccount": "Delete account",
+  "settingsLegal": "Legal",
+  "settingsAbout": "About",
+  "settingsVersion": "Version {version} ({build})",
+  "@settingsVersion": {
+    "placeholders": {"version": {"type": "String"}, "build": {"type": "String"}}
+  },
+  "settingsLicenses": "Open-source licences",
+  "settingsDesignGallery": "Design gallery",
+
+  "avatarSemantics": "Profile picture of {name}",
+  "@avatarSemantics": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "verifiedBadge": "Verified",
+
+  "videoViewsCount": "{count, plural, one{1 view} other{{count} views}}",
+  "@videoViewsCount": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoDurationSemantics": "Duration {duration}",
+  "@videoDurationSemantics": {
+    "placeholders": {"duration": {"type": "String"}}
+  },
+  "videoLikeSemantics": "{count, plural, one{Like, 1 like} other{Like, {count} likes}}",
+  "@videoLikeSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoCommentSemantics": "{count, plural, one{Comments, 1 comment} other{Comments, {count} comments}}",
+  "@videoCommentSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoSaveSemantics": "{count, plural, one{Save, 1 save} other{Save, {count} saves}}",
+  "@videoSaveSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoShareSemantics": "{count, plural, one{Share, 1 share} other{Share, {count} shares}}",
+  "@videoShareSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoFollow": "Follow",
+  "videoFollowing": "Following",
+  "videoFollowSemantics": "Follow {username}",
+  "@videoFollowSemantics": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "videoFollowingSemantics": "Following {username}, tap to unfollow",
+  "@videoFollowingSemantics": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "videoCaptionMore": "more",
+  "videoCaptionLess": "less",
+  "videoSoundOriginal": "Original sound – {username}",
+  "@videoSoundOriginal": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "videoProgressSemantics": "Video progress",
+  "videoProgressValue": "{position} of {duration}",
+  "@videoProgressValue": {
+    "placeholders": {"position": {"type": "String"}, "duration": {"type": "String"}}
+  },
+
+  "timeJustNow": "Just now",
+  "timeMinutesAgo": "{count, plural, one{1 minute ago} other{{count} minutes ago}}",
+  "@timeMinutesAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+  "timeHoursAgo": "{count, plural, one{1 hour ago} other{{count} hours ago}}",
+  "@timeHoursAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+  "timeDaysAgo": "{count, plural, one{1 day ago} other{{count} days ago}}",
+  "@timeDaysAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+  "timeWeeksAgo": "{count, plural, one{1 week ago} other{{count} weeks ago}}",
+  "@timeWeeksAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  }
+}

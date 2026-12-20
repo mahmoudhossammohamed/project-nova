@@ -1,0 +1,351 @@
+{
+  "@@locale": "ar",
+
+  "commonRetry": "حاول مرة أخرى",
+  "commonCancel": "إلغاء",
+  "commonOk": "حسنًا",
+  "commonContinue": "متابعة",
+  "commonSkip": "تخطي",
+  "commonNext": "التالي",
+  "commonBack": "رجوع",
+  "commonDone": "تم",
+  "commonClose": "إغلاق",
+  "commonLoading": "جارٍ التحميل…",
+  "commonOptional": "اختياري",
+
+  "failureOffline": "أنت غير متصل بالإنترنت. تحقق من اتصالك وحاول مرة أخرى.",
+  "failureTimeout": "استغرق الطلب وقتًا طويلًا. يرجى المحاولة مرة أخرى.",
+  "failureValidation": "يرجى مراجعة الحقول المحددة والمحاولة مرة أخرى.",
+  "failureUnauthorized": "يرجى تسجيل الدخول للمتابعة.",
+  "failureInvalidCredentials": "البريد الإلكتروني أو اسم المستخدم أو كلمة المرور غير صحيحة.",
+  "failureSessionExpired": "انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.",
+  "failureForbidden": "ليست لديك صلاحية للقيام بذلك.",
+  "failureAccountSuspended": "حسابك موقوف مؤقتًا، ومعظم الميزات غير متاحة.",
+  "failureAccountBanned": "تم حظر حسابك.",
+  "failureEmailNotVerified": "يرجى التحقق من بريدك الإلكتروني أولًا.",
+  "failureNotFound": "لم نعثر على ما كنت تبحث عنه.",
+  "failureConflict": "يتعارض هذا مع بيانات موجودة. يرجى المراجعة والمحاولة مرة أخرى.",
+  "failureEmailTaken": "يوجد حساب مسجّل بهذا البريد الإلكتروني بالفعل.",
+  "failureUsernameTaken": "اسم المستخدم هذا مأخوذ بالفعل.",
+  "failureTokenInvalid": "هذا الرابط غير صالح أو انتهت صلاحيته.",
+  "failureWeakPassword": "كلمة المرور ضعيفة جدًا. اختر كلمة مرور أقوى.",
+  "failureRateLimited": "محاولات كثيرة جدًا. يرجى الانتظار قليلًا ثم المحاولة مرة أخرى.",
+  "failureRateLimitedIn": "محاولات كثيرة جدًا. حاول مرة أخرى بعد {seconds, plural, one{ثانية واحدة} two{ثانيتين} few{{seconds} ثوانٍ} many{{seconds} ثانية} other{{seconds} ثانية}}.",
+  "@failureRateLimitedIn": {
+    "placeholders": {"seconds": {"type": "int", "format": "decimalPattern"}}
+  },
+  "failureServer": "حدث خطأ من جانبنا. يرجى المحاولة مرة أخرى بعد قليل.",
+  "failureUnknown": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+  "failureReference": "المرجع: {requestId}",
+  "@failureReference": {
+    "placeholders": {"requestId": {"type": "String"}}
+  },
+
+  "validationRequired": "هذا الحقل مطلوب.",
+  "validationEmailInvalid": "أدخل بريدًا إلكترونيًا صالحًا.",
+  "validationEmailTooLong": "النص طويل جدًا.",
+  "validationUsernameTooShort": "استخدم {min} أحرف على الأقل.",
+  "@validationUsernameTooShort": {
+    "placeholders": {"min": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationUsernameTooLong": "استخدم {max} حرفًا كحد أقصى.",
+  "@validationUsernameTooLong": {
+    "placeholders": {"max": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationUsernameInvalidChars": "يُسمح فقط بالأحرف الإنجليزية الصغيرة والأرقام والنقاط والشرطات السفلية.",
+  "validationUsernameInvalidEdges": "لا يمكن أن يبدأ أو ينتهي بنقطة أو شرطة سفلية.",
+  "validationUsernameConsecutiveDots": "لا يمكن أن يحتوي على نقطتين متتاليتين.",
+  "validationPasswordTooShort": "استخدم {min} أحرف على الأقل.",
+  "@validationPasswordTooShort": {
+    "placeholders": {"min": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationPasswordTooLong": "استخدم {max} حرفًا كحد أقصى.",
+  "@validationPasswordTooLong": {
+    "placeholders": {"max": {"type": "int", "format": "decimalPattern"}}
+  },
+  "validationPasswordNeedsLetter": "أضف حرفًا واحدًا على الأقل.",
+  "validationPasswordNeedsDigit": "أضف رقمًا واحدًا على الأقل.",
+  "validationPasswordMismatch": "كلمتا المرور غير متطابقتين.",
+  "validationDisplayNameTooLong": "استخدم {max} حرفًا كحد أقصى.",
+  "@validationDisplayNameTooLong": {
+    "placeholders": {"max": {"type": "int", "format": "decimalPattern"}}
+  },
+
+  "authEmailLabel": "البريد الإلكتروني",
+  "authPasswordLabel": "كلمة المرور",
+  "authUsernameLabel": "اسم المستخدم",
+  "authShowPassword": "إظهار كلمة المرور",
+  "authHidePassword": "إخفاء كلمة المرور",
+  "authLogoSemantics": "الشعار",
+
+  "splashRetryTitle": "تعذّر الوصول إلى الخادم",
+
+  "onboardingPage1Title": "فيديوهات قصيرة تستحق وقتك",
+  "onboardingPage1Body": "اكتشف المبدعين والأفكار في خلاصة مبنية على ما يهمك.",
+  "onboardingPage2Title": "اعرض إبداعك",
+  "onboardingPage2Body": "شارك فيديوهاتك ومشاريعك، وابنِ معرض أعمالك، وانمُ بجمهورك.",
+  "onboardingPage3Title": "تواصل مع الناس",
+  "onboardingPage3Body": "تابع المبدعين وتحدّث مع من يلهمك.",
+  "onboardingGetStarted": "ابدأ الآن",
+  "onboardingPageSemantics": "الصفحة {current} من {total}",
+  "@onboardingPageSemantics": {
+    "placeholders": {
+      "current": {"type": "int", "format": "decimalPattern"},
+      "total": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+
+  "loginTitle": "مرحبًا بعودتك",
+  "loginSubtitle": "سجّل الدخول للمتابعة.",
+  "loginIdentifierLabel": "البريد الإلكتروني أو اسم المستخدم",
+  "loginSubmit": "تسجيل الدخول",
+  "loginForgotPassword": "نسيت كلمة المرور؟",
+  "loginNoAccount": "جديد هنا؟",
+  "loginCreateAccount": "أنشئ حسابًا",
+  "loginSessionExpired": "انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.",
+  "loginDeletionScheduled": "حسابك مجدول للحذف في {date}. سجّل الدخول قبل ذلك التاريخ لإلغاء الحذف.",
+  "@loginDeletionScheduled": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+
+  "registerTitle": "أنشئ حسابك",
+  "registerSubtitle": "انضم في دقيقة واحدة. بلا رسائل مزعجة أبدًا.",
+  "registerUsernameHelper": "من 3 إلى 30 حرفًا: أحرف إنجليزية صغيرة وأرقام ونقاط وشرطات سفلية.",
+  "registerDisplayNameLabel": "الاسم المعروض",
+  "registerPasswordHint": "8 أحرف على الأقل، مع حرف ورقم.",
+  "registerAcceptTerms": "أوافق على {terms} و{privacy}.",
+  "@registerAcceptTerms": {
+    "placeholders": {"terms": {"type": "String"}, "privacy": {"type": "String"}}
+  },
+  "registerAcceptTermsRequired": "وافق على شروط الخدمة وسياسة الخصوصية للمتابعة.",
+  "registerSubmit": "إنشاء الحساب",
+  "registerHaveAccount": "لديك حساب بالفعل؟",
+  "registerClosedTitle": "التسجيل متوقف مؤقتًا",
+  "registerClosedBody": "التسجيل الجديد مغلق مؤقتًا. يرجى المحاولة لاحقًا.",
+  "usernameChecking": "جارٍ التحقق من التوفر…",
+  "usernameAvailable": "@{username} متاح",
+  "@usernameAvailable": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "usernameUnavailable": "@{username} مأخوذ بالفعل",
+  "@usernameUnavailable": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "usernameCheckFailed": "تعذّر التحقق من التوفر الآن.",
+  "passwordStrengthLabel": "قوة كلمة المرور: {level}",
+  "@passwordStrengthLabel": {
+    "placeholders": {"level": {"type": "String"}}
+  },
+  "passwordStrengthWeak": "ضعيفة",
+  "passwordStrengthFair": "مقبولة",
+  "passwordStrengthGood": "جيدة",
+  "passwordStrengthStrong": "قوية",
+  "termsOfService": "شروط الخدمة",
+  "privacyPolicy": "سياسة الخصوصية",
+  "linkOpenFailed": "تعذّر فتح الرابط.",
+
+  "forgotTitle": "إعادة تعيين كلمة المرور",
+  "forgotSubtitle": "أدخل البريد الإلكتروني لحسابك وسنرسل إليك رابطًا لإعادة تعيين كلمة المرور.",
+  "forgotSubmit": "إرسال رابط إعادة التعيين",
+  "forgotSentTitle": "تحقق من بريدك",
+  "forgotSentBody": "إذا كان هناك حساب مرتبط بـ {email}، فقد أرسلنا إليه رابط إعادة تعيين كلمة المرور. قد يستغرق وصوله بضع دقائق.",
+  "@forgotSentBody": {
+    "placeholders": {"email": {"type": "String"}}
+  },
+  "backToLogin": "العودة إلى تسجيل الدخول",
+
+  "resetTitle": "اختر كلمة مرور جديدة",
+  "resetSubtitle": "اختر كلمة مرور لم تستخدمها في مكان آخر.",
+  "resetNewPasswordLabel": "كلمة المرور الجديدة",
+  "resetConfirmPasswordLabel": "تأكيد كلمة المرور الجديدة",
+  "resetSubmit": "تحديث كلمة المرور",
+  "resetSuccessTitle": "تم تحديث كلمة المرور",
+  "resetSuccessBody": "حفاظًا على أمانك، تم تسجيل خروجك من جميع الأجهزة. سجّل الدخول بكلمة المرور الجديدة.",
+  "resetMissingTokenTitle": "هذا الرابط لا يعمل",
+  "resetMissingTokenBody": "رابط إعادة التعيين ناقص أو انتهت صلاحيته. اطلب رابطًا جديدًا للمتابعة.",
+  "resetRequestNew": "اطلب رابطًا جديدًا",
+
+  "verifyTitle": "تحقق من بريدك الإلكتروني",
+  "verifyBody": "أرسلنا رابط تحقق إلى {email}. افتحه لتأكيد عنوانك.",
+  "@verifyBody": {
+    "placeholders": {"email": {"type": "String"}}
+  },
+  "verifyBodyNoEmail": "افتح رابط التحقق الذي أرسلناه إلى بريدك الإلكتروني لتأكيده.",
+  "verifyResend": "إعادة إرسال البريد",
+  "verifyResendIn": "إعادة الإرسال خلال {seconds} ث",
+  "@verifyResendIn": {
+    "placeholders": {"seconds": {"type": "int", "format": "decimalPattern"}}
+  },
+  "verifyResent": "تم إرسال بريد التحقق.",
+  "verifyInProgress": "جارٍ التحقق من بريدك الإلكتروني…",
+  "verifySuccessTitle": "تم التحقق من البريد",
+  "verifySuccessBody": "شكرًا لك! تم تأكيد بريدك الإلكتروني.",
+  "verifyFailedTitle": "تعذّر التحقق من بريدك الإلكتروني",
+  "verifyBannerText": "تحقق من بريدك الإلكتروني لفتح جميع الميزات.",
+  "verifyBannerAction": "تحقق",
+
+  "restrictedSuspendedTitle": "الحساب موقوف",
+  "restrictedBannedTitle": "الحساب محظور",
+  "restrictedBody": "حسابك مقيّد، لذا فمعظم الميزات غير متاحة. لا يزال بإمكانك تسجيل الخروج أو حذف حسابك.",
+  "restrictedRefresh": "تحقق من الحالة مجددًا",
+
+  "deleteAccountTitle": "حذف الحساب",
+  "deleteAccountIntro": "قبل المتابعة، يرجى قراءة ما سيحدث:",
+  "deleteAccountPointHidden": "سيتم إخفاء ملفك الشخصي ومحتواك فورًا.",
+  "deleteAccountPointSignedOut": "سيتم تسجيل خروجك من جميع الأجهزة.",
+  "deleteAccountPointPermanent": "بعد فترة سماح، سيتم حذف حسابك وبياناتك نهائيًا ولا يمكن التراجع عن ذلك.",
+  "deleteAccountPointCancel": "غيّرت رأيك؟ سجّل الدخول مرة أخرى قبل تاريخ الحذف لإلغائه.",
+  "deleteAccountPasswordLabel": "أدخل كلمة المرور للتأكيد",
+  "deleteAccountSubmit": "احذف حسابي",
+  "deleteAccountConfirmTitle": "هل تريد حذف حسابك؟",
+  "deleteAccountConfirmBody": "سيتم جدولة حسابك للحذف النهائي.",
+  "deleteAccountScheduledTitle": "تمت جدولة الحذف",
+  "deleteAccountScheduledBody": "سيتم حذف حسابك نهائيًا في {date}. سجّل الدخول مرة أخرى قبل ذلك لإلغاء الحذف.",
+  "@deleteAccountScheduledBody": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+
+  "logoutConfirmTitle": "تسجيل الخروج؟",
+  "logoutConfirmBody": "ستحتاج إلى تسجيل الدخول مرة أخرى لاستخدام حسابك على هذا الجهاز.",
+  "logoutAllConfirmTitle": "تسجيل الخروج من كل مكان؟",
+  "logoutAllConfirmBody": "سيؤدي هذا إلى تسجيل خروجك من جميع الأجهزة، بما في ذلك هذا الجهاز.",
+
+  "bottomBarHome": "الرئيسية",
+  "bottomBarDiscover": "استكشف",
+  "bottomBarCreate": "إنشاء",
+  "bottomBarInbox": "الوارد",
+  "bottomBarProfile": "الملف الشخصي",
+  "bottomBarNavigationSemantics": "التنقل الرئيسي",
+  "inboxBadgeSemantics": "{count, plural, one{غير مقروء واحد} two{اثنان غير مقروءين} few{{count} غير مقروءة} many{{count} غير مقروء} other{{count} غير مقروء}}",
+  "@inboxBadgeSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+
+  "offlineBanner": "أنت غير متصل بالإنترنت. بعض الميزات غير متاحة.",
+  "errorStateTitle": "حدث خطأ ما",
+
+  "homeEmptyTitle": "خلاصتك في الطريق",
+  "homeEmptyBody": "خلاصة الفيديو غير متاحة في هذا الإصدار بعد. عد إلينا بعد التحديث القادم.",
+  "discoverEmptyTitle": "الاستكشاف قادم قريبًا",
+  "discoverEmptyBody": "سيظهر هنا البحث والفيديوهات الرائجة والتصنيفات في تحديث قادم.",
+  "inboxEmptyTitle": "لا رسائل بعد",
+  "inboxEmptyBody": "ستظهر هنا الرسائل والإشعارات عندما تصبح متاحة.",
+  "createTitle": "إنشاء",
+  "createEmptyTitle": "رفع الفيديوهات غير متاح بعد",
+  "createEmptyBody": "تسجيل الفيديوهات ورفعها قادم في تحديث لاحق.",
+
+  "notFoundTitle": "الصفحة غير موجودة",
+  "notFoundBody": "لم نعثر على ما كنت تبحث عنه.",
+  "goHome": "الذهاب إلى الرئيسية",
+  "deepLinkUnavailableTitle": "غير متاح بعد",
+  "deepLinkUnavailableBody": "سيُفتح هذا المحتوى هنا في تحديث قادم.",
+
+  "profileSettingsTooltip": "الإعدادات",
+  "profileFollowers": "المتابِعون",
+  "profileFollowing": "يتابع",
+  "profileVideos": "الفيديوهات",
+  "profileLikes": "الإعجابات",
+  "profileNoBio": "لا توجد نبذة بعد.",
+  "profileContentHint": "ستظهر فيديوهاتك ومشاريعك هنا عندما يصبح الرفع متاحًا.",
+  "profileStatSemantics": "{count} {label}",
+  "@profileStatSemantics": {
+    "placeholders": {"count": {"type": "String"}, "label": {"type": "String"}}
+  },
+
+  "settingsTitle": "الإعدادات",
+  "settingsAppearance": "المظهر",
+  "settingsTheme": "السمة",
+  "themeSystem": "افتراضي النظام",
+  "themeLight": "فاتح",
+  "themeDark": "داكن",
+  "settingsLanguage": "اللغة",
+  "languageSystem": "افتراضي النظام",
+  "languageEnglish": "English",
+  "languageArabic": "العربية",
+  "settingsAccount": "الحساب",
+  "settingsEmail": "البريد الإلكتروني",
+  "settingsEmailVerified": "تم التحقق",
+  "settingsEmailNotVerified": "لم يتم التحقق",
+  "settingsVerifyEmail": "التحقق من البريد",
+  "settingsLogout": "تسجيل الخروج",
+  "settingsLogoutAll": "تسجيل الخروج من جميع الأجهزة",
+  "settingsDeleteAccount": "حذف الحساب",
+  "settingsLegal": "القانونية",
+  "settingsAbout": "حول",
+  "settingsVersion": "الإصدار {version} ({build})",
+  "@settingsVersion": {
+    "placeholders": {"version": {"type": "String"}, "build": {"type": "String"}}
+  },
+  "settingsLicenses": "تراخيص المصادر المفتوحة",
+  "settingsDesignGallery": "معرض التصميم",
+
+  "avatarSemantics": "صورة الملف الشخصي لـ {name}",
+  "@avatarSemantics": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "verifiedBadge": "موثّق",
+
+  "videoViewsCount": "{count, plural, one{مشاهدة واحدة} two{مشاهدتان} few{{count} مشاهدات} many{{count} مشاهدة} other{{count} مشاهدة}}",
+  "@videoViewsCount": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoDurationSemantics": "المدة {duration}",
+  "@videoDurationSemantics": {
+    "placeholders": {"duration": {"type": "String"}}
+  },
+  "videoLikeSemantics": "{count, plural, one{إعجاب، إعجاب واحد} two{إعجاب، إعجابان} few{إعجاب، {count} إعجابات} many{إعجاب، {count} إعجابًا} other{إعجاب، {count} إعجاب}}",
+  "@videoLikeSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoCommentSemantics": "{count, plural, one{التعليقات، تعليق واحد} two{التعليقات، تعليقان} few{التعليقات، {count} تعليقات} many{التعليقات، {count} تعليقًا} other{التعليقات، {count} تعليق}}",
+  "@videoCommentSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoSaveSemantics": "{count, plural, one{حفظ، عملية حفظ واحدة} two{حفظ، عمليتا حفظ} few{حفظ، {count} عمليات حفظ} many{حفظ، {count} عملية حفظ} other{حفظ، {count} عملية حفظ}}",
+  "@videoSaveSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoShareSemantics": "{count, plural, one{مشاركة، مشاركة واحدة} two{مشاركة، مشاركتان} few{مشاركة، {count} مشاركات} many{مشاركة، {count} مشاركة} other{مشاركة، {count} مشاركة}}",
+  "@videoShareSemantics": {
+    "placeholders": {"count": {"type": "int", "format": "compact"}}
+  },
+  "videoFollow": "متابعة",
+  "videoFollowing": "تتابعه",
+  "videoFollowSemantics": "متابعة {username}",
+  "@videoFollowSemantics": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "videoFollowingSemantics": "تتابع {username}، اضغط لإلغاء المتابعة",
+  "@videoFollowingSemantics": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "videoCaptionMore": "المزيد",
+  "videoCaptionLess": "أقل",
+  "videoSoundOriginal": "الصوت الأصلي – {username}",
+  "@videoSoundOriginal": {
+    "placeholders": {"username": {"type": "String"}}
+  },
+  "videoProgressSemantics": "تقدّم الفيديو",
+  "videoProgressValue": "{position} من {duration}",
+  "@videoProgressValue": {
+    "placeholders": {"position": {"type": "String"}, "duration": {"type": "String"}}
+  },
+
+  "timeJustNow": "الآن",
+  "timeMinutesAgo": "{count, plural, one{قبل دقيقة} two{قبل دقيقتين} few{قبل {count} دقائق} many{قبل {count} دقيقة} other{قبل {count} دقيقة}}",
+  "@timeMinutesAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+  "timeHoursAgo": "{count, plural, one{قبل ساعة} two{قبل ساعتين} few{قبل {count} ساعات} many{قبل {count} ساعة} other{قبل {count} ساعة}}",
+  "@timeHoursAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+  "timeDaysAgo": "{count, plural, one{قبل يوم} two{قبل يومين} few{قبل {count} أيام} many{قبل {count} يومًا} other{قبل {count} يوم}}",
+  "@timeDaysAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  },
+  "timeWeeksAgo": "{count, plural, one{قبل أسبوع} two{قبل أسبوعين} few{قبل {count} أسابيع} many{قبل {count} أسبوعًا} other{قبل {count} أسبوع}}",
+  "@timeWeeksAgo": {
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
+  }
+}
