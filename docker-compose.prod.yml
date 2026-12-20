@@ -94,7 +94,7 @@ x-api-env: &api-env
 services:
   postgres:
     <<: *hardening
-    image: ${POSTGRES_IMAGE:-postgres:16.10-alpine}
+    image: ${POSTGRES_IMAGE:-postgres:19.0-alpine}
     # Official image starts as root to prepare PGDATA, then drops to the postgres user.
     read_only: true
     tmpfs:
