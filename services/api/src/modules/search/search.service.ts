@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { Page } from '@nova/shared-contracts';
 import { decodeCursor, encodeCursor } from '../../common/pagination';
 import type { Locale } from '../../common/http/locale';
 import { MediaUrlService } from '../../common/media';
