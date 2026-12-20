@@ -26,6 +26,7 @@ export class AccessTokenService {
         secret: this.config.jwt.accessSecret,
         algorithm: 'HS256',
         issuer: this.config.jwt.issuer,
+        audience: this.config.jwt.audience,
         expiresIn: this.config.jwt.accessTtlSeconds,
       },
     );
@@ -38,6 +39,7 @@ export class AccessTokenService {
         secret: this.config.jwt.accessSecret,
         algorithms: ['HS256'],
         issuer: this.config.jwt.issuer,
+        audience: this.config.jwt.audience,
       });
       if (typeof payload.sub !== 'string' || typeof payload.sid !== 'string') {
         throw new Error('malformed claims');

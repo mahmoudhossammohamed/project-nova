@@ -6,7 +6,7 @@ import { getThrottlePreset } from './app-throttler.guard';
 import { RedisThrottlerStorage } from './redis-throttler.storage';
 
 /**
- * Named throttlers backed by Redis: `default` (global), `auth` and `sensitive` (selected per route
+ * Named throttlers backed by Redis: `default` (global), `auth`, `sensitive` and `report` (selected per route
  * with `@ThrottlePreset(...)`; a preset replaces the default for that route).
  */
 @Module({
@@ -35,6 +35,12 @@ import { RedisThrottlerStorage } from './redis-throttler.storage';
               ttl: t.sensitive.ttlSeconds * 1000,
               limit: t.sensitive.limit,
               skipIf: (ctx) => getThrottlePreset(ctx) !== 'sensitive',
+            },
+            {
+              name: 'report',
+              ttl: t.report.ttlSeconds * 1000,
+              limit: t.report.limit,
+              skipIf: (ctx) => getThrottlePreset(ctx) !== 'report',
             },
           ],
         };

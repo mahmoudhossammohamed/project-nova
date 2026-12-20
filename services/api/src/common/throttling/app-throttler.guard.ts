@@ -4,12 +4,13 @@ import { ThrottlerGuard, type ThrottlerLimitDetail } from '@nestjs/throttler';
 import { ApiException } from '../errors/api-exception';
 
 export const THROTTLE_PRESET_KEY = 'nova:throttle-preset';
-export type ThrottlePresetName = 'auth' | 'sensitive';
+export type ThrottlePresetName = 'auth' | 'sensitive' | 'report';
 
 /**
  * Selects a stricter rate-limit preset for a route/controller (replaces the global default):
  *  - `auth`      – public credential endpoints (limit per IP), `THROTTLE_AUTH_*`
  *  - `sensitive` – account-changing actions of a signed-in user (limit per user), `THROTTLE_SENSITIVE_*`
+ *  - `report`    – abuse reports (limit per user), `THROTTLE_REPORT_*`
  * Use `@SkipThrottle()` from `@nestjs/throttler` to opt a route out entirely.
  */
 export const ThrottlePreset = (name: ThrottlePresetName) => SetMetadata(THROTTLE_PRESET_KEY, name);

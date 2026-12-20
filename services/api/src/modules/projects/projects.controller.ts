@@ -28,6 +28,7 @@ import {
   UpdateProjectDto,
 } from './dto/project.dto';
 import { ProjectsService } from './projects.service';
+import { ThrottlePreset } from '../../common/throttling';
 
 @ApiTags('Projects')
 @Controller()
@@ -102,6 +103,7 @@ export class ProjectsController {
     return this.projects.unlike(id, userId);
   }
 
+  @ThrottlePreset('report')
   @Post('projects/:id/report')
   @ApiOperation({ summary: 'Report a project' })
   @ApiCreatedResponse({ type: ReportCreatedDto })

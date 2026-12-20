@@ -31,6 +31,7 @@ import {
   CommentViewDto,
   CreateCommentDto,
 } from './dto/comment.dto';
+import { ThrottlePreset } from '../../common/throttling';
 
 @ApiTags('Comments')
 @Controller()
@@ -119,6 +120,7 @@ export class CommentsController {
     return this.comments.unlike(id, userId);
   }
 
+  @ThrottlePreset('report')
   @Post('comments/:id/report')
   @ApiOperation({ summary: 'Report a comment' })
   @ApiCreatedResponse({ type: ReportCreatedDto })

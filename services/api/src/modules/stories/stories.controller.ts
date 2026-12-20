@@ -24,6 +24,7 @@ import { ApiCursorPageResponse, ApiErrorResponse } from '../../common/swagger';
 import { APP_SETTING_KEYS } from '@nova/shared-contracts';
 import { CreateStoryDto, StoryGroupDto, StoryViewDto, StoryViewerDto } from './dto/stories.dto';
 import { StoriesService } from './stories.service';
+import { ThrottlePreset } from '../../common/throttling';
 
 @ApiTags('Stories')
 @RequireFeature(APP_SETTING_KEYS.STORIES_ENABLED)
@@ -88,6 +89,7 @@ export class StoriesController {
     return this.stories.remove(userId, id);
   }
 
+  @ThrottlePreset('report')
   @Post('stories/:id/report')
   @ApiOperation({ summary: 'Report a story' })
   @ApiCreatedResponse({ type: ReportCreatedDto })

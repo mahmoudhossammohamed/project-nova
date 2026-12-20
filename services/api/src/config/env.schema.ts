@@ -119,6 +119,8 @@ const envSchema = z.object({
   THROTTLE_AUTH_LIMIT: positiveInt(1, 1_000_000).default(20),
   THROTTLE_SENSITIVE_TTL_SECONDS: positiveInt(1, 86_400).default(3600),
   THROTTLE_SENSITIVE_LIMIT: positiveInt(1, 1_000_000).default(10),
+  THROTTLE_REPORT_TTL_SECONDS: positiveInt(1, 86_400).default(3600),
+  THROTTLE_REPORT_LIMIT: positiveInt(1, 1_000_000).default(30),
 
   /** Notify followers (in-app/push, per their `followers` preferences) when a video goes public. */
   NOTIFY_FOLLOWERS_ON_PUBLISH: z.stringbool().default(true),
@@ -267,6 +269,7 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
       accessSecret: env.JWT_ACCESS_SECRET ?? DEV_JWT_ACCESS_SECRET,
       accessTtlSeconds,
       issuer: 'nova-api',
+      audience: 'nova-clients',
     },
     internalApiToken: env.INTERNAL_API_TOKEN ?? DEV_INTERNAL_API_TOKEN,
     mediaSigningSecret: env.MEDIA_SIGNING_SECRET ?? DEV_MEDIA_SIGNING_SECRET,
@@ -310,6 +313,7 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
         ttlSeconds: env.THROTTLE_SENSITIVE_TTL_SECONDS,
         limit: env.THROTTLE_SENSITIVE_LIMIT,
       },
+      report: { ttlSeconds: env.THROTTLE_REPORT_TTL_SECONDS, limit: env.THROTTLE_REPORT_LIMIT },
     },
     notifyFollowersOnPublish: env.NOTIFY_FOLLOWERS_ON_PUBLISH,
     maintenanceEnabled: env.MAINTENANCE_ENABLED,

@@ -27,7 +27,7 @@ export interface AppConfig {
   database: { url: string; poolMax: number };
   /** `queuePrefix` is the BullMQ key prefix; the video worker must use the same value (`QUEUE_PREFIX`). */
   redis: { url: string; queuePrefix: string };
-  jwt: { accessSecret: string; accessTtlSeconds: number; issuer: string };
+  jwt: { accessSecret: string; accessTtlSeconds: number; issuer: string; audience: string };
   internalApiToken: string;
   mediaSigningSecret: string;
   mediaUrlTtlSeconds: number;
@@ -59,6 +59,7 @@ export interface AppConfig {
     default: ThrottlePresetConfig;
     auth: ThrottlePresetConfig;
     sensitive: ThrottlePresetConfig;
+    report: ThrottlePresetConfig;
   };
   notifyFollowersOnPublish: boolean;
   maintenanceEnabled: boolean;

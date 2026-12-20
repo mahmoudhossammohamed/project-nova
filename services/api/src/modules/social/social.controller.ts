@@ -30,6 +30,7 @@ import { FollowRequestViewDto, FollowStatusDto } from './dto/social.dto';
 import { FollowService } from './follow.service';
 import { SocialListsService } from './social-lists.service';
 import { UserAccessService } from './user-access.service';
+import { ThrottlePreset } from '../../common/throttling';
 
 @ApiTags('Social')
 @Controller('users/:id')
@@ -157,6 +158,7 @@ export class UsersSocialController {
     return this.blocks.unblock(userId, id);
   }
 
+  @ThrottlePreset('report')
   @Post('report')
   @ApiOperation({ summary: 'Report a user' })
   @ApiCreatedResponse({ type: ReportCreatedDto })

@@ -261,7 +261,7 @@ export class VideosController {
     return this.interactions.share(userId ?? null, id, body.channel);
   }
 
-  @ThrottlePreset('sensitive')
+  @ThrottlePreset('report')
   @Post(':id/report')
   @ApiOperation({ summary: 'Report a video' })
   @ApiCreatedResponse({ type: ReportCreatedDto })
