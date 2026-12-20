@@ -23,7 +23,8 @@ Shared constants/types: `packages/shared-contracts` (`@nova/shared-contracts`).
 | Localisation | `Accept-Language` (`en`, `ar`) selects category/translated names and error `message` where available |
 | Rate limits | Global default + stricter on `/auth/*`; `429` with `Retry-After`. |
 | Media URLs | View models contain **absolute URLs**. Public media → `CDN_BASE_URL`/API media route. Private media (chat, non-public video, verification docs) → short-lived signed URLs minted per response. |
-| Restricted accounts | `SUSPENDED`/`BANNED` users can still authenticate but only reach routes decorated `@AllowRestricted` (`GET /me`, `/auth/logout*`, `/me/moderation`, `/me/appeals*`, `/me/delete*`). Everything else → `403 ACCOUNT_SUSPENDED` / `ACCOUNT_BANNED`. |
+| Restricted accounts | `SUSPENDED`/`BANNED` users can still authenticate but only reach routes decorated `@AllowRestricted` (`GET /me`, `/auth/logout*`, `/auth/sessions*`, `/me/moderation`, `/me/appeals*`, `/me/delete*`). Everything else → `403 ACCOUNT_SUSPENDED` / `ACCOUNT_BANNED` (`ACCOUNT_PENDING_DELETION` for accounts in the deletion grace period) with `details` (`suspendedUntil`, `reason`, `deletionScheduledAt`). A suspension is lifted automatically once `suspendedUntil` has passed. Status and role are read from the database on every request (≤ 10 s cache), not from the JWT. |
+| Health | `GET /health/live` → `200 { status: "ok" }`; `GET /health/ready` (PostgreSQL + Redis) → `200 { status: "ok", details }`, or `503` using the standard error envelope with `code: "SERVICE_UNAVAILABLE"` (a string code not in `ErrorCode`) and `details` = the failing indicators. |
 | Soft-removed content | `moderationStatus=REMOVED` or `deletedAt` set ⇒ `404` for everyone except owner (owner sees a removal notice via `/me/moderation`) and admins. |
 | Blocks | A block in either direction hides profiles/videos/comments/stories from each other, forbids follow/message, and removes follows between the two users. |
 
@@ -93,7 +94,7 @@ ShareMetadata   { type: "user"|"video"|"project", url, deepLink, title, descript
 | `POST /auth/register` | public | `{ email, password, username, displayName? }` → `201 AuthResponse` (sends verification email; creates Profile+Settings) |
 | `POST /auth/login` | public | `{ email \| username (as `identifier`), password, deviceName? }` → `AuthResponse`. A `PENDING_DELETION` account that logs in has its deletion cancelled (email notice sent). |
 | `POST /auth/refresh` | public | `{ refreshToken }` → `AuthTokens` (rotation; reuse detection) |
-| `POST /auth/logout` | user* | `{ refreshToken }` → `204` |
+| `POST /auth/logout` | user* | `{ refreshToken? }` → `204` (without a body the caller's current session is revoked) |
 | `POST /auth/logout-all` | user* | → `204` (revokes every session) |
 | `POST /auth/forgot-password` | public | `{ email }` → `202` always (no enumeration) |
 | `POST /auth/reset-password` | public | `{ token, newPassword }` → `204`; revokes all sessions |
@@ -104,6 +105,13 @@ ShareMetadata   { type: "user"|"video"|"project", url, deepLink, title, descript
 | `DELETE /auth/sessions/:id` | user | → `204` |
 | `GET /auth/username-available?username=` | public | → `{ available, reason? }` |
 
+Behaviour notes (implemented in `services/api`):
+- `AuthResponse = { user: MeView, tokens: { accessToken, refreshToken, expiresIn: 900, tokenType: "Bearer" } }`; `AuthTokens` (refresh) is the bare `tokens` object. `login` accepts `identifier` (or the aliases `email` / `username`).
+- Errors: wrong credentials `401 INVALID_CREDENTIALS` (identical for unknown accounts); wrong *current* password on change-password / email change / account deletion `403 INVALID_CREDENTIALS`; policy violation `400 WEAK_PASSWORD`; duplicate `409 EMAIL_TAKEN` / `USERNAME_TAKEN`; expired/used/unknown email or reset tokens `400 TOKEN_EXPIRED` / `TOKEN_INVALID`; unknown, revoked or expired refresh token `401 TOKEN_INVALID` / `TOKEN_EXPIRED`; rotated refresh token presented again `401 REFRESH_TOKEN_REUSED` (whole session revoked – there is no grace window); registration closed (`REGISTRATION_OPEN` / `registration.open` = false) `403 FORBIDDEN`.
+- Repeated failed logins per identifier (`LOGIN_MAX_FAILED_ATTEMPTS` per `LOGIN_FAILURE_WINDOW_SECONDS`) → `429 RATE_LIMITED` + `Retry-After`.
+- `DELETE /auth/sessions/:id` is idempotent for the caller's own sessions and `404` for unknown/foreign ids. `GET/DELETE /auth/sessions*` are `@AllowRestricted`.
+- E-mail links use `{APP_PUBLIC_URL}/verify-email?token=…`, `/reset-password?token=…`, `/confirm-email-change?token=…` (and the `{APP_DEEP_LINK_SCHEME}://` equivalents); the web app must serve these pages and call the matching endpoints.
+
 ### 3.2 Me / account / settings – module `users`
 | Method & path | Auth | Notes |
 | --- | --- | --- |
@@ -113,8 +121,9 @@ ShareMetadata   { type: "user"|"video"|"project", url, deepLink, title, descript
 | `PUT /me/avatar` / `PUT /me/cover` | user | `{ uploadId }` (purpose AVATAR / PROFILE_COVER, must be UPLOADED + owned) · `DELETE` same paths |
 | `PATCH /me/privacy` | user | `{ isPrivate }` – switching to public auto-accepts pending requests |
 | `GET /me/settings` · `PATCH /me/settings` | user | `SettingsView` (partial update) |
-| `POST /me/email/change` | user | `{ newEmail, password }` → `202` (verification mail to new address) |
-| `POST /me/devices` · `DELETE /me/devices/:token` | user | `{ token, platform }` FCM registration |
+| `POST /me/email/change` | user | `{ newEmail, password }` → `202` (verification mail to new address); `409 EMAIL_TAKEN`, `403 INVALID_CREDENTIALS` |
+| `POST /me/email/confirm` | public | `{ token }` → `204` (applies the pending change; token from the mail link, so no session is required; `409 EMAIL_TAKEN` if the address was taken meanwhile) |
+| `POST /me/devices` · `DELETE /me/devices/:token` | user | `{ token, platform }` FCM registration → `204` (idempotent upsert / removal) |
 | `GET /me/saved` | user | cursor → `VideoView[]` (private) |
 | `GET /me/liked` | user | cursor → `VideoView[]` |
 | `GET /me/drafts` | user | cursor → `VideoView[]` (videos with `publishedAt = null`, not removed) |
@@ -243,7 +252,7 @@ Public URLs: `{APP_PUBLIC_URL}/u/<username>`, `/v/<videoId>`, `/p/<projectId>`; 
 | `GET /me/moderation` | user* | actions taken against me / my content (`[{ id, action, reason, targetType, targetId, createdAt, appealable, appeal }]`) |
 | `POST /me/appeals` · `GET /me/appeals` | user* | `{ actionId, message }` |
 | `GET /me/verification` · `POST /me/verification` | user | `{ category?, fullName, statement, links[], documentUploadIds[] }` (404 `FEATURE_DISABLED` unless `verification.enabled`) |
-| `GET /config` | public | public runtime config: `{ appName, features: { stories, verification, registration }, limits: { maxVideoSeconds, maxVideoMb, … }, minAppVersion }` |
+| `GET /config` | public | public runtime config: `{ appName, features: { stories, verification, registration }, limits: { maxVideoSeconds, maxVideoMb, maxImageMb }, minAppVersion, links: { privacyPolicyUrl\|null, termsOfServiceUrl\|null }, accountDeletionGraceDays }` (values come from `AppSetting` rows with env defaults; cached ≤ 60 s) |
 
 ### 3.12 Creator analytics – module `analytics`
 | Method & path | Auth | Notes |
@@ -360,6 +369,14 @@ Worker semantics the API relies on (details: `services/video-worker/README.md`, 
 `ACCOUNT_DELETION_GRACE_DAYS` (14), `UPLOAD_MAX_VIDEO_MB` (300), `UPLOAD_MAX_VIDEO_SECONDS` (180),
 `UPLOAD_MAX_IMAGE_MB` (10), `THROTTLE_TTL_SECONDS`, `THROTTLE_LIMIT`, `ANDROID_APP_ID`, `ANDROID_SHA256_CERT_FINGERPRINTS`,
 `IOS_TEAM_ID`, `IOS_BUNDLE_ID`, `PRIVACY_POLICY_URL`, `TERMS_OF_SERVICE_URL`.
+API-only additions (all validated at boot, see `services/api/src/config/env.schema.ts`): `HOST`, `TRUST_PROXY`,
+`SWAGGER_ENABLED`, `BODY_LIMIT`, `DATABASE_POOL_MAX`, `QUEUE_PREFIX`, `MEDIA_URL_TTL_SECONDS`, `ARGON2_MEMORY_KIB` /
+`ARGON2_TIME_COST` / `ARGON2_PARALLELISM`, `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_FAILURE_WINDOW_SECONDS`,
+`EMAIL_VERIFICATION_TTL_HOURS`, `PASSWORD_RESET_TTL_MINUTES`, `REGISTRATION_OPEN`, `THROTTLE_AUTH_TTL_SECONDS` /
+`THROTTLE_AUTH_LIMIT`, `THROTTLE_SENSITIVE_TTL_SECONDS` / `THROTTLE_SENSITIVE_LIMIT`, `MAIL_OUTBOX_DIR`,
+`MAINTENANCE_ENABLED`, `MAIL_QUEUE_ENABLED`; seed only: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`.
+In production the API refuses to start with missing/placeholder/short (< 32 chars) `JWT_ACCESS_SECRET`,
+`INTERNAL_API_TOKEN` or `MEDIA_SIGNING_SECRET`, a wildcard `CORS_ORIGINS`, or `MAIL_PROVIDER=console`.
 Worker: `WORKER_CONCURRENCY`, `FFMPEG_PATH`, `FFPROBE_PATH`, `API_INTERNAL_URL`.
 Admin (server-side only): `API_BASE_URL`, `ADMIN_SESSION_SECRET`.
 Mobile (`--dart-define`): `API_BASE_URL`, `WS_URL`, `APP_NAME`, `PRIVACY_POLICY_URL`, `TERMS_OF_SERVICE_URL`.
