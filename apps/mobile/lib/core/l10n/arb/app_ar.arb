@@ -199,7 +199,6 @@
   "deleteAccountSubmit": "احذف حسابي",
   "deleteAccountConfirmTitle": "هل تريد حذف حسابك؟",
   "deleteAccountConfirmBody": "سيتم جدولة حسابك للحذف النهائي.",
-  "deleteAccountScheduledTitle": "تمت جدولة الحذف",
   "deleteAccountScheduledBody": "سيتم حذف حسابك نهائيًا في {date}. سجّل الدخول مرة أخرى قبل ذلك لإلغاء الحذف.",
   "@deleteAccountScheduledBody": {
     "placeholders": {"date": {"type": "String"}}
@@ -224,21 +223,15 @@
   "offlineBanner": "أنت غير متصل بالإنترنت. بعض الميزات غير متاحة.",
   "errorStateTitle": "حدث خطأ ما",
 
-  "homeEmptyTitle": "خلاصتك في الطريق",
-  "homeEmptyBody": "خلاصة الفيديو غير متاحة في هذا الإصدار بعد. عد إلينا بعد التحديث القادم.",
   "discoverEmptyTitle": "الاستكشاف قادم قريبًا",
   "discoverEmptyBody": "سيظهر هنا البحث والفيديوهات الرائجة والتصنيفات في تحديث قادم.",
   "inboxEmptyTitle": "لا رسائل بعد",
   "inboxEmptyBody": "ستظهر هنا الرسائل والإشعارات عندما تصبح متاحة.",
   "createTitle": "إنشاء",
-  "createEmptyTitle": "رفع الفيديوهات غير متاح بعد",
-  "createEmptyBody": "تسجيل الفيديوهات ورفعها قادم في تحديث لاحق.",
 
   "notFoundTitle": "الصفحة غير موجودة",
   "notFoundBody": "لم نعثر على ما كنت تبحث عنه.",
   "goHome": "الذهاب إلى الرئيسية",
-  "deepLinkUnavailableTitle": "غير متاح بعد",
-  "deepLinkUnavailableBody": "سيُفتح هذا المحتوى هنا في تحديث قادم.",
 
   "profileSettingsTooltip": "الإعدادات",
   "profileFollowers": "المتابِعون",
@@ -246,7 +239,6 @@
   "profileVideos": "الفيديوهات",
   "profileLikes": "الإعجابات",
   "profileNoBio": "لا توجد نبذة بعد.",
-  "profileContentHint": "ستظهر فيديوهاتك ومشاريعك هنا عندما يصبح الرفع متاحًا.",
   "profileStatSemantics": "{count} {label}",
   "@profileStatSemantics": {
     "placeholders": {"count": {"type": "String"}, "label": {"type": "String"}}
@@ -473,6 +465,11 @@
   "shareNoResults": "لم يتم العثور على أشخاص",
   "shareSent": "تم الإرسال",
   "shareFailed": "تعذّر الإرسال. حاول مرة أخرى.",
+  "shareOptionChat": "إرسال في رسالة",
+  "shareOptionExternal": "مشاركة عبر…",
+  "shareOptionCopyLink": "نسخ الرابط",
+  "shareLinkCopied": "تم نسخ الرابط",
+  "profileMessage": "مراسلة",
   "storyYourStory": "قصتك",
   "storyAdd": "إضافة إلى قصتك",
   "storyOpen": "عرض قصة {name}",
@@ -560,7 +557,6 @@
   "feedVideoError": "تعذّر تشغيل هذا الفيديو.",
   "feedLoadingVideo": "جارٍ تحميل الفيديو",
   "feedLoadingMore": "جارٍ تحميل المزيد من الفيديوهات",
-  "feedShareFailed": "تعذّرت مشاركة هذا الفيديو.",
   "feedRefresh": "تحديث",
   "feedEmptyTitle": "لا توجد فيديوهات بعد",
   "feedEmptyBody": "اسحب للأسفل للتحديث، أو عد قريبًا.",
@@ -906,10 +902,6 @@
   "analyticsPerVideo": "لكل فيديو",
   "analyticsNoData": "لا توجد بيانات لهذه الفترة بعد.",
   "analyticsChartSemantics": "مخطط المشاهدات خلال {days} يومًا، بإجمالي {views} مشاهدة",
-  "@analyticsChartSemantics": {"placeholders": {"days": {"type": "int"}, "views": {"type": "int"}}},
+  "@analyticsChartSemantics": {"placeholders": {"days": {"type": "int"}, "views": {"type": "int"}}}
 
-  "videoTitle": "فيديو",
-  "videoUnavailable": "تعذّر تشغيل هذا الفيديو.",
-  "videoPlay": "تشغيل",
-  "videoPause": "إيقاف مؤقت"
 }

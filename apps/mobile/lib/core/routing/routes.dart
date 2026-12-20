@@ -135,9 +135,6 @@ abstract final class AppRoutes {
   /// Own liked videos.
   static const likedVideos = '/profile/liked';
 
-  /// Own unpublished drafts.
-  static const draftVideos = '/profile/drafts';
-
   /// Manage portfolio links.
   static const portfolioLinks = '/profile/portfolio-links';
 

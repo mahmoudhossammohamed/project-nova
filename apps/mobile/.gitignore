@@ -48,3 +48,4 @@ app.*.map.json
 *.g.dart
 *.freezed.dart
 /lib/core/l10n/generated/
+test_out*.txt

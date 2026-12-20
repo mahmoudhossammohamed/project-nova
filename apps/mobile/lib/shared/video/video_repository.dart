@@ -6,9 +6,10 @@ import 'package:nova_app/core/pagination/cursor_page.dart';
 import 'package:nova_app/shared/models/report_reason.dart';
 import 'package:nova_app/shared/models/video_upload_models.dart';
 import 'package:nova_app/shared/models/video_view.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 
 /// The three Home feeds (`GET /feed/*`).
-enum FeedKind {
+enum FeedKind implements FeedSource {
   /// Personalised ranking.
   forYou('for-you'),
 
@@ -22,6 +23,26 @@ enum FeedKind {
 
   /// Path segment under `/feed/`.
   final String path;
+}
+
+/// API values of the `channel` of `POST /videos/{id}/share`.
+enum ShareChannel {
+  /// The link was copied.
+  copyLink('COPY_LINK'),
+
+  /// Shared through the OS share sheet.
+  external('EXTERNAL'),
+
+  /// Sent to someone in a conversation.
+  directMessage('DIRECT_MESSAGE'),
+
+  /// Anything else.
+  other('OTHER');
+
+  const ShareChannel(this.apiValue);
+
+  /// Wire value.
+  final String apiValue;
 }
 
 /// Result of a like toggle.
@@ -212,7 +233,7 @@ abstract interface class VideoRepository {
   Future<SaveResult> setSaved(String id, {required bool save});
 
   /// Records a share and returns the public link.
-  Future<ShareResult> share(String id, {String channel});
+  Future<ShareResult> share(String id, {ShareChannel channel});
 
   /// Reports a view.
   Future<void> reportView(
@@ -318,14 +339,19 @@ class ApiVideoRepository implements VideoRepository {
   }
 
   @override
-  Future<ShareResult> share(String id, {String channel = 'system'}) async =>
-      parseJson(
-        await _api.post('/videos/${_id(id)}/share', data: {'channel': channel}),
-        (json) => ShareResult(
-          sharesCount: (json['sharesCount'] as num).toInt(),
-          shareUrl: json['shareUrl'] as String,
-        ),
-      );
+  Future<ShareResult> share(
+    String id, {
+    ShareChannel channel = ShareChannel.external,
+  }) async => parseJson(
+    await _api.post(
+      '/videos/${_id(id)}/share',
+      data: {'channel': channel.apiValue},
+    ),
+    (json) => ShareResult(
+      sharesCount: (json['sharesCount'] as num).toInt(),
+      shareUrl: json['shareUrl'] as String,
+    ),
+  );
 
   @override
   Future<void> reportView(

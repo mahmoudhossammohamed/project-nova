@@ -49,9 +49,6 @@ abstract final class ProfileEndpoints {
   /// Own liked videos.
   static const liked = PagedEndpoint('/me/liked');
 
-  /// Own drafts.
-  static const drafts = PagedEndpoint('/me/drafts');
-
   /// Own blocked accounts.
   static const blocks = PagedEndpoint('/me/blocks');
 }

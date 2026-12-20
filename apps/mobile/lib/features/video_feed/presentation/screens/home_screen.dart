@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
+import 'package:nova_app/features/stories/presentation/widgets/stories_tray.dart';
+import 'package:nova_app/features/stories/stories_providers.dart';
 import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_pager.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_tabs.dart';
@@ -22,7 +24,12 @@ class HomeScreen extends ConsumerWidget {
     );
     final topPadding = MediaQuery.paddingOf(context).top;
     const tabsHeight = NovaSizes.minTapTarget;
-    final inset = topPadding + tabsHeight;
+    // The stories row (flag-gated, self-hiding) sits between tabs and video.
+    final showStories =
+        ref.watch(storiesEnabledProvider) &&
+        ref.watch(storiesFeedProvider).valueOrNull != null;
+    final tabsBottom = topPadding + tabsHeight;
+    final inset = tabsBottom + (showStories ? StoriesTray.height : 0);
     final foreground = hasVideo
         ? context.nova.onVideo
         : context.colors.onSurface;
@@ -31,7 +38,7 @@ class HomeScreen extends ConsumerWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          FeedPager(key: ValueKey(kind), kind: kind, topInset: inset),
+          FeedPager(key: ValueKey(kind), source: kind, topInset: inset),
           PositionedDirectional(
             top: topPadding,
             start: 0,
@@ -44,6 +51,16 @@ class HomeScreen extends ConsumerWidget {
                   ref.read(selectedFeedProvider.notifier).state = value,
             ),
           ),
+          if (showStories)
+            PositionedDirectional(
+              top: tabsBottom,
+              start: 0,
+              end: 0,
+              child: Material(
+                color: context.colors.surface.withValues(alpha: 0.85),
+                child: const StoriesTray(),
+              ),
+            ),
           PositionedDirectional(
             top: inset + NovaSpacing.xs,
             start: NovaSpacing.lg,

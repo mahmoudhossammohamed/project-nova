@@ -10,6 +10,7 @@ import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/pagination/paged_state.dart';
 import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
+import 'package:nova_app/features/chat/presentation/share/share_to_chat_sheet.dart';
 import 'package:nova_app/features/comments/presentation/widgets/comments_sheet.dart';
 import 'package:nova_app/features/video_feed/playback/video_controller_pool.dart';
 import 'package:nova_app/features/video_feed/playback/view_tracker.dart';
@@ -18,10 +19,11 @@ import 'package:nova_app/features/video_feed/presentation/controllers/playback_p
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_item.dart';
 import 'package:nova_app/shared/models/video_upload_models.dart';
 import 'package:nova_app/shared/models/video_view.dart';
+import 'package:nova_app/shared/share/share_flow.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 import 'package:nova_app/shared/video/player_handle.dart';
 import 'package:nova_app/shared/video/video_repository.dart';
 import 'package:nova_app/shared/widgets/report_sheet.dart';
-import 'package:share_plus/share_plus.dart';
 
 /// Vertical, full-screen pager of one feed.
 ///
@@ -30,11 +32,24 @@ import 'package:share_plus/share_plus.dart';
 /// hidden (tab switch, covered route, app in background) and watch time is
 /// reported when the viewer moves on.
 class FeedPager extends ConsumerStatefulWidget {
-  /// Creates the pager of [kind].
-  const FeedPager({required this.kind, super.key, this.topInset = 0});
+  /// Creates the pager of [source].
+  const FeedPager({
+    required this.source,
+    super.key,
+    this.topInset = 0,
+    this.activePath = AppRoutes.home,
+    this.initialVideoId,
+  });
 
-  /// Feed to show.
-  final FeedKind kind;
+  /// List to show: a Home feed (`FeedKind`), a grid's videos or one video.
+  final FeedSource source;
+
+  /// Location the pager lives at; playback pauses while another route is on
+  /// top of it.
+  final String activePath;
+
+  /// Video to open at (grid taps); defaults to the remembered position.
+  final String? initialVideoId;
 
   /// Space the overlay tabs occupy at the top.
   final double topInset;
@@ -56,12 +71,13 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   bool _appResumed = true;
   bool _tickerOn = true;
   bool _routeOn = true;
+  bool _wasActive = true;
   GoRouter? _router;
   ViewTracker? _tracker;
   PooledPlayer? _watched;
   PlayerSnapshot _lastSnapshot = PlayerSnapshot.idle;
 
-  FeedKind get _kind => widget.kind;
+  FeedSource get _kind => widget.source;
   List<VideoView> get _items => ref.read(feedProvider(_kind)).items;
   bool get _active => _appResumed && _tickerOn && _routeOn;
   String? get _currentId => _index < _items.length ? _items[_index].id : null;
@@ -69,7 +85,13 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   @override
   void initState() {
     super.initState();
-    _index = ref.read(feedPositionProvider(_kind));
+    final start = widget.initialVideoId;
+    final startIndex = start == null
+        ? -1
+        : _items.indexWhere((video) => video.id == start);
+    _index = startIndex >= 0
+        ? startIndex
+        : ref.read(feedPositionProvider(_kind));
     _controller = PageController(initialPage: _index);
     WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -99,7 +121,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     final router = _router;
     if (router == null) return true;
     return router.routerDelegate.currentConfiguration.uri.path ==
-        AppRoutes.home;
+        widget.activePath;
   }
 
   void _onRoute() {
@@ -216,8 +238,15 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   void _applyActive() {
     if (_items.isEmpty) return;
     if (_active) {
+      if (!_wasActive) {
+        // Another viewer may have replaced the shared player window.
+        _wasActive = true;
+        _syncWindow();
+        return;
+      }
       _pool.playOnly(_userPaused ? null : _currentId);
     } else {
+      _wasActive = false;
       _pool.pauseAll();
       if (_tracker != null && _tracker!.shouldReport) {
         _flushTracker(startNew: true);
@@ -264,17 +293,14 @@ class _FeedPagerState extends ConsumerState<FeedPager>
 
   FeedNotifier get _notifier => ref.read(feedProvider(_kind).notifier);
 
-  Future<void> _share(VideoView video) async {
-    try {
-      final result = await ref.read(videoRepositoryProvider).share(video.id);
-      _notifier.setShares(video.id, result.sharesCount);
-      await SharePlus.instance.share(ShareParams(text: result.shareUrl));
-    } on AppFailure catch (failure) {
-      _failure(failure);
-    } on Object {
-      if (mounted) NovaSnack.show(context, context.l10n.feedShareFailed);
-    }
-  }
+  Future<void> _share(VideoView video) => showShareFlow(
+    context,
+    ref,
+    entity: ShareVideo(video.id),
+    onSharesCounted: (shares) {
+      if (mounted) _notifier.setShares(video.id, shares);
+    },
+  );
 
   Future<void> _more(VideoView video) async {
     final l10n = context.l10n;

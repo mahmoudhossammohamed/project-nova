@@ -62,4 +62,24 @@ void main() {
       expect(ar[key] as String, isNot(contains("'")), reason: key);
     }
   });
+
+  test('every ARB key is used by the app', () {
+    final source = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where(
+          (f) =>
+              f.path.endsWith('.dart') &&
+              !f.path.contains('/l10n/generated/') &&
+              !f.path.endsWith('.g.dart') &&
+              !f.path.endsWith('.freezed.dart'),
+        )
+        .map((f) => f.readAsStringSync())
+        .join('\n');
+    final unused = [
+      for (final key in messageKeys(en))
+        if (!RegExp('\\.$key\\b').hasMatch(source)) key,
+    ];
+    expect(unused, isEmpty, reason: 'remove unused strings from both ARBs');
+  });
 }

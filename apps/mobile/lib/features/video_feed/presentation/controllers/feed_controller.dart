@@ -1,30 +1,62 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
+import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/core/pagination/cursor_page.dart';
 import 'package:nova_app/core/pagination/paged_notifier.dart';
 import 'package:nova_app/core/pagination/paged_state.dart';
+import 'package:nova_app/shared/lists/paged_endpoints.dart';
 import 'package:nova_app/shared/models/video_view.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 import 'package:nova_app/shared/video/video_repository.dart';
 
-/// One Home feed (`for-you`, `following` or `latest`): cursor pagination plus
+/// One list of the full-screen viewer – a Home feed (`for-you`, `following`,
+/// `latest`), the videos of a grid or a single video: cursor pagination plus
 /// the optimistic interactions of the video overlay.
 ///
 /// Every toggle updates the UI first, calls the API and, on failure, restores
 /// the previous values and returns the [AppFailure] so the screen can show it.
 /// A second tap on the same toggle while its request is in flight is ignored
 /// (no out-of-order responses, no double counting).
-class FeedNotifier extends FamilyNotifier<PagedState<VideoView>, FeedKind>
+class FeedNotifier
+    extends AutoDisposeFamilyNotifier<PagedState<VideoView>, FeedSource>
     with PagedLoaderMixin<VideoView> {
   final Set<String> _pending = {};
 
   @override
-  PagedState<VideoView> build(FeedKind arg) => initPaging(ref);
+  PagedState<VideoView> build(FeedSource arg) {
+    if (arg is FeedKind) ref.keepAlive();
+    if (arg case VideoListSource(:final endpoint)) {
+      final seed = ref.read(pagedVideosProvider(endpoint));
+      if (seed.items.isNotEmpty) {
+        initPaging(ref, autoLoad: false);
+        return PagedState<VideoView>(
+          items: seed.items,
+          nextCursor: seed.nextCursor,
+          hasLoaded: true,
+          hasReachedEnd: seed.hasReachedEnd,
+        );
+      }
+    }
+    return initPaging(ref);
+  }
 
   VideoRepository get _repo => ref.read(videoRepositoryProvider);
 
   @override
-  Future<CursorPage<VideoView>> fetchPage(String? cursor) =>
-      _repo.feed(arg, cursor: cursor);
+  Future<CursorPage<VideoView>> fetchPage(String? cursor) async =>
+      switch (arg) {
+        final FeedKind kind => _repo.feed(kind, cursor: cursor),
+        VideoListSource(:final endpoint) => fetchVideoPage(
+          ref.read(apiClientProvider),
+          endpoint,
+          cursor,
+        ),
+        SingleVideoSource(:final videoId) =>
+          cursor == null
+              ? CursorPage(items: [await _repo.video(videoId)])
+              : const CursorPage<VideoView>(items: []),
+        _ => throw StateError('Unknown feed source $arg'),
+      };
 
   @override
   String idOf(VideoView item) => item.id;
@@ -165,15 +197,14 @@ class FeedNotifier extends FamilyNotifier<PagedState<VideoView>, FeedKind>
   );
 }
 
-/// The three feeds, kept alive so switching tabs keeps position and items.
-final feedProvider =
-    NotifierProvider.family<FeedNotifier, PagedState<VideoView>, FeedKind>(
-      FeedNotifier.new,
-    );
+/// The three Home feeds are kept alive so switching tabs keeps position and
+/// items; viewers of grids and single videos are disposed with their screen.
+final feedProvider = NotifierProvider.autoDispose
+    .family<FeedNotifier, PagedState<VideoView>, FeedSource>(FeedNotifier.new);
 
 /// Page index of each feed (restored when the user comes back to a tab).
-final feedPositionProvider = StateProvider.family<int, FeedKind>(
-  (ref, kind) => 0,
+final feedPositionProvider = StateProvider.family<int, FeedSource>(
+  (ref, source) => 0,
 );
 
 /// The selected Home tab.

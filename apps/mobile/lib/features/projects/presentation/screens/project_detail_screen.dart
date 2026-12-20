@@ -10,10 +10,11 @@ import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/utils/external_link.dart';
 import 'package:nova_app/core/utils/number_format.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:nova_app/features/chat/presentation/share/share_to_chat_sheet.dart';
 import 'package:nova_app/features/projects/data/projects_repository.dart';
 import 'package:nova_app/features/projects/presentation/projects_providers.dart';
 import 'package:nova_app/shared/models/project_models.dart';
-import 'package:nova_app/shared/share/share_service.dart';
+import 'package:nova_app/shared/share/share_flow.dart';
 import 'package:nova_app/shared/widgets/async_value_view.dart';
 import 'package:nova_app/shared/widgets/report_sheet.dart';
 import 'package:nova_app/shared/widgets/user_tile.dart';
@@ -78,9 +79,7 @@ class _Menu extends ConsumerWidget {
             await context.push(AppRoutes.projectEdit(project.id));
             ref.invalidate(projectDetailProvider(project.id));
           case _Action.share:
-            await ref
-                .read(shareServiceProvider)
-                .share(ShareKind.project, project.id);
+            await showShareFlow(context, ref, entity: ShareProject(project.id));
           case _Action.report:
             final sent = await showReportSheet(
               context,

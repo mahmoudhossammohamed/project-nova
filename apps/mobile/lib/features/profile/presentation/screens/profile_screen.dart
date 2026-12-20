@@ -10,14 +10,17 @@ import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/utils/external_link.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/auth/presentation/widgets/verify_email_banner.dart';
+import 'package:nova_app/features/chat/presentation/screens/chat_with_user_screen.dart';
+import 'package:nova_app/features/chat/presentation/share/share_to_chat_sheet.dart';
 import 'package:nova_app/features/profile/domain/profile_models.dart';
 import 'package:nova_app/features/profile/presentation/profile_providers.dart';
 import 'package:nova_app/features/profile/presentation/widgets/profile_header.dart';
 import 'package:nova_app/shared/lists/paged_endpoints.dart';
 import 'package:nova_app/shared/models/project_models.dart';
-import 'package:nova_app/shared/share/share_service.dart';
+import 'package:nova_app/shared/share/share_flow.dart';
 import 'package:nova_app/shared/social/follow_overrides.dart';
 import 'package:nova_app/shared/social/social_repository.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 import 'package:nova_app/shared/widgets/async_value_view.dart';
 import 'package:nova_app/shared/widgets/follow_button.dart';
 import 'package:nova_app/shared/widgets/paged_list_sliver.dart';
@@ -59,7 +62,9 @@ class ProfileScreen extends ConsumerWidget {
             IconButton(
               tooltip: l10n.profileShare,
               icon: const Icon(Icons.ios_share_rounded),
-              onPressed: () => _share(context, ref, target),
+              onPressed: profile.valueOrNull == null
+                  ? null
+                  : () => _share(context, ref, profile.requireValue),
             ),
             IconButton(
               tooltip: l10n.profileSettingsTooltip,
@@ -103,17 +108,13 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-Future<void> _share(
-  BuildContext context,
-  WidgetRef ref,
-  String username,
-) async {
-  try {
-    await ref.read(shareServiceProvider).share(ShareKind.user, username);
-  } on AppFailure catch (failure) {
-    if (context.mounted) NovaSnack.failure(context, failure);
-  }
-}
+Future<void> _share(BuildContext context, WidgetRef ref, ProfileView profile) =>
+    showShareFlow(
+      context,
+      ref,
+      entity: ShareProfile(profile.id),
+      username: profile.username,
+    );
 
 enum _MoreAction { share, report, block, unblock }
 
@@ -129,7 +130,7 @@ class _MoreMenu extends ConsumerWidget {
       final social = ref.read(socialRepositoryProvider);
       switch (action) {
         case _MoreAction.share:
-          await _share(context, ref, profile.username);
+          await _share(context, ref, profile);
         case _MoreAction.report:
           final sent = await showReportSheet(
             context,
@@ -395,6 +396,10 @@ class _ProfileBodyState extends ConsumerState<ProfileBody>
         return VideoGridSliver(
           state: ref.watch(pagedVideosProvider(_videos)),
           onRetry: notifier.retry,
+          onVideoTap: (video) => context.push(
+            AppRoutes.video(video.id),
+            extra: VideoListSource(_videos, startVideoId: video.id),
+          ),
           empty: EmptyState(
             icon: Icons.video_library_outlined,
             title: l10n.profileNoVideosTitle,
@@ -472,7 +477,20 @@ class _OtherActions extends ConsumerWidget {
         },
       );
     }
-    return FollowButton(user: profile.summary, expand: true);
+    return Row(
+      children: [
+        Expanded(child: FollowButton(user: profile.summary, expand: true)),
+        const SizedBox(width: NovaSpacing.sm),
+        Expanded(
+          child: NovaButton(
+            label: context.l10n.profileMessage,
+            variant: NovaButtonVariant.secondary,
+            icon: Icons.chat_bubble_outline_rounded,
+            onPressed: () => openConversationWithUser(context, profile.id),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -516,7 +534,7 @@ class _OwnActions extends ConsumerWidget {
             shortcut(
               Icons.drafts_outlined,
               l10n.profileDrafts,
-              AppRoutes.draftVideos,
+              AppRoutes.createDrafts,
             ),
             if (profile.isPrivate)
               shortcut(

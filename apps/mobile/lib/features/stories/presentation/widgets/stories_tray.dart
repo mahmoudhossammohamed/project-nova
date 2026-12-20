@@ -11,11 +11,14 @@ import 'package:nova_app/features/stories/stories_providers.dart';
 
 /// Horizontal row of story rings (own "add" tile first). Renders nothing
 /// when stories are disabled by the feature flag, while loading or on error,
-/// so it can be dropped at the top of any screen (the Inbox uses it; the
-/// Home feed may too).
+/// so it can be dropped at the top of any screen (the Inbox and the Home feed
+/// use it).
 class StoriesTray extends ConsumerWidget {
   /// Creates the tray.
   const StoriesTray({super.key});
+
+  /// Height of the row.
+  static const double height = 104;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,7 +28,7 @@ class StoriesTray extends ConsumerWidget {
     final me = ref.watch(currentUserProvider);
     final hasOwn = groups.any((g) => g.user.id == me?.id);
     return SizedBox(
-      height: 104,
+      height: height,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsetsDirectional.symmetric(

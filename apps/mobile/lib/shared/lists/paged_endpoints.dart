@@ -36,6 +36,19 @@ class PagedEndpoint {
   );
 }
 
+/// Fetches one page of videos of [endpoint].
+Future<CursorPage<VideoView>> fetchVideoPage(
+  ApiClient api,
+  PagedEndpoint endpoint,
+  String? cursor,
+) async {
+  final body = await api.get(
+    endpoint.path,
+    query: {...endpoint.query, 'limit': 20, 'cursor': cursor},
+  );
+  return CursorPage.fromJson(body, VideoView.fromJson);
+}
+
 /// Paged list of `VideoView`s behind any [PagedEndpoint]
 /// (category/hashtag/trending/profile/saved/liked/drafts grids).
 class PagedVideosNotifier
@@ -45,12 +58,8 @@ class PagedVideosNotifier
   PagedState<VideoView> build(PagedEndpoint arg) => initPaging(ref);
 
   @override
-  Future<CursorPage<VideoView>> fetchPage(String? cursor) async {
-    final body = await ref
-        .read(apiClientProvider)
-        .get(arg.path, query: {...arg.query, 'limit': 20, 'cursor': cursor});
-    return CursorPage.fromJson(body, VideoView.fromJson);
-  }
+  Future<CursorPage<VideoView>> fetchPage(String? cursor) =>
+      fetchVideoPage(ref.read(apiClientProvider), arg, cursor);
 
   @override
   String idOf(VideoView item) => item.id;

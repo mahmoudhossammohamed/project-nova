@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/network/network_providers.dart';
-import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 
 /// OS notification permission.
 enum PushPermission {
@@ -117,32 +116,27 @@ class PushRegistrar {
     }
   }
 
-  /// Removes the token (`DELETE /me/devices/:token`); call before logout.
+  /// Removes the token (`DELETE /me/devices/:token`); the auth controller
+  /// calls it before logout while the session is still valid. Best effort and
+  /// bounded in time so a bad network never blocks signing out.
   Future<void> unregister() async {
-    final token = _registered;
-    if (token == null) return;
+    final push = _ref.read(pushServiceProvider);
+    if (!push.isSupported) return;
     try {
+      final token = _registered ?? await push.token();
+      if (token == null) return;
       await _ref
           .read(apiClientProvider)
-          .delete('/me/devices/${Uri.encodeComponent(token)}');
+          .delete('/me/devices/${Uri.encodeComponent(token)}')
+          .timeout(const Duration(seconds: 5));
       _registered = null;
     } on AppFailure {
-      // Best effort; the server drops tokens of revoked sessions.
+      // The server also drops the tokens of revoked sessions.
+    } on TimeoutException {
+      // Same: do not hold the logout back.
     }
   }
 }
 
 /// The registrar.
 final pushRegistrarProvider = Provider<PushRegistrar>(PushRegistrar.new);
-
-/// Keeps the device token registered for the signed-in user. Watched by the
-/// app shell; a no-op while no push transport exists.
-final pushLifecycleProvider = Provider<void>((ref) {
-  final signedIn = ref.watch(currentUserProvider.select((u) => u != null));
-  final push = ref.watch(pushServiceProvider);
-  if (!signedIn || !push.isSupported) return;
-  final registrar = ref.watch(pushRegistrarProvider);
-  unawaited(registrar.sync());
-  final sub = push.tokenRefreshes.listen((_) => unawaited(registrar.sync()));
-  ref.onDispose(() => unawaited(sub.cancel()));
-});

@@ -290,7 +290,7 @@ void main() {
       preferences: {...seen, 'nova.pref.locale': 'ar'},
       tokens: seededTokens,
     );
-    signedInRoutes(h);
+    signedInRoutes(h, me: meJson(settings: {'language': 'ar'}));
     await pumpApp(tester, h);
 
     final home = find.bySemanticsLabel(RegExp('^الرئيسية'));
@@ -305,5 +305,20 @@ void main() {
       Directionality.of(tester.element(find.byType(Scaffold).first)),
       TextDirection.rtl,
     );
+  });
+
+  testWidgets('server language wins on login and is persisted locally', (
+    tester,
+  ) async {
+    final h = await TestHarness.create(
+      preferences: {...seen, 'nova.pref.locale': 'en'},
+      tokens: seededTokens,
+    );
+    signedInRoutes(h, me: meJson(settings: {'language': 'ar'}));
+    await pumpApp(tester, h);
+    await settle(tester);
+
+    expect(h.prefs.getString('nova.pref.locale'), 'ar');
+    expect(find.bySemanticsLabel(RegExp('^الرئيسية')), findsWidgets);
   });
 }

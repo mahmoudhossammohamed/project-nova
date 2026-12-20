@@ -4,9 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
+import 'package:nova_app/shared/lists/paged_endpoints.dart';
 import 'package:nova_app/shared/models/video_view.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 import 'package:nova_app/shared/video/video_repository.dart';
 
+import '../../support/fake_http_adapter.dart';
+import '../../support/harness.dart';
 import '../../support/video_fakes.dart';
 
 void main() {
@@ -132,5 +136,50 @@ void main() {
     expect(videoOf('a').stats.comments, 5);
     notifier().adjustCommentCount('a', -100);
     expect(videoOf('a').stats.comments, 0);
+  });
+
+  group('other viewer sources', () {
+    test('a single video loads once and has no further pages', () async {
+      repo.readyVideo = videoFixture('solo');
+      const source = SingleVideoSource('solo');
+      container.listen(feedProvider(source), (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      final state = container.read(feedProvider(source));
+      expect(state.items.map((v) => v.id), ['solo']);
+      expect(state.canLoadMore, isFalse);
+      expect(repo.calls, ['video:solo']);
+    });
+
+    test('a grid viewer starts from the grid items and continues the '
+        'cursor', () async {
+      final h = await TestHarness.create();
+      h.http.onSequence('GET', '/hashtags/nova/videos', [
+        (_) => FakeResponse.json(200, {
+          'items': [videoFixture('g1').toJson(), videoFixture('g2').toJson()],
+          'nextCursor': 'next',
+        }),
+        (_) => FakeResponse.json(200, {
+          'items': [videoFixture('g3').toJson()],
+          'nextCursor': null,
+        }),
+      ]);
+      final c = h.container();
+      const endpoint = PagedEndpoint('/hashtags/nova/videos');
+      c.listen(pagedVideosProvider(endpoint), (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(c.read(pagedVideosProvider(endpoint)).items, hasLength(2));
+
+      const source = VideoListSource(endpoint, startVideoId: 'g2');
+      c.listen(feedProvider(source), (_, _) {});
+      expect(c.read(feedProvider(source)).items.map((v) => v.id), ['g1', 'g2']);
+      await c.read(feedProvider(source).notifier).loadMore();
+      expect(c.read(feedProvider(source)).items.map((v) => v.id), [
+        'g1',
+        'g2',
+        'g3',
+      ]);
+      expect(h.http.requestsTo('GET', '/hashtags/nova/videos'), hasLength(2));
+    });
   });
 }

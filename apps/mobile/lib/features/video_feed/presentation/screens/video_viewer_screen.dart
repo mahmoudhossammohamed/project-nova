@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nova_app/core/routing/routes.dart';
+import 'package:nova_app/core/theme/nova_tokens.dart';
+import 'package:nova_app/features/video_feed/presentation/widgets/feed_pager.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
+
+/// Full-screen viewer behind `/v/:id`: a deep link opens one video
+/// ([SingleVideoSource]); a tap in a grid (category, hashtag, trending, …)
+/// opens the grid's videos at the tapped one ([VideoListSource], passed as
+/// the route `extra`). It is the same [FeedPager] as the Home feed.
+class VideoViewerScreen extends ConsumerWidget {
+  /// Creates the viewer of [videoId]. [list] makes it swipe through the
+  /// videos of a grid.
+  const VideoViewerScreen({required this.videoId, super.key, this.list});
+
+  /// Video to open.
+  final String videoId;
+
+  /// Grid the video was opened from, if any.
+  final VideoListSource? list;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final source = list ?? SingleVideoSource(videoId);
+    final topPadding = MediaQuery.paddingOf(context).top;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          FeedPager(
+            source: source,
+            topInset: topPadding + NovaSizes.minTapTarget,
+            activePath: AppRoutes.video(videoId),
+            initialVideoId: videoId,
+          ),
+          PositionedDirectional(
+            top: topPadding,
+            start: NovaSpacing.xs,
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              onPressed: () =>
+                  context.canPop() ? context.pop() : context.go(AppRoutes.home),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

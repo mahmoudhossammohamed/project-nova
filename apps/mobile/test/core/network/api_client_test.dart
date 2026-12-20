@@ -108,7 +108,16 @@ void main() {
           api.get('/b'),
           api.get('/c'),
         ]);
-        // Let all three hit the 401 before the single refresh completes.
+        // Let all three hit the 401 before the single refresh completes
+        // (polled, not slept: a fixed delay is flaky on a loaded machine).
+        while (http.requestsTo('POST', '/auth/refresh').isEmpty ||
+            [
+                  for (final p in ['/a', '/b', '/c'])
+                    ...http.requestsTo('GET', p),
+                ].length <
+                3) {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(http.requestsTo('POST', '/auth/refresh'), hasLength(1));
         refreshGate.complete();

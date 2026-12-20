@@ -7,6 +7,7 @@ import 'package:nova_app/core/network/token_manager.dart';
 import 'package:nova_app/features/auth/auth_providers.dart';
 import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
 import 'package:nova_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:nova_app/features/push/push_service.dart';
 import 'package:nova_app/shared/models/me_view.dart';
 
 /// Owns the app-wide [AuthState]: session restore at startup, login/logout,
@@ -66,17 +67,20 @@ class AuthController extends AsyncNotifier<AuthState> {
           ? null
           : displayName!.trim(),
     );
+    ref.read(freshRegistrationProvider.notifier).state = true;
     _setUser(user);
   }
 
   /// Signs out of this device.
   Future<void> logout() async {
+    await ref.read(pushRegistrarProvider).unregister();
     await _repository.logout();
     _signedOut();
   }
 
   /// Signs out of every device.
   Future<void> logoutAll() async {
+    await ref.read(pushRegistrarProvider).unregister();
     await _repository.logoutAll();
     _signedOut();
   }
@@ -129,6 +133,11 @@ class AuthController extends AsyncNotifier<AuthState> {
     }
   }
 }
+
+/// True between a successful registration and the first settings sync: the
+/// new account has server defaults, so the language/theme chosen on the
+/// device are pushed to the server instead of being overwritten by them.
+final freshRegistrationProvider = StateProvider<bool>((ref) => false);
 
 /// The global authentication controller.
 final authControllerProvider = AsyncNotifierProvider<AuthController, AuthState>(

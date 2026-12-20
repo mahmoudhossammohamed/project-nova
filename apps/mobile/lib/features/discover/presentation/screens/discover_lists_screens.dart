@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
+import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/features/discover/presentation/discover_providers.dart';
 import 'package:nova_app/shared/lists/paged_endpoints.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 import 'package:nova_app/shared/widgets/user_list_screen.dart';
 import 'package:nova_app/shared/widgets/video_grid.dart';
 
@@ -51,6 +54,10 @@ class VideoGridScreen extends ConsumerWidget {
                   onRefresh: notifier.refresh,
                   onLoadMore: notifier.loadMore,
                   onRetry: notifier.retry,
+                  onVideoTap: (video) => context.push(
+                    AppRoutes.video(video.id),
+                    extra: VideoListSource(endpoint, startVideoId: video.id),
+                  ),
                   empty: EmptyState(
                     icon: Icons.video_library_outlined,
                     title: emptyTitle,

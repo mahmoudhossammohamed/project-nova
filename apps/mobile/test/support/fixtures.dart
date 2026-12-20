@@ -12,6 +12,7 @@ Map<String, Object?> meJson({
   String? bio = 'Analytical engines.',
   Map<String, Object?>? counts,
   String? deletionScheduledAt,
+  Map<String, Object?> settings = const {},
 }) => {
   'id': id,
   'email': email,
@@ -22,7 +23,7 @@ Map<String, Object?> meJson({
   'isPrivate': false,
   'isVerified': isVerified,
   'profile': {'displayName': displayName, 'bio': bio},
-  'settings': <String, Object?>{},
+  'settings': settings,
   'counts':
       counts ??
       {'followers': 1200, 'following': 34, 'videos': 5, 'likesReceived': 15300},

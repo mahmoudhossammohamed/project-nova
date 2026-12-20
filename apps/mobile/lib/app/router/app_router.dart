@@ -20,7 +20,6 @@ import 'package:nova_app/features/auth/presentation/screens/splash_screen.dart';
 import 'package:nova_app/features/auth/presentation/screens/verify_email_screen.dart';
 import 'package:nova_app/features/chat/presentation/screens/chat_screen.dart';
 import 'package:nova_app/features/chat/presentation/screens/chat_with_user_screen.dart';
-import 'package:nova_app/features/deep_links/presentation/screens/single_video_screen.dart';
 import 'package:nova_app/features/design_gallery/presentation/screens/design_gallery_screen.dart';
 import 'package:nova_app/features/discover/presentation/screens/discover_lists_screens.dart';
 import 'package:nova_app/features/discover/presentation/screens/discover_screen.dart';
@@ -45,6 +44,8 @@ import 'package:nova_app/features/video_create/presentation/screens/create_scree
 import 'package:nova_app/features/video_create/presentation/screens/draft_edit_screen.dart';
 import 'package:nova_app/features/video_create/presentation/screens/drafts_screen.dart';
 import 'package:nova_app/features/video_feed/presentation/screens/home_screen.dart';
+import 'package:nova_app/features/video_feed/presentation/screens/video_viewer_screen.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 
 /// The application [GoRouter].
 ///
@@ -210,8 +211,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.videoPattern,
-        builder: (context, state) =>
-            SingleVideoScreen(videoId: state.pathParameters['id'] ?? ''),
+        builder: (context, state) => VideoViewerScreen(
+          videoId: state.pathParameters['id'] ?? '',
+          list: state.extra is VideoListSource
+              ? state.extra! as VideoListSource
+              : null,
+        ),
       ),
       GoRoute(
         path: AppRoutes.projectEditPattern,
@@ -275,14 +280,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => VideoGridScreen(
           title: context.l10n.profileLiked,
           endpoint: ProfileEndpoints.liked,
-          emptyTitle: context.l10n.profileNoVideosOwn,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.draftVideos,
-        builder: (context, state) => VideoGridScreen(
-          title: context.l10n.profileDrafts,
-          endpoint: ProfileEndpoints.drafts,
           emptyTitle: context.l10n.profileNoVideosOwn,
         ),
       ),

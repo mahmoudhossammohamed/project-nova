@@ -199,7 +199,6 @@
   "deleteAccountSubmit": "Delete my account",
   "deleteAccountConfirmTitle": "Delete your account?",
   "deleteAccountConfirmBody": "Your account will be scheduled for permanent deletion.",
-  "deleteAccountScheduledTitle": "Deletion scheduled",
   "deleteAccountScheduledBody": "Your account will be permanently deleted on {date}. Sign in again before then to cancel the deletion.",
   "@deleteAccountScheduledBody": {
     "placeholders": {"date": {"type": "String"}}
@@ -224,21 +223,15 @@
   "offlineBanner": "You’re offline. Some features are unavailable.",
   "errorStateTitle": "Something went wrong",
 
-  "homeEmptyTitle": "Your feed is on its way",
-  "homeEmptyBody": "The video feed isn’t available in this version yet. Check back after the next update.",
   "discoverEmptyTitle": "Discover is coming soon",
   "discoverEmptyBody": "Search, trending videos and categories will show up here in an upcoming update.",
   "inboxEmptyTitle": "No messages yet",
   "inboxEmptyBody": "Messages and notifications will appear here once they’re available.",
   "createTitle": "Create",
-  "createEmptyTitle": "Uploading isn’t available yet",
-  "createEmptyBody": "Recording and uploading videos is coming in an upcoming update.",
 
   "notFoundTitle": "Page not found",
   "notFoundBody": "We couldn’t find what you were looking for.",
   "goHome": "Go home",
-  "deepLinkUnavailableTitle": "Not available yet",
-  "deepLinkUnavailableBody": "This content will open here in an upcoming update.",
 
   "profileSettingsTooltip": "Settings",
   "profileFollowers": "Followers",
@@ -246,7 +239,6 @@
   "profileVideos": "Videos",
   "profileLikes": "Likes",
   "profileNoBio": "No bio yet.",
-  "profileContentHint": "Your videos and projects will appear here once uploading is available.",
   "profileStatSemantics": "{count} {label}",
   "@profileStatSemantics": {
     "placeholders": {"count": {"type": "String"}, "label": {"type": "String"}}
@@ -473,6 +465,11 @@
   "shareNoResults": "No people found",
   "shareSent": "Sent",
   "shareFailed": "Couldn’t send. Try again.",
+  "shareOptionChat": "Send in a message",
+  "shareOptionExternal": "Share via…",
+  "shareOptionCopyLink": "Copy link",
+  "shareLinkCopied": "Link copied",
+  "profileMessage": "Message",
   "storyYourStory": "Your story",
   "storyAdd": "Add to your story",
   "storyOpen": "View story of {name}",
@@ -560,7 +557,6 @@
   "feedVideoError": "This video couldn’t be played.",
   "feedLoadingVideo": "Loading video",
   "feedLoadingMore": "Loading more videos",
-  "feedShareFailed": "Couldn’t share this video.",
   "feedRefresh": "Refresh",
   "feedEmptyTitle": "No videos yet",
   "feedEmptyBody": "Pull down to refresh, or check back soon.",
@@ -906,10 +902,6 @@
   "analyticsPerVideo": "Per video",
   "analyticsNoData": "No data for this period yet.",
   "analyticsChartSemantics": "Views chart over {days} days, {views} views in total",
-  "@analyticsChartSemantics": {"placeholders": {"days": {"type": "int"}, "views": {"type": "int"}}},
+  "@analyticsChartSemantics": {"placeholders": {"days": {"type": "int"}, "views": {"type": "int"}}}
 
-  "videoTitle": "Video",
-  "videoUnavailable": "This video can’t be played.",
-  "videoPlay": "Play",
-  "videoPause": "Pause"
 }

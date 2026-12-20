@@ -5,6 +5,7 @@ import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:nova_app/features/push/push_service.dart';
 import 'package:nova_app/shared/models/me_view.dart';
 
 import '../../support/fake_http_adapter.dart';
@@ -152,6 +153,37 @@ void main() {
       });
     });
 
+    test(
+      'logout unregisters the push token before revoking the session',
+      () async {
+        final h = await TestHarness.create(tokens: seededTokens);
+        h.http
+          ..onJson('DELETE', '/me/devices/tok%2F1', 204)
+          ..onJson('POST', '/auth/logout', 204);
+        final container = ProviderContainer(
+          overrides: [
+            ...h.overrides,
+            pushServiceProvider.overrideWithValue(_FakePush('tok/1')),
+          ],
+        );
+        addTearDown(container.dispose);
+        signedInRoutes(h);
+        await settle(container);
+        await container.read(authControllerProvider.notifier).logout();
+        final paths = h.http.requests
+            .map((r) => '${r.method} ${r.path}')
+            .toList();
+        expect(
+          paths.indexWhere((p) => p.startsWith('DELETE /me/devices')),
+          isNonNegative,
+        );
+        expect(
+          paths.indexWhere((p) => p.startsWith('DELETE /me/devices')),
+          lessThan(paths.indexWhere((p) => p.contains('/auth/logout'))),
+        );
+      },
+    );
+
     test('logout always succeeds locally, even offline', () async {
       final (h, c) = await signedIn();
       h.http.on('POST', '/auth/logout', (_) => FakeResponse.offline());
@@ -236,4 +268,21 @@ void main() {
       expect(c.read(authStateProvider), isA<AuthAuthenticated>());
     });
   });
+}
+
+class _FakePush implements PushService {
+  _FakePush(this._token);
+  final String _token;
+  @override
+  bool get isSupported => true;
+  @override
+  Future<PushPermission> permission() async => PushPermission.granted;
+  @override
+  Future<PushPermission> requestPermission() async => PushPermission.granted;
+  @override
+  Future<String?> token() async => _token;
+  @override
+  Stream<String> get tokenRefreshes => const Stream.empty();
+  @override
+  Stream<String> get openedLocations => const Stream.empty();
 }
