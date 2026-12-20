@@ -330,6 +330,25 @@ The worker uses `@nova/storage` (providers: `local`, `s3`) to download the sourc
 the outputs, then reports to the API through the internal callbacks. Failures are reported with a human
 readable `error`; BullMQ retries transient errors (3 attempts, exponential back-off).
 
+Worker semantics the API relies on (details: `services/video-worker/README.md`, `docs/architecture/VIDEO_PIPELINE.md`):
+- **Timeline of `trimStartMs` / `trimEndMs` / `coverTimeMs`**: all three refer to the *source* video and are clamped to
+  it. A trim keeping ≥ 99.5 % of the source counts as "no trim"; a trimmed clip shorter than 0.5 s fails with
+  `INVALID_TRIM`. The duration limit (`UPLOAD_MAX_VIDEO_SECONDS`, optionally lowered per job by `maxDurationSeconds`)
+  applies to the *trimmed* clip. Without `coverTimeMs` the thumbnail is taken 10 % into the clip; a usable
+  `customCoverKey` always wins and is never deleted by the worker.
+- **Failure semantics**: bad input (corrupt, not a video, too long, …) ⇒ `processing-result` with
+  `status: FAILED` + a user-safe `error`, and the job *completes* (no retries). Infrastructure problems
+  (storage, network, FFmpeg crash, a missing source object) throw so BullMQ retries; only after the final attempt a
+  `FAILED` result with a generic message is sent. A graceful worker shutdown re-queues the job without consuming an attempt.
+- **Callbacks** are authenticated with `X-Internal-Token`, retried with back-off, and carry an `Idempotency-Key`
+  header (`<job>:<jobId>:result`). `processing-result` must therefore be idempotent (same payload ⇒ same state); `409`
+  is treated as "already applied", `404`/`410` as "entity deleted" (the worker then removes its outputs). Progress is
+  best-effort, monotonic, 0–99 (the result carries completion).
+- **Outputs** (re-)written by a job are deleted first, so reprocessing never leaves stale segments behind. Story outputs:
+  `stories/<storyId>/media.<jpg|webp|mp4>` + `stories/<storyId>/thumb.jpg` (`processed.*` / `processed-thumb.jpg`
+  if the source key itself would collide); image stories return `{ mediaKey, thumbnailKey }`, video stories also `durationMs`.
+- **`QUEUE_PREFIX`** (default `bull`, BullMQ's default): producer and worker must use the same BullMQ `prefix`.
+
 ## 6. Environment variables (shared catalogue)
 
 `APP_NAME` (default `PROJECT_NOVA`), `NODE_ENV`, `PORT` (3000), `LOG_LEVEL`, `API_PUBLIC_URL`, `APP_PUBLIC_URL`,
