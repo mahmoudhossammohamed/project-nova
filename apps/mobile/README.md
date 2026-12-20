@@ -46,6 +46,7 @@ tool/bootstrap.sh --watch                          # build_runner in watch mode 
 dart format .                                      # CI: dart format --set-exit-if-changed .
 flutter analyze                                    # must report zero issues
 flutter test                                       # 240+ tests (unit, widget, a11y); no emulator needed
+flutter test test/smoke --dart-define=NOVA_SMOKE_API_URL=http://localhost:3000   # optional: real-API smoke check
 flutter test test/app                              # a folder / a single file works as usual
 flutter build bundle --target-platform=linux-x64   # compiles the whole app + assets without an Android SDK/Xcode
 ```

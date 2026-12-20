@@ -272,10 +272,17 @@ wave overrides/replaces with real unread counts; the shell already watches it.
   for key screens in light/dark × en/ar. `textContrastGuideline` is a pixel heuristic that produces false results
   with bundled fonts/Arabic glyphs, so it runs on English variants only; **palette contrast is verified numerically**
   in `test/core/theme/theme_test.dart`.
-* Optional smoke test against a running API: start the backend, then
-  `flutter run --dart-define=API_BASE_URL=…` or exercise the endpoints used by the app (`/config`, `/auth/*`, `/me`,
-  `/me/delete`) with `curl` – the app's DTOs follow the contract, and any mismatch should be reported to the API
-  owner rather than worked around.
+* **Optional smoke test against a running API** (`test/smoke/api_smoke_test.dart`, skipped by default): drives the
+  real repositories/`ApiClient` – config, username check, validation + duplicate-e-mail envelopes, register, `/me`,
+  rejected-token refresh with rotation, wrong-password login, logout/logout-all, `/me/delete` and cancel-by-login:
+
+  ```bash
+  flutter test test/smoke --dart-define=NOVA_SMOKE_API_URL=http://localhost:3000
+  ```
+
+  It creates throw-away accounts (unique e-mail/username per run) – use a development database. Any mismatch with
+  the contract should be reported to the API owner rather than worked around in the app. (Last run against the
+  current `services/api` build: all steps passed, no mismatches.)
 
 ## 11. Running against the API
 
