@@ -18,7 +18,8 @@ describe('Social graph (e2e)', () => {
   });
 
   const mk = (isPrivate = false) => createLoggedInUser(ctx, { isPrivate });
-  const post = (t: string, path: string, body?: object) => auth(ctx.http.post(API + path).send(body), t);
+  const post = (t: string, path: string, body?: object) =>
+    auth(ctx.http.post(API + path).send(body), t);
   const del = (t: string, path: string) => auth(ctx.http.delete(API + path), t);
   const get = (t: string, path: string) => auth(ctx.http.get(API + path), t);
   const counts = async (id: string) =>
@@ -63,7 +64,9 @@ describe('Social graph (e2e)', () => {
   it('survives parallel duplicate follows and unfollows', async () => {
     const [a, b] = [await mk(), await mk()];
     await Promise.all(
-      Array.from({ length: 8 }, () => post(a.accessToken, `/users/${b.user.id}/follow`).expect(200)),
+      Array.from({ length: 8 }, () =>
+        post(a.accessToken, `/users/${b.user.id}/follow`).expect(200),
+      ),
     );
     expect(await ctx.prisma.follow.count()).toBe(1);
     expect(await counts(b.user.id)).toMatchObject({ followersCount: 1 });
@@ -161,7 +164,10 @@ describe('Social graph (e2e)', () => {
       const priv = await mk(true);
       await post(f.accessToken, `/users/${priv.user.id}/follow`).expect(200);
       await post(g.accessToken, `/users/${priv.user.id}/follow`).expect(200);
-      await auth(ctx.http.patch(`${API}/me/privacy`).send({ isPrivate: false }), priv.accessToken).expect(200);
+      await auth(
+        ctx.http.patch(`${API}/me/privacy`).send({ isPrivate: false }),
+        priv.accessToken,
+      ).expect(200);
       expect(await counts(priv.user.id)).toMatchObject({ followersCount: 2 });
       await get(f.accessToken, `/users/${priv.user.id}/videos`).expect(200);
       await noMismatch();
@@ -170,8 +176,13 @@ describe('Social graph (e2e)', () => {
     it('lists followers only for followers and the owner', async () => {
       const [f, other] = [await mk(), await mk()];
       const priv = await mk(true);
-      await ctx.prisma.follow.create({ data: { followerId: f.user.id, followingId: priv.user.id } });
-      await ctx.prisma.profile.update({ where: { userId: priv.user.id }, data: { followersCount: 1 } });
+      await ctx.prisma.follow.create({
+        data: { followerId: f.user.id, followingId: priv.user.id },
+      });
+      await ctx.prisma.profile.update({
+        where: { userId: priv.user.id },
+        data: { followersCount: 1 },
+      });
       await get(f.accessToken, `/users/${priv.user.id}/followers`).expect(200);
       await get(priv.accessToken, `/users/${priv.user.id}/followers`).expect(200);
       await get(other.accessToken, `/users/${priv.user.id}/followers`).expect(403);
@@ -196,10 +207,14 @@ describe('Social graph (e2e)', () => {
     expect(followers.body.items).toHaveLength(2);
     const following = await get(me.accessToken, `/users/${me.user.id}/following`).expect(200);
     expect(following.body.items.map((u: { id: string }) => u.id)).toEqual([mutual.user.id]);
-    const mutuals = await get(me.accessToken, `/users/${target.user.id}/mutual-followers`).expect(200);
+    const mutuals = await get(me.accessToken, `/users/${target.user.id}/mutual-followers`).expect(
+      200,
+    );
     expect(mutuals.body.items.map((u: { id: string }) => u.id)).toEqual([mutual.user.id]);
 
-    const page1 = await get(me.accessToken, `/users/${target.user.id}/followers?limit=1`).expect(200);
+    const page1 = await get(me.accessToken, `/users/${target.user.id}/followers?limit=1`).expect(
+      200,
+    );
     expect(page1.body.items).toHaveLength(1);
     const page2 = await get(
       me.accessToken,
@@ -249,7 +264,10 @@ describe('Social graph (e2e)', () => {
 
   it('hides suspended and pending-deletion users from social endpoints', async () => {
     const [a, b] = [await mk(), await mk()];
-    await ctx.prisma.user.update({ where: { id: b.user.id }, data: { status: 'PENDING_DELETION' } });
+    await ctx.prisma.user.update({
+      where: { id: b.user.id },
+      data: { status: 'PENDING_DELETION' },
+    });
     await post(a.accessToken, `/users/${b.user.id}/follow`).expect(404);
     await get(a.accessToken, `/users/${b.user.id}/followers`).expect(404);
   });
@@ -273,7 +291,10 @@ async function countQueries(run: () => PromiseLike<unknown>): Promise<number> {
   const pg = require('pg') as typeof import('pg');
   const original = pg.Client.prototype.query;
   let n = 0;
-  (pg.Client.prototype as unknown as { query: unknown }).query = function (this: unknown, ...args: unknown[]) {
+  (pg.Client.prototype as unknown as { query: unknown }).query = function (
+    this: unknown,
+    ...args: unknown[]
+  ) {
     n += 1;
     return (original as (...a: unknown[]) => unknown).apply(this, args);
   };
