@@ -6,20 +6,25 @@ follow.
 
 ## Setup and tooling
 
-| Task                        | Command (workspace `@nova/api`)                               |
-| --------------------------- | ------------------------------------------------------------- |
-| Generate the client         | `npm run prisma:generate` (also part of `npm run build`)      |
-| Apply the schema (dev/test) | `npm run prisma:push` (`prisma db push`, uses `DATABASE_URL`) |
-| Seed                        | `npm run prisma:seed`                                         |
+| Task                        | Command (workspace `@nova/api`)                                           |
+| --------------------------- | ------------------------------------------------------------------------- |
+| Generate the client         | `npm run prisma:generate` (also part of `npm run build`)                  |
+| Apply migrations (all envs) | `npm run prisma:migrate:deploy` (`prisma migrate deploy`, `DATABASE_URL`) |
+| Create a migration (dev)    | `npm run prisma:migrate:dev -- --name <change>`                           |
+| Prove migrations == schema  | `npm run prisma:migrate:verify` (fresh scratch DB, empty `migrate diff`)  |
+| Seed                        | `npm run prisma:seed`                                                     |
+| Large demo dataset (local)  | `npm run seed:demo` (see `PERFORMANCE.md`)                                |
 
 - The generated client lives in `src/generated/prisma` (git-ignored; import from
   `../generated/prisma/client`). The connection URL is configured in `prisma.config.ts`, the pool in
   `PrismaService` (`DATABASE_POOL_MAX`).
-- Databases: `nova_api_dev` for development, `nova_api_test` for e2e tests (the test harness refuses any
-  database whose name does not end in `_test` before it truncates tables).
-- **Migrations** are not committed yet: `prisma db push` is used during development. Before the first
-  deployment the integrator generates the baseline with `prisma migrate dev --name init` and production uses
-  `prisma migrate deploy`.
+- Databases: `nova_api_dev` for development, `nova_api_test` for e2e tests (override with `TEST_DATABASE_URL` /
+  `TEST_REDIS_URL`; the harness refuses any database whose name does not end in `_test` before it truncates
+  tables). The e2e global setup recreates the `public` schema and runs `prisma migrate deploy`, so every test
+  run exercises the real migrations.
+- **Migrations** live in `services/api/prisma/migrations` (`20261220000000_init` is the baseline; it also holds
+  the `pg_trgm`/`unaccent` extensions, the trigram GIN indexes and the counter CHECK constraints from
+  `prisma/sql/constraints.sql`). `db push` is no longer used anywhere (dev, tests, CI, Docker `migrate` target).
 - Schema changes are **additive** while several modules are developed in parallel. Never rename or drop a
   column without coordinating with every module that uses it.
 - Always access the database through the injected `PrismaService` (`src/database`), never a second client.
@@ -96,26 +101,49 @@ return toCursorPage(rows, q, (row) => ({ time: row.createdAt, id: row.id }), toV
 - Back every paginated query with a composite index that starts with the filter columns and ends with
   `(createdAt, id)`.
 
+## Migrations: how to change the schema
+
+1. Edit `schema.prisma`, run `npm run prisma:migrate:dev -- --name <change>` against a dev database and review the
+   generated SQL. Prisma cannot express everything: trigram indexes are declared with
+   `@@index([col(ops: raw("gin_trgm_ops"))], type: Gin)`; CHECK constraints and extensions are written by hand
+   in the migration SQL (never edit an applied migration – add a new one).
+2. `npm run prisma:migrate:verify` must print "empty diff" (CI runs it); then run the e2e suite.
+3. Deploy with `prisma migrate deploy` (the Docker `migrate` target does exactly this and exits).
+
+**Extension permissions:** `CREATE EXTENSION pg_trgm, unaccent` needs a superuser or, on PostgreSQL ≥ 13, a role
+with `CREATE` on the database (both are "trusted" extensions). On managed services run
+`CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS unaccent;` once as the admin user; the
+migration is idempotent.
+
+**Database-level constraints** (`CHECK … >= 0`) protect every denormalised counter (`likesCount`, `commentsCount`,
+`followersCount`, `videosCount`, …); a decrement below zero fails the transaction instead of corrupting data
+(covered by `test/integration-flows.e2e-spec.ts`).
+
 ## Indexes
 
 - Foreign keys that are filtered or joined on have indexes; relationship tables are indexed by both
   directions (`followerId`, `followingId`).
 - Lists ordered by time need `(<filter>, createdAt, id)`; check new queries with `EXPLAIN` against realistic
   volumes before shipping.
-- Search-specific indexes (e.g. trigram) belong to the search module and are not part of the foundation schema.
+- Trigram GIN indexes (`users.username`, `profiles.displayName`, `videos.caption`, `hashtags.tag`, `categories.name`,
+  `projects.name`) serve `ILIKE '%q%'` search and admin search; they are in `schema.prisma` and the baseline.
+- `comments(createdAt desc, id desc)` serves the admin comment list (see `PERFORMANCE.md` for plans and numbers).
+- Counter semantics: `Profile.videosCount` = published, non-deleted, non-`REMOVED` videos; `Hashtag.videosCount` =
+  non-deleted, non-`REMOVED` videos (moderation remove/restore adjusts both in the same transaction).
 
 ## Redis (what is _not_ in PostgreSQL)
 
-| Prefix / key              | Purpose                                   | TTL                           |
-| ------------------------- | ----------------------------------------- | ----------------------------- |
-| `auth:state:<userId>`     | account-state snapshot for `JwtAuthGuard` | 10 s                          |
-| `auth:sess-revoked:<sid>` | revoked session marker (access tokens)    | access TTL + 60 s             |
-| `auth:login-fail:*`       | failed-login counters                     | failure window                |
-| `app-settings:all`        | cached `AppSetting` values                | 60 s (+ invalidated on write) |
-| `blocked-ids:<userId>`    | blocked user ids (both directions)        | 30 s                          |
-| `purge:<userId>`          | purge lock                                | short                         |
-| throttler storage         | rate-limit buckets                        | per policy                    |
-| `<QUEUE_PREFIX>:*`        | BullMQ queues (default prefix `bull`)     | –                             |
+| Prefix / key              | Purpose                                   | TTL                            |
+| ------------------------- | ----------------------------------------- | ------------------------------ |
+| `auth:state:<userId>`     | account-state snapshot for `JwtAuthGuard` | 10 s                           |
+| `auth:sess-revoked:<sid>` | revoked session marker (access tokens)    | access TTL + 60 s              |
+| `auth:login-fail:*`       | failed-login counters                     | failure window                 |
+| `app-settings:all`        | cached `AppSetting` values                | 60 s (+ invalidated on write)  |
+| `cache:categories:active` | active category rows                      | 300 s (+ invalidated by admin) |
+| `blocked-ids:<userId>`    | blocked user ids (both directions)        | 30 s                           |
+| `purge:<userId>`          | purge lock                                | short                          |
+| throttler storage         | rate-limit buckets                        | per policy                     |
+| `<QUEUE_PREFIX>:*`        | BullMQ queues (default prefix `bull`)     | –                              |
 
 PostgreSQL is always the source of truth; losing Redis only costs cache warmth and in-flight jobs.
 Use `CacheService` / `RedisService` for new keys and **namespace them by module**.

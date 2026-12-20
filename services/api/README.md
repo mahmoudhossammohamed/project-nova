@@ -22,7 +22,7 @@ npm install
 cp .env.example .env                      # then adjust; the API also works with no .env in development
 
 createdb nova_api_dev                     # or create it with your tool of choice
-npm run prisma:push  -w @nova/api         # applies the schema to DATABASE_URL (no migration files yet)
+npm run prisma:migrate:deploy -w @nova/api  # applies prisma/migrations to DATABASE_URL
 npm run prisma:seed  -w @nova/api         # categories, default settings, optional SUPER_ADMIN
 npm run start:dev    -w @nova/api         # tsc --watch + node --watch on dist/
 ```
@@ -36,19 +36,23 @@ npm run prisma:seed -w @nova/api`. In production the seed refuses weak/placehold
 
 ## Scripts
 
-| Script                     | Purpose                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------- |
-| `npm run build`            | `prisma generate` + `tsc -p tsconfig.build.json` → `dist/`                       |
-| `npm start` / `start:prod` | run `dist/main.js`                                                               |
-| `npm run start:dev`        | incremental build + restart on change (`scripts/dev.mjs`)                        |
-| `npm run lint`             | ESLint (flat config) + `tsc --noEmit` over src, tests, scripts                   |
-| `npm run format`           | Prettier (repo `.prettierrc.json`)                                               |
-| `npm test`                 | unit tests (`src/**/*.spec.ts`, no database)                                     |
-| `npm run test:e2e`         | e2e tests against real PostgreSQL `nova_api_test` + Redis DB 2                   |
-| `npm run prisma:generate`  | regenerate the client into `src/generated/prisma` (git-ignored)                  |
-| `npm run prisma:push`      | `prisma db push` using `DATABASE_URL`                                            |
-| `npm run prisma:seed`      | idempotent seed (`prisma/seed.ts`)                                               |
-| `npm run openapi:export`   | compile and write `packages/shared-contracts/openapi.json` (`--check` to verify) |
+| Script                          | Purpose                                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `npm run build`                 | `prisma generate` + `tsc -p tsconfig.build.json` → `dist/`                       |
+| `npm start` / `start:prod`      | run `dist/main.js`                                                               |
+| `npm run start:dev`             | incremental build + restart on change (`scripts/dev.mjs`)                        |
+| `npm run lint`                  | ESLint (flat config) + `tsc --noEmit` over src, tests, scripts                   |
+| `npm run format`                | Prettier (repo `.prettierrc.json`)                                               |
+| `npm test`                      | unit tests (`src/**/*.spec.ts`, no database)                                     |
+| `npm run test:e2e`              | e2e tests against real PostgreSQL `nova_api_test` + Redis DB 2 (env-overridable) |
+| `npm run prisma:generate`       | regenerate the client into `src/generated/prisma` (git-ignored)                  |
+| `npm run prisma:migrate:deploy` | `prisma migrate deploy` using `DATABASE_URL`                                     |
+| `npm run prisma:migrate:dev`    | create/apply a migration in development                                          |
+| `npm run prisma:migrate:verify` | prove migrations and `schema.prisma` produce the same schema (empty diff)        |
+| `npm run seed:demo`             | deterministic ≈20k-video dataset for local perf checks (never in production)     |
+| `npm run prisma:seed`           | idempotent seed (`prisma/seed.ts`)                                               |
+| `npm run openapi:export`        | compile and write `packages/shared-contracts/openapi.json`                       |
+| `npm run openapi:check`         | fail when the committed OpenAPI snapshot is stale (CI)                           |
 
 Why `node --experimental-vm-modules` in the test scripts: NestJS 12 ships ESM only and is consumed from CommonJS
 output; Jest needs the flag to load it. `tsx`/esbuild cannot run NestJS (no `emitDecoratorMetadata`), hence the
@@ -57,13 +61,13 @@ output; Jest needs the flag to load it. `tsx`/esbuild cannot run NestJS (no `emi
 ### Running the e2e tests
 
 ```bash
-createdb nova_api_test
-DATABASE_URL=postgresql://nova:nova@localhost:5432/nova_api_test npm run prisma:push -w @nova/api
+createdb nova_api_test                              # migrations are applied by the global setup
+# optional: TEST_DATABASE_URL=postgresql://…/nova_api_int_test TEST_REDIS_URL=redis://localhost:6379/6
 npm run test:e2e -w @nova/api                       # whole suite
 npm run test:e2e -w @nova/api -- test/auth.e2e-spec.ts -t "refresh"   # a single spec/test
 ```
 
-`test/setup-e2e-env.ts` pins the environment (database `nova_api_test`, Redis DB 2, console mail captured in
+`test/setup-e2e-env.ts` pins the environment (database `nova_api_test` or `TEST_DATABASE_URL`, Redis DB 2 or `TEST_REDIS_URL`, console mail captured in
 memory, cheap Argon2, huge throttles). The harness refuses to run against a database that is not named `*_test`.
 Use `--detectOpenHandles` to debug a suite that does not exit.
 

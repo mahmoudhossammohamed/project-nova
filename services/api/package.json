@@ -21,7 +21,8 @@
     "prisma:migrate:verify": "node scripts/verify-migrations.mjs",
     "prisma:seed": "tsx prisma/seed.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
-    "openapi:export": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js"
+    "openapi:export": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js",
+    "openapi:check": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js --check"
   },
   "dependencies": {
     "@nestjs/bullmq": "^12.0.2",

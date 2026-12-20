@@ -23,10 +23,8 @@ suggestions or history.
 
 ## Indexes
 
-Trigram GIN indexes cannot be expressed in Prisma. `prisma/sql/search_indexes.sql` (idempotent: `CREATE EXTENSION IF NOT
-EXISTS pg_trgm`, `CREATE INDEX IF NOT EXISTS … USING gin (… gin_trgm_ops)`) is applied by
-`npm run db:search-indexes -w @nova/api` (needs `DATABASE_URL`) and by the e2e global setup.
-**Integrator:** fold this file into the baseline migration; the database role needs permission to create extensions.
+The trigram GIN indexes (`gin_trgm_ops`) are declared in `schema.prisma` and created by the baseline migration, which also
+runs `CREATE EXTENSION IF NOT EXISTS pg_trgm` / `unaccent` (see `DATABASE.md` for extension permissions).
 
 ## History, suggestions, trending
 
