@@ -4,6 +4,7 @@ import { PrismaService, type PrismaTx } from '../../database';
 import { Prisma, UserRole, UserStatus } from '../../generated/prisma/client';
 import { AuditService } from '../../common/audit';
 import { AccountStateService } from '../../common/auth';
+import { RealtimeService } from '../../common/realtime';
 import { STORAGE_PROVIDER } from '../../common/media';
 import { RedisService } from '../../common/redis';
 
@@ -65,6 +66,7 @@ export class AccountPurgeService {
     private readonly redis: RedisService,
     private readonly audit: AuditService,
     private readonly accountState: AccountStateService,
+    private readonly realtime: RealtimeService,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
   ) {}
 
@@ -105,6 +107,7 @@ export class AccountPurgeService {
       );
       if (result.outcome === 'skipped') return result;
       await this.accountState.invalidate(userId);
+      this.realtime.disconnectUser(userId);
       return { ...result, storage: await this.deleteStorage(userId, artifacts) };
     } finally {
       await release();
@@ -257,13 +260,14 @@ export class AccountPurgeService {
       FROM (SELECT "caseId", count(*)::int AS n FROM reports WHERE "reporterId" = ${id} GROUP BY "caseId") r
       WHERE mc.id = r."caseId"`;
 
-    // hashtag usage of the user's (non-deleted) videos
+    // hashtag usage of the user's (non-deleted, not removed) videos
     await tx.$executeRaw`
       UPDATE hashtags h SET "videosCount" = GREATEST(h."videosCount" - c.n, 0)
       FROM (
         SELECT vh."hashtagId", count(*)::int AS n
         FROM video_hashtags vh JOIN videos v ON v.id = vh."videoId"
-        WHERE v."authorId" = ${id} AND v."deletedAt" IS NULL GROUP BY vh."hashtagId") c
+        WHERE v."authorId" = ${id} AND v."deletedAt" IS NULL AND v."moderationStatus" <> 'REMOVED'
+        GROUP BY vh."hashtagId") c
       WHERE h.id = c."hashtagId"`;
   }
 

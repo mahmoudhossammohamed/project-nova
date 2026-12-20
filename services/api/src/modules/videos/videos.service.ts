@@ -286,9 +286,10 @@ export class VideosService {
       if (deleted.count === 0) return;
       const fresh = await tx.video.findUniqueOrThrow({
         where: { id: videoId },
-        select: { likesCount: true, publishedAt: true },
+        select: { likesCount: true, publishedAt: true, moderationStatus: true },
       });
-      if (fresh.publishedAt) {
+      const counted = fresh.moderationStatus !== 'REMOVED';
+      if (fresh.publishedAt && counted) {
         await tx.profile.updateMany({
           where: { userId: video.authorId, videosCount: { gt: 0 } },
           data: { videosCount: { decrement: 1 } },
@@ -298,14 +299,16 @@ export class VideosService {
         await tx.$executeRaw`UPDATE profiles SET "likesReceived" = GREATEST("likesReceived" - ${fresh.likesCount}, 0)
           WHERE "userId" = ${video.authorId}::uuid`;
       }
-      const tags = await tx.videoHashtag.findMany({
-        where: { videoId },
-        select: { hashtagId: true },
-      });
-      await this.hashtags.decrement(
-        tx,
-        tags.map((t) => t.hashtagId),
-      );
+      if (counted) {
+        const tags = await tx.videoHashtag.findMany({
+          where: { videoId },
+          select: { hashtagId: true },
+        });
+        await this.hashtags.decrement(
+          tx,
+          tags.map((t) => t.hashtagId),
+        );
+      }
     });
   }
 

@@ -11,6 +11,7 @@ import {
 import { PrismaService, type PrismaExecutor } from '../../database';
 import { AuditService } from '../../common/audit';
 import { AccountStateService } from '../../common/auth';
+import { RealtimeService } from '../../common/realtime';
 import { ApiException } from '../../common/errors';
 import { SessionService } from '../auth/session.service';
 import { ROLE_RANK } from './moderation.constants';
@@ -65,6 +66,7 @@ export class EnforcementService {
     private readonly accountState: AccountStateService,
     private readonly sessions: SessionService,
     private readonly notices: UserNoticeService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   /** Runs one or more `apply*` calls atomically, then their after-commit hooks. */
@@ -194,6 +196,7 @@ export class EnforcementService {
     return [
       () => this.sessions.revokeAllForUser(userId).then(() => undefined),
       () => this.accountState.invalidate(userId),
+      async () => this.realtime.disconnectUser(userId),
     ];
   }
 
@@ -372,6 +375,7 @@ export class EnforcementService {
       after: [
         () => this.accountState.invalidate(userId),
         () => this.sessions.revokeAllForUser(userId).then(() => undefined),
+        async () => this.realtime.disconnectUser(userId),
       ],
     };
   }
@@ -524,9 +528,9 @@ export class EnforcementService {
 
   /**
    * Moves content between `ACTIVE`/`PENDING_REVIEW` and `REMOVED`, keeping the denormalised counters
-   * consistent: `Video.commentsCount` and
-   * `Comment.repliesCount` (live comments). `Profile.videosCount`, hashtag counts and `likesReceived` ignore
-   * moderation (they only follow publish/delete, see `video-publishing.ts`), so removal leaves them alone. Idempotent: repeating a transition changes nothing.
+   * consistent: `Video.commentsCount` and `Comment.repliesCount` (live comments), and for videos
+   * `Profile.videosCount` (published) and `Hashtag.videosCount` – a removed video is not counted until it is
+   * restored. `likesReceived` ignores moderation. Idempotent: repeating a transition changes nothing.
    * Returns the content owner.
    */
   private async setContentStatus(
@@ -542,10 +546,18 @@ export class EnforcementService {
       case 'VIDEO': {
         const video = await tx.video.findUnique({
           where: { id },
-          select: { authorId: true },
+          select: { authorId: true, moderationStatus: true, deletedAt: true, publishedAt: true },
         });
         if (!video) throw ApiException.notFound('Video not found');
         await tx.video.update({ where: { id }, data: { ...data, moderationReason: reason } });
+        if (!video.deletedAt && (video.moderationStatus === 'REMOVED') !== removing) {
+          const delta = removing ? -1 : 1;
+          if (video.publishedAt) {
+            await tx.$executeRaw`UPDATE profiles SET "videosCount" = GREATEST("videosCount" + ${delta}, 0) WHERE "userId" = ${video.authorId}::uuid`;
+          }
+          await tx.$executeRaw`UPDATE hashtags SET "videosCount" = GREATEST("videosCount" + ${delta}, 0)
+            WHERE id IN (SELECT "hashtagId" FROM video_hashtags WHERE "videoId" = ${id}::uuid)`;
+        }
         return video.authorId;
       }
       case 'COMMENT': {

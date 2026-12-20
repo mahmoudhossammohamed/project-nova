@@ -60,6 +60,7 @@ export interface AppConfig {
     auth: ThrottlePresetConfig;
     sensitive: ThrottlePresetConfig;
   };
+  notifyFollowersOnPublish: boolean;
   maintenanceEnabled: boolean;
   links: { privacyPolicyUrl: string | null; termsOfServiceUrl: string | null };
   mobile: {

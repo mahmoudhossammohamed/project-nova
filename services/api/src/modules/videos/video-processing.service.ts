@@ -1,9 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type {
-  StoryProcessingResult,
-  VideoProcessingProgress,
-  VideoProcessingResult,
-} from '@nova/shared-contracts';
+import type { VideoProcessingProgress, VideoProcessingResult } from '@nova/shared-contracts';
 import { ErrorCode } from '@nova/shared-contracts';
 import { ApiException } from '../../common/errors';
 import { RedisService } from '../../common/redis';
@@ -120,37 +116,6 @@ export class VideoProcessingService {
         publishedAt: now,
       });
     }
-    return 'applied';
-  }
-
-  /** Story worker result: updates the processing fields of an existing story row. */
-  async storyResult(storyId: string, body: StoryProcessingResult): Promise<CallbackOutcome> {
-    const story = await this.prisma.story.findUnique({
-      where: { id: storyId },
-      select: { id: true },
-    });
-    if (!story) throw new ApiException(404, ErrorCode.NOT_FOUND, 'Story not found');
-    if (body.status === 'FAILED') {
-      const failed = await this.prisma.story.updateMany({
-        where: { id: storyId, processingStatus: { not: ProcessingStatus.READY } },
-        data: { processingStatus: ProcessingStatus.FAILED },
-      });
-      return failed.count > 0 ? 'applied' : 'ignored';
-    }
-    if (!body.mediaKey) {
-      throw ApiException.validation([
-        { field: 'mediaKey', message: 'A READY result needs mediaKey' },
-      ]);
-    }
-    await this.prisma.story.update({
-      where: { id: storyId },
-      data: {
-        processingStatus: ProcessingStatus.READY,
-        mediaKey: body.mediaKey,
-        thumbnailKey: body.thumbnailKey ?? null,
-        durationMs: body.durationMs ?? null,
-      },
-    });
     return 'applied';
   }
 

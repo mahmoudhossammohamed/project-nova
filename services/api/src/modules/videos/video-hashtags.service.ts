@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
 
 /**
- * Keeps `Hashtag` / `VideoHashtag` and `Hashtag.videosCount` (non-deleted videos using the tag) in sync,
+ * Keeps `Hashtag` / `VideoHashtag` and `Hashtag.videosCount` (non-deleted, not moderation-removed videos using the tag) in sync,
  * inside the caller's transaction. Admin-blocked tags are silently not indexed.
  */
 @Injectable()
@@ -35,21 +35,29 @@ export class VideoHashtagsService {
     const existingIds = new Set(existing.map((row) => row.hashtagId));
     const add = [...wantedIds].filter((id) => !existingIds.has(id)).sort();
     const remove = [...existingIds].filter((id) => !wantedIds.has(id)).sort();
+    // moderation-removed videos do not count towards `videosCount` (restoring adds them back, see enforcement)
+    const counted =
+      (await tx.video.count({ where: { id: videoId, moderationStatus: { not: 'REMOVED' } } })) > 0;
 
     if (add.length > 0) {
       await tx.videoHashtag.createMany({
         data: add.map((hashtagId) => ({ videoId, hashtagId })),
         skipDuplicates: true,
       });
-      await tx.hashtag.updateMany({
-        where: { id: { in: add } },
-        data: { videosCount: { increment: 1 } },
-      });
+      if (counted) await this.increment(tx, add);
     }
     if (remove.length > 0) {
       await tx.videoHashtag.deleteMany({ where: { videoId, hashtagId: { in: remove } } });
-      await this.decrement(tx, remove);
+      if (counted) await this.decrement(tx, remove);
     }
+  }
+
+  async increment(tx: Prisma.TransactionClient, hashtagIds: string[]): Promise<void> {
+    if (hashtagIds.length === 0) return;
+    await tx.hashtag.updateMany({
+      where: { id: { in: [...hashtagIds].sort() } },
+      data: { videosCount: { increment: 1 } },
+    });
   }
 
   /** Counter decrement (never below 0), e.g. when a video is soft-deleted. */

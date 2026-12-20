@@ -2,8 +2,9 @@ import type { Prisma } from '../../generated/prisma/client';
 import { ProcessingStatus } from '../../generated/prisma/client';
 
 /**
- * Draft → published transition, atomic and idempotent. `Profile.videosCount` (published, non-deleted
- * videos) changes only when the row really changed. Returns whether this call published the video.
+ * Draft → published transition, atomic and idempotent. `Profile.videosCount` (published, non-deleted videos
+ * that moderation has not removed) changes only when the row really changed. Returns whether this call
+ * published the video.
  */
 export async function publishVideoTx(
   tx: Prisma.TransactionClient,
@@ -20,10 +21,12 @@ export async function publishVideoTx(
     data: { publishedAt: now, publishRequested: false },
   });
   if (result.count === 0) return false;
-  await tx.profile.updateMany({
-    where: { userId: video.authorId },
-    data: { videosCount: { increment: 1 } },
-  });
+  if (await isCountedByModeration(tx, video.id)) {
+    await tx.profile.updateMany({
+      where: { userId: video.authorId },
+      data: { videosCount: { increment: 1 } },
+    });
+  }
   return true;
 }
 
@@ -37,9 +40,18 @@ export async function unpublishVideoTx(
     data: { publishedAt: null, publishRequested: false },
   });
   if (result.count === 0) return false;
-  await tx.profile.updateMany({
-    where: { userId: video.authorId, videosCount: { gt: 0 } },
-    data: { videosCount: { decrement: 1 } },
-  });
+  if (await isCountedByModeration(tx, video.id)) {
+    await tx.profile.updateMany({
+      where: { userId: video.authorId, videosCount: { gt: 0 } },
+      data: { videosCount: { decrement: 1 } },
+    });
+  }
   return true;
+}
+
+/** Videos removed by moderation are excluded from `Profile.videosCount` and `Hashtag.videosCount`. */
+async function isCountedByModeration(tx: Prisma.TransactionClient, videoId: string) {
+  return (
+    (await tx.video.count({ where: { id: videoId, moderationStatus: { not: 'REMOVED' } } })) > 0
+  );
 }

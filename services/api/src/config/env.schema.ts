@@ -109,7 +109,7 @@ const envSchema = z.object({
   SMTP_SECURE: z.stringbool().default(false),
 
   ACCOUNT_DELETION_GRACE_DAYS: positiveInt(0, 365).default(14),
-  UPLOAD_MAX_VIDEO_MB: positiveInt(1, 10_000).default(300),
+  UPLOAD_MAX_VIDEO_MB: positiveInt(1, 10_240).default(300),
   UPLOAD_MAX_VIDEO_SECONDS: positiveInt(1, 36_000).default(180),
   UPLOAD_MAX_IMAGE_MB: positiveInt(1, 1000).default(10),
 
@@ -120,6 +120,8 @@ const envSchema = z.object({
   THROTTLE_SENSITIVE_TTL_SECONDS: positiveInt(1, 86_400).default(3600),
   THROTTLE_SENSITIVE_LIMIT: positiveInt(1, 1_000_000).default(10),
 
+  /** Notify followers (in-app/push, per their `followers` preferences) when a video goes public. */
+  NOTIFY_FOLLOWERS_ON_PUBLISH: z.stringbool().default(true),
   MAINTENANCE_ENABLED: z.stringbool().default(true),
   MAIL_QUEUE_ENABLED: z.stringbool().default(true),
   PUSH_QUEUE_ENABLED: z.stringbool().default(true),
@@ -309,6 +311,7 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
         limit: env.THROTTLE_SENSITIVE_LIMIT,
       },
     },
+    notifyFollowersOnPublish: env.NOTIFY_FOLLOWERS_ON_PUBLISH,
     maintenanceEnabled: env.MAINTENANCE_ENABLED,
     links: {
       privacyPolicyUrl: env.PRIVACY_POLICY_URL ?? null,

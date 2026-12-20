@@ -59,6 +59,12 @@ export interface MessagePushInput {
  * `notification:unread-count`) and through FCM, honouring per-group preferences. Implements the shared
  * {@link NotificationsPort} that every other module uses to raise notifications.
  */
+/** Decisions about the account itself must reach suspended / banned users (they can still read and appeal). */
+const RESTRICTED_ALLOWED_TYPES: ReadonlySet<NotificationType> = new Set([
+  'MODERATION',
+  'VERIFICATION',
+]);
+
 @Injectable()
 export class NotificationsService implements NotificationsPort {
   private readonly logger = new Logger(NotificationsService.name);
@@ -88,7 +94,7 @@ export class NotificationsService implements NotificationsPort {
     const { type, recipientId, actorId = null } = input;
     if (actorId && actorId === recipientId) return;
 
-    const recipient = await this.loadRecipient(recipientId);
+    const recipient = await this.loadRecipient(recipientId, RESTRICTED_ALLOWED_TYPES.has(type));
     if (!recipient) return;
     if (actorId && (await this.relationships.isBlockedEitherWay(actorId, recipientId))) return;
 
@@ -295,6 +301,7 @@ export class NotificationsService implements NotificationsPort {
 
   private async loadRecipient(
     userId: string,
+    allowRestricted = false,
   ): Promise<{ prefs: unknown; locale: 'en' | 'ar' } | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -303,7 +310,11 @@ export class NotificationsService implements NotificationsPort {
         settings: { select: { notificationPrefs: true, language: true } },
       },
     });
-    if (!user || user.status !== UserStatus.ACTIVE) return null;
+    const deliverable =
+      user?.status === UserStatus.ACTIVE ||
+      (allowRestricted &&
+        (user?.status === UserStatus.SUSPENDED || user?.status === UserStatus.BANNED));
+    if (!user || !deliverable) return null;
     return {
       prefs: user.settings?.notificationPrefs ?? {},
       locale: normalizeLocale(user.settings?.language),

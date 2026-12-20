@@ -53,7 +53,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     key: APP_SETTING_KEYS.MAX_VIDEO_MB,
     type: 'number',
     min: 1,
-    max: 10_000,
+    max: 10_240,
     description: 'Maximum size of an uploaded video in MB',
     defaultValue: (config) => config.uploads.maxVideoMb,
   },

@@ -7,6 +7,7 @@ import { VideoEventsService } from './video-events.service';
 import { VideoHashtagsService } from './video-hashtags.service';
 import { VideoListingService } from './video-listing.service';
 import { VideoInteractionsService } from './video-interactions.service';
+import { VideoPublishedNotifier } from './video-published.notifier';
 import { VideoProcessingService } from './video-processing.service';
 import { VideoPresenter } from './video.presenter';
 import { VideosController } from './videos.controller';
@@ -27,6 +28,7 @@ import { VideosService } from './videos.service';
     VideoListingService,
     VideoHashtagsService,
     VideoEventsService,
+    VideoPublishedNotifier,
     AffinityService,
     CloseStaleProcessingTask,
     { provide: VIDEO_VIEWS_PORT, useExisting: VideoPresenter },

@@ -30,9 +30,16 @@ const COUNTER_QUERIES: Record<string, string> = {
          AND v."deletedAt" IS NULL), 0)::int AS expected FROM profiles p`,
   'hashtag.videosCount': `SELECT h.id::text AS id, h."videosCount" AS stored,
       (SELECT count(*) FROM video_hashtags vh JOIN videos v ON v.id = vh."videoId"
-         WHERE vh."hashtagId" = h.id AND v."deletedAt" IS NULL)::int AS expected FROM hashtags h`,
+         WHERE vh."hashtagId" = h.id AND v."deletedAt" IS NULL AND v."moderationStatus" <> 'REMOVED')::int AS expected FROM hashtags h`,
   'case.reportsCount': `SELECT m.id::text AS id, m."reportsCount" AS stored,
       (SELECT count(*) FROM reports r WHERE r."caseId" = m.id)::int AS expected FROM moderation_cases m`,
+};
+
+/** Only checked with `{ videosCount: true }`: many specs insert published videos directly without bumping it. */
+const VIDEOS_COUNT_QUERIES: Record<string, string> = {
+  'profile.videosCount': `SELECT p."userId"::text AS id, p."videosCount" AS stored,
+      (SELECT count(*) FROM videos v WHERE v."authorId" = p."userId" AND v."deletedAt" IS NULL
+         AND v."publishedAt" IS NOT NULL AND v."moderationStatus" <> 'REMOVED')::int AS expected FROM profiles p`,
 };
 
 interface CounterRow {
@@ -42,9 +49,13 @@ interface CounterRow {
 }
 
 /** Counters whose stored value differs from the oracle: `{ 'video.likesCount': [{id, stored, expected}] }`. */
-export async function counterMismatches(ctx: TestApp): Promise<Record<string, CounterRow[]>> {
+export async function counterMismatches(
+  ctx: TestApp,
+  options: { videosCount?: boolean } = {},
+): Promise<Record<string, CounterRow[]>> {
   const result: Record<string, CounterRow[]> = {};
-  for (const [name, sql] of Object.entries(COUNTER_QUERIES)) {
+  const queries = { ...COUNTER_QUERIES, ...(options.videosCount ? VIDEOS_COUNT_QUERIES : {}) };
+  for (const [name, sql] of Object.entries(queries)) {
     const rows = await ctx.prisma.$queryRawUnsafe<CounterRow[]>(sql);
     const bad = rows.filter((row) => row.stored !== row.expected);
     if (bad.length > 0) result[name] = bad;
@@ -69,7 +80,9 @@ export async function syncCounters(ctx: TestApp): Promise<void> {
        "likesReceived" = COALESCE((SELECT sum(v."likesCount") FROM videos v
          WHERE v."authorId" = p."userId" AND v."deletedAt" IS NULL), 0)`,
     `UPDATE hashtags h SET "videosCount" = (SELECT count(*) FROM video_hashtags vh JOIN videos v ON v.id = vh."videoId"
-       WHERE vh."hashtagId" = h.id AND v."deletedAt" IS NULL)`,
+       WHERE vh."hashtagId" = h.id AND v."deletedAt" IS NULL AND v."moderationStatus" <> 'REMOVED')`,
+    `UPDATE profiles p SET "videosCount" = (SELECT count(*) FROM videos v WHERE v."authorId" = p."userId"
+       AND v."deletedAt" IS NULL AND v."publishedAt" IS NOT NULL AND v."moderationStatus" <> 'REMOVED')`,
     `UPDATE moderation_cases m SET "reportsCount" = (SELECT count(*) FROM reports r WHERE r."caseId" = m.id)`,
   ];
   for (const statement of statements) await ctx.prisma.$executeRawUnsafe(statement);

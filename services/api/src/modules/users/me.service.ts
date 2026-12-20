@@ -8,6 +8,9 @@ import { AccountStateService, type AuthUser } from '../../common/auth';
 import { ApiException } from '../../common/errors';
 import { normalizeLocale } from '../../common/http/locale';
 import { MailService } from '../../common/mail';
+import { FeaturePortsService } from '../../common/ports';
+import { RealtimeService } from '../../common/realtime';
+import { acceptPendingRequests } from '../social/social.internal';
 import {
   mergeNotificationPrefs,
   toSettingsView,
@@ -58,6 +61,8 @@ export class MeService {
     private readonly accountState: AccountStateService,
     private readonly mail: MailService,
     private readonly audit: AuditService,
+    private readonly ports: FeaturePortsService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async getMe(userId: string): Promise<MeViewDto> {
@@ -131,74 +136,23 @@ export class MeService {
    * + `followersCount` / `followingCount`); requests of inactive or blocked users are cancelled instead.
    */
   async updatePrivacy(userId: string, isPrivate: boolean): Promise<MeViewDto> {
-    await this.prisma.$transaction(async (tx) => {
+    const accepted = await this.prisma.$transaction(async (tx) => {
       const flipped = await tx.user.updateMany({
         where: { id: userId, isPrivate: !isPrivate },
         data: { isPrivate },
       });
-      if (isPrivate || flipped.count === 0) return;
-
-      const pending = await tx.followRequest.findMany({
-        where: { targetId: userId, status: 'PENDING' },
-        select: { id: true, requesterId: true, requester: { select: { status: true } } },
-      });
-      if (pending.length === 0) return;
-      const requesterIds = pending.map((request) => request.requesterId);
-
-      const [blocks, alreadyFollowing] = await Promise.all([
-        tx.block.findMany({
-          where: {
-            OR: [
-              { blockerId: userId, blockedId: { in: requesterIds } },
-              { blockedId: userId, blockerId: { in: requesterIds } },
-            ],
-          },
-          select: { blockerId: true, blockedId: true },
-        }),
-        tx.follow.findMany({
-          where: { followingId: userId, followerId: { in: requesterIds } },
-          select: { followerId: true },
-        }),
-      ]);
-      const blocked = new Set(blocks.flatMap((b) => [b.blockerId, b.blockedId]));
-      const following = new Set(alreadyFollowing.map((f) => f.followerId));
-
-      const accepted = pending.filter(
-        (request) =>
-          request.requester.status === UserStatus.ACTIVE && !blocked.has(request.requesterId),
-      );
-      const rejected = pending.filter((request) => !accepted.includes(request));
-      const now = new Date();
-      if (accepted.length > 0) {
-        await tx.followRequest.updateMany({
-          where: { id: { in: accepted.map((r) => r.id) } },
-          data: { status: 'ACCEPTED', respondedAt: now },
-        });
-        const newFollowers = accepted
-          .map((request) => request.requesterId)
-          .filter((id) => !following.has(id));
-        if (newFollowers.length > 0) {
-          await tx.follow.createMany({
-            data: newFollowers.map((followerId) => ({ followerId, followingId: userId })),
-            skipDuplicates: true,
-          });
-          await tx.profile.update({
-            where: { userId },
-            data: { followersCount: { increment: newFollowers.length } },
-          });
-          await tx.profile.updateMany({
-            where: { userId: { in: newFollowers } },
-            data: { followingCount: { increment: 1 } },
-          });
-        }
-      }
-      if (rejected.length > 0) {
-        await tx.followRequest.updateMany({
-          where: { id: { in: rejected.map((r) => r.id) } },
-          data: { status: 'CANCELED', respondedAt: now },
-        });
-      }
+      if (isPrivate || flipped.count === 0) return [];
+      return acceptPendingRequests(tx, userId);
     });
+    await this.ports.notifyAll(
+      accepted.map((requesterId) => ({
+        type: 'FOLLOW_REQUEST_ACCEPTED' as const,
+        recipientId: requesterId,
+        actorId: userId,
+        entityType: 'user',
+        entityId: userId,
+      })),
+    );
     return this.getMe(userId);
   }
 
@@ -450,6 +404,7 @@ export class MeService {
       await this.sessions.revokeAllForUser(user.id, { executor: tx });
     });
     await this.accountState.invalidate(user.id);
+    this.realtime.disconnectUser(user.id);
     await this.mail.send('account-deletion-scheduled', row.email, row.settings?.language, {
       displayName: row.profile?.displayName ?? '',
       deletionScheduledAt: scheduledAt.toISOString(),

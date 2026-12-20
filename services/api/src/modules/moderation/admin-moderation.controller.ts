@@ -104,12 +104,14 @@ export class AdminModerationController {
 
   @Get('rules')
   @RequirePermissions('moderation:rules')
+  @ApiOperation({ summary: 'List automatic moderation rules' })
   listRules(@Query() query: RuleListQueryDto) {
     return this.rules.list(query);
   }
 
   @Post('rules')
   @RequirePermissions('moderation:rules')
+  @ApiOperation({ summary: 'Create a moderation rule' })
   createRule(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateRuleDto,
@@ -120,6 +122,7 @@ export class AdminModerationController {
 
   @Patch('rules/:id')
   @RequirePermissions('moderation:rules')
+  @ApiOperation({ summary: 'Update a moderation rule' })
   updateRule(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -132,6 +135,7 @@ export class AdminModerationController {
   @Delete('rules/:id')
   @HttpCode(204)
   @RequirePermissions('moderation:rules')
+  @ApiOperation({ summary: 'Delete a moderation rule' })
   async deleteRule(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -142,6 +146,7 @@ export class AdminModerationController {
 
   @Get('appeals')
   @RequirePermissions('moderation:review')
+  @ApiOperation({ summary: 'Appeal queue' })
   listAppeals(@Query() query: AppealListQueryDto) {
     return this.appeals.list(query);
   }

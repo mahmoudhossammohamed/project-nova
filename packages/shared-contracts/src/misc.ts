@@ -24,7 +24,7 @@ export const NOTIFICATION_TYPE_GROUP: Record<string, NotificationGroup> = {
   MODERATION: 'system',
   VERIFICATION: 'system',
   SYSTEM: 'system',
-  VIDEO_PUBLISHED: 'system',
+  VIDEO_PUBLISHED: 'followers',
 };
 
 export interface NotificationChannelPrefs {

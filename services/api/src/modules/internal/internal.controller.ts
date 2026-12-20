@@ -13,6 +13,7 @@ import { ApiHeader, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@n
 import type { StoryProcessingResult, VideoProcessingResult } from '@nova/shared-contracts';
 import { Public } from '../../common/auth';
 import { ApiErrorResponse } from '../../common/swagger';
+import { StoriesService } from '../stories/stories.service';
 import { VideoProcessingService, type CallbackOutcome } from '../videos/video-processing.service';
 import {
   InternalIdParamDto,
@@ -50,7 +51,10 @@ const TOKEN_HEADER = ApiHeader({
 @ApiErrorResponse(401, 'Missing or wrong `X-Internal-Token`')
 @Controller('internal')
 export class InternalController {
-  constructor(private readonly processing: VideoProcessingService) {}
+  constructor(
+    private readonly processing: VideoProcessingService,
+    private readonly stories: StoriesService,
+  ) {}
 
   @Post('videos/:id/processing-progress')
   @HttpCode(HttpStatus.OK)
@@ -93,6 +97,10 @@ export class InternalController {
     @Param() { id }: InternalIdParamDto,
     @Body() body: StoryResultDto,
   ): Promise<CallbackAckDto> {
-    return { outcome: await this.processing.storyResult(id, body as StoryProcessingResult) };
+    return {
+      outcome: (await this.stories.applyProcessingResult(id, body as StoryProcessingResult))
+        ? 'applied'
+        : 'ignored',
+    };
   }
 }
