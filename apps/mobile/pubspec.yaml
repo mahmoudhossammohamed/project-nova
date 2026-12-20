@@ -33,7 +33,7 @@ dependencies:
   url_launcher: ^6.3.3 # privacy policy / terms links
 
   # Formatting (pinned by flutter_localizations)
-  intl: ^0.20.2
+  intl: ^0.20.3
   socket_io_client: ^3.1.6
   video_player: ^2.11.1
   image_picker: ^1.2.4
