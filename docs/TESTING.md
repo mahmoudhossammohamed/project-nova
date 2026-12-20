@@ -54,18 +54,17 @@ security). If `DATABASE_URL` is exported it is used for the migration check and 
 
 ## Counts (last measured run)
 
-| Suite                    | Tests | Notes                                                                                                                                                    |
-| ------------------------ | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nova/shared-contracts` |     2 |                                                                                                                                                          |
-| `@nova/storage`          |    48 | local driver + mocked S3                                                                                                                                 |
-| `@nova/api` unit         |   182 | 20 suites                                                                                                                                                |
-| `@nova/video-worker`     |   107 | includes real FFmpeg transcodes of tiny fixtures                                                                                                         |
-| `@nova/admin`            |   207 | 20 files                                                                                                                                                 |
-| `@nova/api` e2e          |   351 | 30 suites, real PostgreSQL + Redis                                                                                                                       |
-| `apps/mobile`            | ≈ 370 | **statically counted** `test(`/`testWidgets(` declarations in 39 files; **not executed** in the environment that produced this document (no Flutter SDK) |
+| Suite                    | Tests | Notes                                                                                                                                           |
+| ------------------------ | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nova/shared-contracts` |     2 |                                                                                                                                                 |
+| `@nova/storage`          |    48 | local driver + mocked S3                                                                                                                        |
+| `@nova/api` unit         |   182 | 20 suites                                                                                                                                       |
+| `@nova/video-worker`     |   107 | includes real FFmpeg transcodes of tiny fixtures                                                                                                |
+| `@nova/admin`            |   208 | 21 files                                                                                                                                        |
+| `@nova/api` e2e          |   352 | 30 suites, real PostgreSQL + Redis                                                                                                              |
+| `apps/mobile`            |   406 | `flutter test` (Flutter 3.41.6): 406 passed, 3 skipped (the real-API smoke suite; it also passes with `--dart-define=NOVA_SMOKE_API_URL=<api>`) |
 
 JavaScript/TypeScript numbers come from actually running the commands above on Node 26 locally (CI uses Node 22).
-The mobile figure must be confirmed by `flutter test` or the `mobile` CI job.
 
 ## Writing tests
 
@@ -80,7 +79,7 @@ The mobile figure must be confirmed by `flutter test` or the `mobile` CI job.
 
 ## Known gaps
 
-- Mobile tests, `flutter build`, and the store-release workflow have not been run in the delivery environment.
+- `flutter build` (APK/AAB/IPA) and the store-release workflow have not been run in the delivery environment (no Android SDK / Xcode).
 - No browser E2E for the admin dashboard, no mobile integration tests on devices, no load/performance suite beyond the
   `seed:demo` dataset for local query checks.
 - GitHub Actions workflows were validated with `actionlint` and by running their commands locally, not on GitHub.
