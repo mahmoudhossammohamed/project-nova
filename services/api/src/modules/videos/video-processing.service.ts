@@ -7,6 +7,7 @@ import { PrismaService } from '../../database';
 import { Prisma, ProcessingStatus } from '../../generated/prisma/client';
 import { PROGRESS_TTL_SECONDS, progressKey } from './videos.service';
 import { VideoEventsService } from './video-events.service';
+import { EventsService } from '../events/events.service';
 import { publishVideoTx } from './video-publishing';
 
 const MAX_ERROR_LENGTH = 500;
@@ -34,6 +35,7 @@ export class VideoProcessingService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly events: VideoEventsService,
+    private readonly analytics: EventsService,
   ) {}
 
   async progress(videoId: string, body: VideoProcessingProgress): Promise<CallbackOutcome> {
@@ -116,6 +118,12 @@ export class VideoProcessingService {
       return { authorId: fresh.authorId, didPublish };
     });
     if (!published) return 'ignored';
+    this.analytics.emitServer({
+      type: 'upload_completed',
+      userId: published.authorId,
+      videoId,
+      properties: { durationMs: body.durationMs ?? null, renditions: body.renditions?.length ?? 0 },
+    });
     await this.redis.client.set(progressKey(videoId), '100', 'EX', PROGRESS_TTL_SECONDS);
     if (published.didPublish) {
       this.events.emitPublished({

@@ -1,7 +1,7 @@
 import { TelemetryService } from '../../common/telemetry';
 import { DEFAULT_FEED_WEIGHTS, type FeedWeights } from './feed.config';
 import { FeedService } from './feed.service';
-import type { RankingStrategy } from './ranking-strategy';
+import type { RankedVideo, RankingRequest, RankingStrategy } from './ranking-strategy';
 
 /**
  * Degradation behaviour of "For You": ranking failures, slow ranking and Redis outages must never turn
@@ -59,7 +59,9 @@ describe('FeedService resilience', () => {
   };
 
   const fallbackCount = async (reason: string) => {
-    const metric = await telemetry.registry.getSingleMetric('nova_feed_ranking_fallback_total')?.get();
+    const metric = await telemetry.registry
+      .getSingleMetric('nova_feed_ranking_fallback_total')
+      ?.get();
     return metric?.values.find((v) => v.labels.reason === reason)?.value ?? 0;
   };
 
@@ -70,7 +72,7 @@ describe('FeedService resilience', () => {
     fallbackQuery = jest.fn(async () => [{ id: 'trend-1' }, { id: 'trend-2' }]);
     strategy = {
       name: 'test',
-      rank: jest.fn(async () => [
+      rank: jest.fn(async (_request: RankingRequest): Promise<RankedVideo[]> => [
         { id: 'p1', score: 1 },
         { id: 'p2', score: 0.5 },
       ]),

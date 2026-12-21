@@ -212,7 +212,14 @@ export class FeedService {
 
   private async stillVisible(ids: string[], viewerId: string | null): Promise<string[]> {
     const rows = await this.prisma.video.findMany({
-      where: { AND: [{ id: { in: ids } }, this.visibility.videoVisibleWhere(viewerId)] },
+      where: {
+        AND: [
+          { id: { in: ids } },
+          this.visibility.videoVisibleWhere(viewerId),
+          // "Not interested" takes effect immediately, even inside an already-cached snapshot.
+          ...(viewerId ? [{ feedback: { none: { userId: viewerId } } }] : []),
+        ],
+      },
       select: { id: true },
     });
     const visible = new Set(rows.map((row) => row.id));

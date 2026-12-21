@@ -5,6 +5,7 @@ import { PrismaService } from '../../database';
 import { ApiException } from '../../common/errors';
 import type { ReportsPort, ReportSubmission } from '../../common/ports';
 import { CaseCoreService } from './case-core.service';
+import { EventsService } from '../events/events.service';
 import { EnforcementService } from './enforcement.service';
 import {
   COPYRIGHT_INTAKE_PROVIDER,
@@ -26,6 +27,7 @@ export class ReportsService implements ReportsPort {
     private readonly core: CaseCoreService,
     private readonly enforcement: EnforcementService,
     @Inject(COPYRIGHT_INTAKE_PROVIDER) private readonly copyright: CopyrightIntakeProvider,
+    private readonly events: EventsService,
   ) {}
 
   async submit(input: ReportSubmission): Promise<{ id: string }> {
@@ -95,6 +97,12 @@ export class ReportsService implements ReportsPort {
             })
             .catch(() => undefined);
         }
+        this.events.emitServer({
+          type: 'report_created',
+          userId: input.reporterId,
+          videoId: input.targetType === 'VIDEO' ? input.targetId : null,
+          properties: { targetType: input.targetType, reason: input.reason },
+        });
         return { id: result.reportId };
       } catch (err) {
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {

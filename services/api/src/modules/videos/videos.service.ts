@@ -176,7 +176,7 @@ export class VideosService {
       this.logger.error(`Could not enqueue video ${videoId}: ${String(err)}`);
       throw new ApiException(
         503,
-        'SERVICE_UNAVAILABLE',
+        ErrorCode.SERVICE_UNAVAILABLE,
         'Processing is temporarily unavailable, retry shortly',
       );
     }

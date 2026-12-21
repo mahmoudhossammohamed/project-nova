@@ -19,6 +19,27 @@ Related: [`services/video-worker/README.md`](../../services/video-worker/README.
 8  API     → Client video becomes visible (feed, profile); playback URLs are minted per request
 ```
 
+### 1.1 Processing state machine
+
+```
+PENDING_UPLOAD ──complete──▶ UPLOADED ──job accepted──▶ QUEUED ──first progress──▶ PROCESSING ──▶ READY
+      ("uploading")        (object HEAD-verified)  (processingQueuedAt)     (processingStartedAt)  (processingCompletedAt)
+                                                                                  │
+                                         FAILED ◀── infra error after all retries ┤  (owner may call upload-complete again → UPLOADED)
+                                         REJECTED ◀── media unusable (corrupt, unsupported, too long) – terminal, 409 on retry
+```
+
+- Upload acceptance is separate from processing: `upload-complete` only verifies the object and enqueues; if Redis is
+  down it answers `503 SERVICE_UNAVAILABLE` and the video stays `UPLOADED` (the call is idempotent and can be retried).
+- Every transition is a conditional `updateMany` on the expected source state, so duplicated / out-of-order worker
+  callbacks are harmless (`VideoProcessingService`, unit-tested in `video-processing.service.spec.ts`).
+- The worker sends `rejected: true` + a machine `failureReason` (e.g. `INVALID_MEDIA`, `UNSUPPORTED_CODEC`) for bad input.
+- Only `READY` (+ `publishedAt`) videos are ever served in feeds; an unprocessed video is never shown as published.
+  `publishRequested` makes it auto-publish when it reaches `READY`.
+- `close-stale-processing` fails videos stuck in `UPLOADED`/`QUEUED`/`PROCESSING` so the owner can retry.
+- The three timestamps give queue wait (`processingStartedAt − processingQueuedAt`) and processing time
+  (`processingCompletedAt − processingStartedAt`) per video; `upload_completed` is emitted to `analytics_events` on READY.
+
 ## 2. Storage layout
 
 All keys are built with `storageKeys` (`@nova/shared-contracts`); nothing else writes under `videos/<id>/`.
@@ -149,8 +170,9 @@ Everything goes through `StorageProvider`; the worker and the API contain no pro
 
 | Symptom                                  | Cause / reaction                                                                                                              |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Video `FAILED` with a readable message   | Permanent input problem (corrupt, too long, not a video, …). User must upload another file.                                   |
-| Video stuck in `PROCESSING`              | Worker down or callbacks undeliverable for all retries; the API's `close-stale-processing` job fails it after a timeout.      |
+| Video `FAILED` with a readable message   | Transient/infrastructure failure after all retries. The owner can retry with `upload-complete`.                               |
+| Video `REJECTED`                         | Permanent input problem (corrupt, too long, not a video, …). User must upload another file.                                   |
+| Video stuck in `QUEUED`/`PROCESSING`     | Worker down or callbacks undeliverable for all retries; the API's `close-stale-processing` job fails it after a timeout.      |
 | Jobs failing with `Not enough free disk` | Enlarge `WORKER_TMP_DIR` volume or reduce concurrency.                                                                        |
 | FFmpeg timeouts                          | Raise `FFMPEG_TIMEOUT_SECONDS`, use a faster `FFMPEG_PRESET`, or add CPU.                                                     |
 | Playback works for some renditions only  | Check CDN/CORS for `.ts` content type `video/mp2t` and that playlists reference existing keys (`aws s3 ls videos/<id>/hls/`). |

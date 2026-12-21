@@ -3464,6 +3464,188 @@
         ]
       }
     },
+    "/api/v1/videos/{id}/not-interested": {
+      "post": {
+        "operationId": "Videos_notInterested",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotInterestedStateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hide from For You and down-rank similar content (idempotent)",
+        "tags": [
+          "Videos"
+        ]
+      },
+      "delete": {
+        "operationId": "Videos_undoNotInterested",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotInterestedStateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo \"not interested\" (idempotent)",
+        "tags": [
+          "Videos"
+        ]
+      }
+    },
     "/api/v1/videos/{id}/share": {
       "post": {
         "operationId": "Videos_share",
@@ -14807,9 +14989,11 @@
               "enum": [
                 "PENDING_UPLOAD",
                 "UPLOADED",
+                "QUEUED",
                 "PROCESSING",
                 "READY",
-                "FAILED"
+                "FAILED",
+                "REJECTED"
               ]
             }
           },
@@ -17745,6 +17929,96 @@
         ]
       }
     },
+    "/api/v1/events": {
+      "post": {
+        "description": "At most 50 events. Each event is validated independently; invalid ones are counted in `rejected` and must not be retried. Re-sending an accepted `eventId` is harmless (deduplicated). Only client-observable types are accepted; engagement events (likes, follows, …) are emitted by the server itself.",
+        "operationId": "Events_ingest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventBatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventBatchResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`SERVICE_UNAVAILABLE` (retry the whole batch later)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit a batch of client analytics events",
+        "tags": [
+          "Events"
+        ],
+        "x-auth": "optional",
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/discover/overview": {
       "get": {
         "operationId": "Discover_overview",
@@ -18764,6 +19038,58 @@
         },
         "type": "object"
       },
+      "ClientEventDto": {
+        "properties": {
+          "eventId": {
+            "description": "Device-generated idempotency key",
+            "format": "uuid",
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "description": "Type-specific allow-listed properties; unknown keys are dropped",
+            "type": "object"
+          },
+          "schemaVersion": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "sessionId": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "video_impression",
+              "video_view_start",
+              "video_watch_progress",
+              "video_completed",
+              "video_replay",
+              "video_skipped",
+              "profile_opened",
+              "playback_error"
+            ],
+            "type": "string"
+          },
+          "videoId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "eventId",
+          "type",
+          "schemaVersion",
+          "occurredAt",
+          "sessionId"
+        ],
+        "type": "object"
+      },
       "CommentLikeResultDto": {
         "properties": {
           "liked": {
@@ -19571,6 +19897,52 @@
           "requestId",
           "timestamp",
           "path"
+        ],
+        "type": "object"
+      },
+      "EventBatchDto": {
+        "properties": {
+          "appVersion": {
+            "maxLength": 32,
+            "nullable": true,
+            "type": "object"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEventDto"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android",
+              "web"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "events"
+        ],
+        "type": "object"
+      },
+      "EventBatchResultDto": {
+        "properties": {
+          "accepted": {
+            "description": "Events accepted for processing (duplicates are dropped later)",
+            "type": "number"
+          },
+          "rejected": {
+            "description": "Events rejected by validation; they must not be retried",
+            "type": "number"
+          }
+        },
+        "required": [
+          "accepted",
+          "rejected"
         ],
         "type": "object"
       },
@@ -20399,6 +20771,17 @@
         ],
         "type": "object"
       },
+      "NotInterestedStateDto": {
+        "properties": {
+          "notInterested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notInterested"
+        ],
+        "type": "object"
+      },
       "PortfolioLinkDto": {
         "properties": {
           "id": {
@@ -20483,6 +20866,10 @@
           "error": {
             "type": "string"
           },
+          "failureReason": {
+            "example": "UNSUPPORTED_CODEC",
+            "type": "string"
+          },
           "height": {
             "type": "number"
           },
@@ -20496,6 +20883,10 @@
           },
           "mp4Key": {
             "type": "string"
+          },
+          "rejected": {
+            "description": "With FAILED: the input is unacceptable (retrying cannot help) → REJECTED",
+            "type": "boolean"
           },
           "renditions": {
             "items": {
@@ -22629,9 +23020,11 @@
             "enum": [
               "PENDING_UPLOAD",
               "UPLOADED",
+              "QUEUED",
               "PROCESSING",
               "READY",
-              "FAILED"
+              "FAILED",
+              "REJECTED"
             ],
             "type": "string"
           },
@@ -22711,9 +23104,11 @@
             "enum": [
               "PENDING_UPLOAD",
               "UPLOADED",
+              "QUEUED",
               "PROCESSING",
               "READY",
-              "FAILED"
+              "FAILED",
+              "REJECTED"
             ],
             "type": "string"
           },

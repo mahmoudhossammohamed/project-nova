@@ -185,6 +185,10 @@ export class SaveStateDto {
   @ApiProperty() savesCount!: number;
 }
 
+export class NotInterestedStateDto {
+  @ApiProperty() notInterested!: boolean;
+}
+
 export class ShareVideoDto {
   @ApiPropertyOptional({ enum: ShareChannel, default: ShareChannel.OTHER })
   @IsOptional()
