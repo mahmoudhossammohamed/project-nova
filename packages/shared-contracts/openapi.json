@@ -17929,6 +17929,100 @@
         ]
       }
     },
+    "/api/v1/admin/analytics/playback": {
+      "get": {
+        "operationId": "AdminAnalytics_playback",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "UTC day, inclusive (default: 29 days before `to`)",
+            "schema": {
+              "example": "2025-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "UTC day, inclusive (default: today)",
+            "schema": {
+              "example": "2025-01-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Client playback quality (startup time, failure, completion and skip rates)",
+        "tags": [
+          "admin"
+        ],
+        "x-required-permissions": [
+          "analytics:read"
+        ]
+      }
+    },
     "/api/v1/events": {
       "post": {
         "description": "At most 50 events. Each event is validated independently; invalid ones are counted in `rejected` and must not be retried. Re-sending an accepted `eventId` is harmless (deduplicated). Only client-observable types are accepted; engagement events (likes, follows, …) are emitted by the server itself.",

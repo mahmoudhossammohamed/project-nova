@@ -29,6 +29,7 @@
   "GET /admin/analytics/content | authenticated | analytics:read",
   "GET /admin/analytics/growth | authenticated | analytics:read",
   "GET /admin/analytics/moderation | authenticated | analytics:read",
+  "GET /admin/analytics/playback | authenticated | analytics:read",
   "GET /admin/analytics/processing | authenticated | analytics:read",
   "GET /admin/analytics/retention | authenticated | analytics:read",
   "GET /admin/analytics/storage | authenticated | analytics:read",

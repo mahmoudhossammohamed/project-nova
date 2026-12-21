@@ -76,7 +76,15 @@ Analytics endpoints take `from` / `to` as `YYYY-MM-DD` (inclusive, UTC); `growth
 
 // GET /admin/analytics/processing
 { byStatus:[{ status: ProcessingStatus, count }], averageDurationSeconds|null, failuresLast24h,
+  last30Days:{ finished, failureRate|null, rejectionRate|null,          // jobs finished in 30 days
+    queueWaitSeconds:{ p50|null, p95|null }, processingSeconds:{ p50|null, p95|null } },
   recentFailures:[{ videoId, caption, author:UserMini|null, error|null, failedAt }] }
+
+// GET /admin/analytics/playback?from=YYYY-MM-DD&to=YYYY-MM-DD   (client events, 90-day retention)
+// Quality = { impressions, viewStarts, startRate|null, completionRate|null, skipRate|null,
+//             playbackErrors, playbackFailureRate|null, startupMs:{ p50|null, p95|null } }
+// Definitions: docs/architecture/EVENTS.md §5. Rates are null when the denominator is 0.
+{ from, to, totals: Quality, byPlatform:[{ platform } & Quality], series:[{ day } & Quality] }
 ```
 
 ### Users

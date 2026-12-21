@@ -93,4 +93,13 @@ export class AdminAnalyticsController {
   processing() {
     return this.analytics.processing();
   }
+
+  @Get('analytics/playback')
+  @RequirePermissions('analytics:read')
+  @ApiOperation({
+    summary: 'Client playback quality (startup time, failure, completion and skip rates)',
+  })
+  playback(@Query() query: DateRangeQueryDto) {
+    return this.analytics.playback(query);
+  }
 }
