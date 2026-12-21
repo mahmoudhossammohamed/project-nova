@@ -327,7 +327,7 @@ class VideoUploader {
         transientErrors = 0;
         onFraction(status.progress / 100);
         if (status.status == ProcessingStatus.ready) return;
-        if (status.status == ProcessingStatus.failed) {
+        if (status.status.isFailure) {
           throw UnknownFailure(
             message: status.error,
             code: 'VIDEO_PROCESSING_FAILED',

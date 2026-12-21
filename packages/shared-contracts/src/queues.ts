@@ -5,6 +5,7 @@ export const QUEUES = {
   MAIL: 'mail',
   PUSH: 'push',
   MAINTENANCE: 'maintenance',
+  ANALYTICS_EVENTS: 'analytics-events',
 } as const;
 
 export const JOBS = {
@@ -18,6 +19,8 @@ export const JOBS = {
   PRUNE_SEARCH_EVENTS: 'prune-search-events',
   CLEANUP_ORPHAN_UPLOADS: 'cleanup-orphan-uploads',
   CLOSE_STALE_PROCESSING: 'close-stale-processing',
+  INGEST_ANALYTICS_EVENTS: 'ingest-analytics-events',
+  PRUNE_ANALYTICS_EVENTS: 'prune-analytics-events',
 } as const;
 
 export interface ProcessVideoJobData {

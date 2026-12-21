@@ -52,12 +52,19 @@ enum Visibility {
   PRIVATE
 }
 
+// Explicit media pipeline state machine (docs/architecture/VIDEO_PIPELINE.md):
+// PENDING_UPLOAD (= "uploading": draft created, bytes not confirmed) → UPLOADED (object verified)
+// → QUEUED (processing job accepted by the queue) → PROCESSING (worker started) → READY.
+// FAILED = transient/infrastructure failure after all retries (the owner may retry);
+// REJECTED = the media itself is unusable (corrupt, unsupported, too long) – retrying cannot help.
 enum ProcessingStatus {
   PENDING_UPLOAD
   UPLOADED
+  QUEUED
   PROCESSING
   READY
   FAILED
+  REJECTED
 }
 
 // Moderation state of user generated content (videos, comments, projects, stories).
@@ -271,6 +278,7 @@ model User {
   searchHistory         SearchHistory[]
   searchEvents          SearchEvent[]
   categoryAffinities    UserCategoryAffinity[]
+  videoFeedback         VideoFeedback[]
   dailyActivity         UserDailyActivity[]
   reportsFiled          Report[]                  @relation("ReportReporter")
   reportsAgainst        Report[]                  @relation("ReportTargetUser")
@@ -457,6 +465,10 @@ model Video {
   // Upload + processing
   processingStatus ProcessingStatus @default(PENDING_UPLOAD)
   processingError  String?
+  // Pipeline timestamps (queue wait = startedAt - queuedAt, processing time = completedAt - startedAt).
+  processingQueuedAt    DateTime?
+  processingStartedAt   DateTime?
+  processingCompletedAt DateTime?
   sourceKey        String?
   hlsMasterKey     String? // e.g. videos/<id>/hls/master.m3u8
   mp4Key           String? // progressive fallback rendition (also used for non-public playback)
@@ -497,6 +509,7 @@ model Video {
   comments Comment[]
   projects ProjectVideo[]
   messages Message[]
+  feedback VideoFeedback[]
 
   @@index([authorId, publishedAt(sort: Desc)])
   @@index([publishedAt(sort: Desc)])
@@ -1167,4 +1180,46 @@ model UserDailyActivity {
   @@id([userId, day])
   @@index([day])
   @@map("user_daily_activity")
+}
+
+// Explicit negative feedback ("Not interested"). Source of truth for excluding the video from the
+// viewer's feeds and for down-ranking its creator for that viewer. Deleted with the user or video.
+model VideoFeedback {
+  userId    String   @db.Uuid
+  videoId   String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([videoId])
+  @@map("video_feedback")
+}
+
+// Append-only raw behavioural event log (docs/architecture/EVENTS.md). NOT a source of truth for
+// anything user-facing: counters, follows, likes … live in their own tables. No foreign keys on
+// purpose (high write volume, must survive content deletion for aggregate analytics); account purge
+// anonymises `userId`. `id` is the client/server generated event id = idempotency key.
+// Retention: ANALYTICS_EVENT_RETENTION_DAYS (pruned daily). Partition by month on `receivedAt`
+// once the table exceeds the threshold in docs/architecture/CAPACITY_AND_COST.md.
+model AnalyticsEvent {
+  id            String   @id @db.Uuid
+  type          String
+  schemaVersion Int      @default(1)
+  userId        String?  @db.Uuid
+  sessionId     String?
+  videoId       String?  @db.Uuid
+  platform      String
+  appVersion    String?
+  occurredAt    DateTime
+  receivedAt    DateTime @default(now())
+  properties    Json     @default("{}")
+
+  @@index([receivedAt])
+  @@index([type, occurredAt])
+  @@index([videoId, occurredAt])
+  @@index([userId])
+  @@map("analytics_events")
 }

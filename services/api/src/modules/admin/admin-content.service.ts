@@ -253,6 +253,10 @@ export class AdminContentService {
       this.logger.error(`Could not enqueue reprocess of ${id}: ${String(err)}`);
       throw new ApiException(503, 'SERVICE_UNAVAILABLE', 'Processing is temporarily unavailable');
     }
+    await this.prisma.video.updateMany({
+      where: { id, processingStatus: ProcessingStatus.UPLOADED },
+      data: { processingStatus: ProcessingStatus.QUEUED, processingQueuedAt: new Date() },
+    });
     return this.videoDetail(id);
   }
 

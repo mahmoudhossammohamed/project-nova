@@ -152,6 +152,55 @@ describe('diversify', () => {
     expect(ids).toHaveLength(20);
     expect(new Set(ids).size).toBe(20);
   });
+
+  it('spreads categories: a repeat topic is pushed behind a slightly weaker other topic', () => {
+    const w = { ...W, categoryRepeatPenalty: 0.5, explorationEvery: 0 };
+    const scored = scoreCandidates(
+      [
+        cand('a', { categoryId: 'cooking', publishedAt: hoursAgo(1) }),
+        cand('b', { categoryId: 'cooking', publishedAt: hoursAgo(2) }),
+        cand('c', { categoryId: 'music', publishedAt: hoursAgo(6) }),
+      ],
+      signals(),
+      w,
+      NOW,
+    );
+    expect(diversify(scored, w, 3).map((r) => r.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('reserves every N-th slot for an exploration candidate outside known interests', () => {
+    const w = { ...W, explorationEvery: 3 };
+    const known = Array.from({ length: 5 }, (_, i) =>
+      cand(`f${i}`, { sources: new Set(['following']), publishedAt: hoursAgo(i + 1) }),
+    );
+    // much weaker (old) but pure discovery
+    const discovery = cand('explore', { publishedAt: hoursAgo(500) });
+    const ids = diversify(
+      scoreCandidates([...known, discovery], signals(), w, NOW),
+      w,
+      6,
+    ).map((r) => r.id);
+    expect(ids.indexOf('explore')).toBe(2);
+    const off = { ...w, explorationEvery: 0 };
+    const without = diversify(scoreCandidates([...known, discovery], signals(), off, NOW), off, 6);
+    expect(without.map((r) => r.id)[5]).toBe('explore');
+  });
+});
+
+describe('negative feedback', () => {
+  it('never ranks a video marked "Not interested" and demotes its creator', () => {
+    const scored = scoreCandidates(
+      [cand('hidden', { authorId: 'meh' }), cand('other', { authorId: 'meh' }), cand('fine')],
+      signals({ notInterestedIds: new Set(['hidden']), notInterestedAuthorIds: new Set(['meh']) }),
+      W,
+      NOW,
+    );
+    expect(scored.map((s) => s.candidate.id)).not.toContain('hidden');
+    const other = scored.find((s) => s.candidate.id === 'other')!;
+    const fine = scored.find((s) => s.candidate.id === 'fine')!;
+    expect(other.breakdown.negativeFeedback).toBe(1);
+    expect(fine.breakdown.total - other.breakdown.total).toBeCloseTo(W.notInterestedAuthorPenalty);
+  });
 });
 
 describe('decayedAffinity', () => {

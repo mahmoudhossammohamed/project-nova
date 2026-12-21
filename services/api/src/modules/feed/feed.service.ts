@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Page } from '@nova/shared-contracts';
 import type { Locale } from '../../common/http/locale';
 import { clampLimit, decodeCursor, encodeCursor } from '../../common/pagination';
 import { VisibilityService } from '../../common/privacy';
 import { RedisService } from '../../common/redis';
+import { CircuitBreaker, CircuitOpenError, TimeoutError, withTimeout } from '../../common/resilience';
+import { TelemetryService } from '../../common/telemetry';
 import { PrismaService } from '../../database';
+import type { Prisma } from '../../generated/prisma/client';
 import type { VideoViewDto } from '../videos/dto/video-views.dto';
 import { VideoListingService } from '../videos/video-listing.service';
 import { VideoPresenter } from '../videos/video.presenter';
@@ -29,6 +32,15 @@ const snapshotKey = (id: string): string => `feed:snapshot:${id}`;
 
 @Injectable()
 export class FeedService {
+  private readonly logger = new Logger(FeedService.name);
+  /** Per replica: after 5 consecutive ranking failures, skip ranking for 30 s (serve the fallback). */
+  readonly breaker = new CircuitBreaker('feed-ranking', {
+    failureThreshold: 5,
+    resetTimeoutMs: 30_000,
+  });
+  private readonly fallbacks;
+  private readonly rankDuration;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly visibility: VisibilityService,
@@ -37,7 +49,20 @@ export class FeedService {
     private readonly presenter: VideoPresenter,
     @Inject(RANKING_STRATEGY) private readonly strategy: RankingStrategy,
     @Inject(FEED_WEIGHTS) private readonly weights: FeedWeights,
-  ) {}
+    telemetry: TelemetryService,
+  ) {
+    this.fallbacks = telemetry.counter(
+      'nova_feed_ranking_fallback_total',
+      'For-You snapshots served by the non-personalised fallback',
+      ['reason'],
+    );
+    this.rankDuration = telemetry.histogram(
+      'nova_feed_ranking_duration_seconds',
+      'Duration of For-You ranking (snapshot creation)',
+      ['strategy', 'outcome'],
+      [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 1.5, 2.5],
+    );
+  }
 
   /**
    * "For You". The first page ranks once and stores the ordered ids as a snapshot (Redis, 15 min); the
@@ -103,7 +128,7 @@ export class FeedService {
   }
 
   private async snapshot(id: string, viewerId: string | null): Promise<Snapshot> {
-    const raw = await this.redis.client.get(snapshotKey(id));
+    const raw = await this.cachedSnapshot(id);
     if (raw) {
       const stored = JSON.parse(raw) as Snapshot;
       if (stored.v !== viewerId) {
@@ -111,19 +136,78 @@ export class FeedService {
       }
       return stored;
     }
-    const ranked = await this.strategy.rank({
-      viewerId,
-      now: new Date(),
-      size: this.weights.snapshotSize,
-    });
-    const snapshot: Snapshot = { v: viewerId, ids: ranked.map((item) => item.id) };
-    await this.redis.client.set(
-      snapshotKey(id),
-      JSON.stringify(snapshot),
-      'EX',
-      this.weights.snapshotTtlSeconds,
-    );
+    const now = new Date();
+    const { ids, fallback } = await this.rankOrFallback(viewerId, now);
+    const snapshot: Snapshot = { v: viewerId, ids };
+    try {
+      await this.redis.client.set(
+        snapshotKey(id),
+        JSON.stringify(snapshot),
+        'EX',
+        fallback ? this.weights.fallbackSnapshotTtlSeconds : this.weights.snapshotTtlSeconds,
+      );
+    } catch (err) {
+      // without Redis the first page still works; deeper pages re-rank at the same offset
+      this.logger.warn(`Feed snapshot not stored: ${String(err)}`);
+    }
     return snapshot;
+  }
+
+  private async cachedSnapshot(id: string): Promise<string | null> {
+    try {
+      return await this.redis.client.get(snapshotKey(id));
+    } catch (err) {
+      this.logger.warn(`Feed snapshot cache unavailable: ${String(err)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Personalised ranking under a time budget and a circuit breaker. Any failure (timeout, DB error, open
+   * circuit) degrades to the non-personalised fallback instead of failing the request: the feed is the
+   * product's front door and must stay available while ranking is unhealthy.
+   */
+  private async rankOrFallback(
+    viewerId: string | null,
+    now: Date,
+  ): Promise<{ ids: string[]; fallback: boolean }> {
+    const stop = this.rankDuration.startTimer({ strategy: this.strategy.name });
+    try {
+      const ranked = await this.breaker.execute(() =>
+        withTimeout('feed-ranking', this.weights.rankingTimeoutMs, () =>
+          this.strategy.rank({ viewerId, now, size: this.weights.snapshotSize }),
+        ),
+      );
+      stop({ outcome: 'ok' });
+      return { ids: ranked.map((item) => item.id), fallback: false };
+    } catch (err) {
+      const reason =
+        err instanceof TimeoutError
+          ? 'timeout'
+          : err instanceof CircuitOpenError
+            ? 'circuit_open'
+            : 'error';
+      stop({ outcome: reason });
+      this.fallbacks.inc({ reason });
+      if (reason === 'error') this.logger.error(`Feed ranking failed: ${String(err)}`);
+      return { ids: await this.fallbackIds(viewerId, now), fallback: true };
+    }
+  }
+
+  /** Visible trending-then-fresh videos: one indexed query, no per-viewer signals. */
+  private async fallbackIds(viewerId: string | null, now: Date): Promise<string[]> {
+    const where: Prisma.VideoWhereInput[] = [
+      this.visibility.videoVisibleWhere(viewerId),
+      { publishedAt: { lte: now } },
+    ];
+    if (viewerId) where.push({ authorId: { not: viewerId } });
+    const rows = await this.prisma.video.findMany({
+      where: { AND: where },
+      orderBy: [{ trendingScore: 'desc' }, { publishedAt: 'desc' }, { id: 'desc' }],
+      take: this.weights.snapshotSize,
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 
   private async stillVisible(ids: string[], viewerId: string | null): Promise<string[]> {

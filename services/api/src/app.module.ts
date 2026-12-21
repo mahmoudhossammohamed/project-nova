@@ -16,6 +16,7 @@ import { QueuesModule } from './common/queues';
 import { RealtimeModule } from './common/realtime';
 import { RedisModule } from './common/redis';
 import { FeatureFlagGuard, SettingsModule } from './common/settings';
+import { TelemetryModule } from './common/telemetry';
 import { AppThrottlerGuard, ThrottlingModule } from './common/throttling';
 import { ConfigModule } from './config';
 import { DatabaseModule } from './database';
@@ -45,6 +46,7 @@ import { VideosModule } from './modules/videos/videos.module';
     // infrastructure (all global)
     ConfigModule,
     LoggingModule,
+    TelemetryModule,
     DatabaseModule,
     RedisModule,
     QueuesModule,

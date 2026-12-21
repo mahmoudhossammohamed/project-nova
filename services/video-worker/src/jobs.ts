@@ -117,7 +117,7 @@ export async function handleProcessVideo(
       );
       const outcome = await ctx.api.postVideoResult(
         videoId,
-        { status: 'FAILED', error: err.userMessage },
+        { status: 'FAILED', error: err.userMessage, rejected: true, failureReason: err.reason },
         idempotencyKey,
       );
       if (outcome === 'gone')

@@ -15,21 +15,30 @@ enum ProcessingStatus {
   /// Playable.
   ready,
 
-  /// Processing failed.
-  failed;
+  /// Processing failed (retryable).
+  failed,
+
+  /// The file itself is unacceptable (corrupt, unsupported, too long);
+  /// re-uploading the same file cannot succeed.
+  rejected;
 
   /// Decodes the contract value (`READY`, `PENDING_UPLOAD`, …). Unknown
-  /// values map to [processing] so polling simply continues.
+  /// values map to [processing] so polling simply continues. `QUEUED` (job
+  /// accepted, waiting for a worker) is presented as [uploaded].
   static ProcessingStatus parse(String? value) => switch (value) {
     'PENDING_UPLOAD' => pendingUpload,
-    'UPLOADED' => uploaded,
+    'UPLOADED' || 'QUEUED' => uploaded,
     'READY' => ready,
     'FAILED' => failed,
+    'REJECTED' => rejected,
     _ => processing,
   };
 
   /// Terminal states stop polling.
-  bool get isTerminal => this == ready || this == failed;
+  bool get isTerminal => this == ready || this == failed || this == rejected;
+
+  /// Processing ended without a playable video.
+  bool get isFailure => this == failed || this == rejected;
 }
 
 /// `GET /videos/:id/status`.

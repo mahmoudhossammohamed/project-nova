@@ -10,6 +10,12 @@ import { VideoEventsService } from './video-events.service';
 import { publishVideoTx } from './video-publishing';
 
 const MAX_ERROR_LENGTH = 500;
+/** States in which the worker may still report progress or a result. */
+const IN_FLIGHT: ProcessingStatus[] = [
+  ProcessingStatus.UPLOADED,
+  ProcessingStatus.QUEUED,
+  ProcessingStatus.PROCESSING,
+];
 /** Monotonic progress: never moves backwards, whatever the order callbacks arrive in. */
 const MAX_SCRIPT = `local cur = tonumber(redis.call('get', KEYS[1]) or '0'); local v = tonumber(ARGV[1]);
 if v > cur then redis.call('set', KEYS[1], ARGV[1], 'EX', ARGV[2]); return v end return cur`;
@@ -32,10 +38,7 @@ export class VideoProcessingService {
 
   async progress(videoId: string, body: VideoProcessingProgress): Promise<CallbackOutcome> {
     const video = await this.findOrFail(videoId);
-    if (
-      video.processingStatus !== ProcessingStatus.UPLOADED &&
-      video.processingStatus !== ProcessingStatus.PROCESSING
-    ) {
+    if (!IN_FLIGHT.includes(video.processingStatus)) {
       return 'ignored';
     }
     const value = Math.min(99, Math.max(0, Math.round(body.progress)));
@@ -46,10 +49,13 @@ export class VideoProcessingService {
       String(value),
       String(PROGRESS_TTL_SECONDS),
     );
-    if (video.processingStatus === ProcessingStatus.UPLOADED) {
+    if (video.processingStatus !== ProcessingStatus.PROCESSING) {
       await this.prisma.video.updateMany({
-        where: { id: videoId, processingStatus: ProcessingStatus.UPLOADED },
-        data: { processingStatus: ProcessingStatus.PROCESSING },
+        where: {
+          id: videoId,
+          processingStatus: { in: [ProcessingStatus.UPLOADED, ProcessingStatus.QUEUED] },
+        },
+        data: { processingStatus: ProcessingStatus.PROCESSING, processingStartedAt: new Date() },
       });
     }
     return 'applied';
@@ -57,7 +63,9 @@ export class VideoProcessingService {
 
   async result(videoId: string, body: VideoProcessingResult): Promise<CallbackOutcome> {
     const video = await this.findOrFail(videoId);
-    if (body.status === 'FAILED') return this.fail(video.id, body.error);
+    if (body.status === 'FAILED') {
+      return this.fail(video.id, body.error, body.rejected === true, body.failureReason);
+    }
 
     for (const key of [body.hlsMasterKey, body.mp4Key, body.thumbnailKey]) {
       if (key) this.assertOwnKey(videoId, key);
@@ -79,12 +87,13 @@ export class VideoProcessingService {
           id: videoId,
           deletedAt: null,
           processingStatus: {
-            in: [ProcessingStatus.UPLOADED, ProcessingStatus.PROCESSING, ProcessingStatus.FAILED],
+            in: [...IN_FLIGHT, ProcessingStatus.FAILED],
           },
         },
         data: {
           processingStatus: ProcessingStatus.READY,
           processingError: null,
+          processingCompletedAt: now,
           durationMs: body.durationMs ?? null,
           width: body.width ?? null,
           height: body.height ?? null,
@@ -119,20 +128,25 @@ export class VideoProcessingService {
     return 'applied';
   }
 
-  private async fail(videoId: string, error: string | undefined): Promise<CallbackOutcome> {
+  private async fail(
+    videoId: string,
+    error: string | undefined,
+    rejected: boolean,
+    reason: string | undefined,
+  ): Promise<CallbackOutcome> {
     const updated = await this.prisma.video.updateMany({
-      where: {
-        id: videoId,
-        processingStatus: { in: [ProcessingStatus.UPLOADED, ProcessingStatus.PROCESSING] },
-      },
+      where: { id: videoId, processingStatus: { in: IN_FLIGHT } },
       data: {
-        processingStatus: ProcessingStatus.FAILED,
+        processingStatus: rejected ? ProcessingStatus.REJECTED : ProcessingStatus.FAILED,
         processingError: (error ?? 'Processing failed').slice(0, MAX_ERROR_LENGTH),
+        processingCompletedAt: new Date(),
         publishRequested: false,
       },
     });
     if (updated.count > 0)
-      this.logger.warn(`Video ${videoId} processing failed: ${error ?? 'unknown'}`);
+      this.logger.warn(
+        `Video ${videoId} processing ${rejected ? 'rejected' : 'failed'}: ${reason ?? error ?? 'unknown'}`,
+      );
     return updated.count > 0 ? 'applied' : 'ignored';
   }
 

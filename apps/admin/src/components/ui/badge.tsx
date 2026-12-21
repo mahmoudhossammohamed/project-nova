@@ -53,9 +53,11 @@ const STATUS_TONES = {
   processing: {
     PENDING_UPLOAD: 'neutral',
     UPLOADED: 'info',
+    QUEUED: 'info',
     PROCESSING: 'info',
     READY: 'success',
     FAILED: 'danger',
+    REJECTED: 'danger',
   },
   moderationStatus: { ACTIVE: 'success', PENDING_REVIEW: 'warning', REMOVED: 'danger' },
   targetType: {
