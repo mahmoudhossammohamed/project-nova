@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Brand palette. Contrast of every text/background pair used by the
 /// [ColorScheme]s below is verified (≥ 4.5:1) in `test/core/theme`.

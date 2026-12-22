@@ -45,6 +45,7 @@ void main() {
 
   ProviderContainer make() {
     final c = ProviderContainer(
+      retry: (_, _) => null,
       overrides: [
         ...h.overrides,
         realtimeClientProvider.overrideWithValue(rt),

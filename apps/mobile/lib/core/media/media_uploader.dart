@@ -105,9 +105,8 @@ class UploadedMedia {
 class MediaUploader {
   /// Creates an uploader. [storageDio] performs the signed `PUT`; it must
   /// not carry the API's bearer interceptor (the URL is pre-signed).
-  MediaUploader({required ApiClient api, required Dio storageDio})
-    : _api = api,
-      _storage = storageDio;
+  MediaUploader({required this._api, required Dio storageDio})
+    : _storage = storageDio;
 
   final ApiClient _api;
   final Dio _storage;

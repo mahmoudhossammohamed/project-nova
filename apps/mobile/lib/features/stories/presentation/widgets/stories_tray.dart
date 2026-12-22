@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/routing/routes.dart';
@@ -23,7 +23,7 @@ class StoriesTray extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(storiesEnabledProvider)) return const SizedBox.shrink();
-    final groups = ref.watch(storiesFeedProvider).valueOrNull;
+    final groups = ref.watch(storiesFeedProvider).value;
     if (groups == null) return const SizedBox.shrink();
     final me = ref.watch(currentUserProvider);
     final hasOwn = groups.any((g) => g.user.id == me?.id);

@@ -38,8 +38,10 @@ abstract interface class RealtimeSocket {
 }
 
 /// Creates one (unconnected) socket for a handshake with [token].
-typedef RealtimeSocketFactory =
-    RealtimeSocket Function({required String url, required String token});
+typedef RealtimeSocketFactory = RealtimeSocket Function({
+  required String url,
+  required String token,
+});
 
 /// [RealtimeSocket] over `socket_io_client` (namespace `/realtime`, JWT in
 /// the handshake `auth`, never in the query string). The library's own

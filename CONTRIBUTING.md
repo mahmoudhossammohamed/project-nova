@@ -5,7 +5,7 @@ Read `AGENTS.md`, `docs/ARCHITECTURE.md` and `docs/PROJECT_STATUS.md` first.
 
 ## Getting started
 
-1. Prerequisites: Node.js ≥ 22, npm ≥ 10, Docker (with Compose v2), Flutter 3.41+ (for `apps/mobile`), FFmpeg (only when running the worker outside Docker).
+1. Prerequisites: Node.js ≥ 22, npm ≥ 10, Docker (with Compose v2), Flutter 3.50+ (for `apps/mobile`), FFmpeg (only when running the worker outside Docker).
 2. `cp .env.example .env` and adjust values (development defaults work out of the box).
 3. `npm install` (installs every workspace) and `docker compose up -d` (Postgres, Redis, Mailpit).
 4. Prepare the database: `npm run prisma:migrate:deploy -w @nova/api && npm run prisma:seed -w @nova/api`.
