@@ -2,7 +2,11 @@
 
 _Last updated: after the CI baseline and dependency upgrade pass (December 2026), merged with the security, identity & access workstream (see "Security & identity workstream" below). Detailed, evidence-based status: [`RELEASE_READINESS.md`](RELEASE_READINESS.md); findings: [`FINAL_TECHNICAL_AUDIT.md`](FINAL_TECHNICAL_AUDIT.md)._
 
-## Security & identity workstream (latest)
+## Mobile polish workstream
+
+Images are cached on disk (100 MB, cleared on sign-out) and decoded at display size; the feed keeps the poster until the first frame; content-shaped skeletons replace full-screen spinners; press feedback, haptics, double-tap to like, one motion scale with a grid-to-viewer cover flight, small-phone / large-text fixes, clearer empty and error states, and narrower rebuilds. Latest mobile run: analyze clean, 540 tests pass (+3 skipped smoke tests). No speed measurements were taken, and nothing was run on a physical device.
+
+## Security & identity workstream
 
 MFA enrollment and phone verification require a verified inbox. Password reset and verified OAuth claims (including concurrent registration) remove untrusted factors and pending email changes, without stripping verified accounts of MFA. Passwordless accounts without MFA must confirm email changes and deletion with a single-use code sent to the current address.
 
@@ -80,6 +84,8 @@ Also from the CI pass:
 ## Open audit items (non-blocking)
 
 F-06 CDN signing for restricted videos on S3, F-07 FCM wiring in app, F-08 Android release signing/app id placeholder, F-09 `minAppVersion` gate, F-10 in-app notice for suspended users, F-14 internal-token dev default drift. Details in the audit.
+
+Mobile: `FeedPager.dispose` reads a lazy `ref` field, so closing a viewer before any view was reported throws `StateError` while disposing (`feed_pager.dart`, `_reporter`).
 
 ## Decisions & assumptions
 
