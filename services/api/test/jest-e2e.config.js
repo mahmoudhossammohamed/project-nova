@@ -20,4 +20,7 @@ module.exports = {
   testEnvironment: 'node',
   testTimeout: 30000,
   maxWorkers: 1,
+  // One worker keeps suites serial against the shared database; recycle it between suites once it
+  // grows past this, since each suite loads a full Nest application graph into a fresh module registry.
+  workerIdleMemoryLimit: '1GB',
 };

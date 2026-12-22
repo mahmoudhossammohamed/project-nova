@@ -54,7 +54,6 @@ module.exports = {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2022,
         esModuleInterop: true,
-        inlineSourceMap: true,
       },
     });
     return { code: outputText };
