@@ -3,11 +3,13 @@
  *
  *   npm run seed:demo -w @nova/api            # ~5k users, 20k videos, ...
  *   DEMO_SCALE=0.1 npm run seed:demo -w @nova/api
+ *   DEMO_LOGIN_PASSWORD='Str0ng!Passw0rd' npm run seed:demo -w @nova/api   # user0..49 can sign in
  *
  * Refuses to run in production or against a database whose name does not look disposable. The same
  * `DEMO_SEED` (default 1) always produces the same rows. Existing demo rows are replaced.
  */
 import { PrismaPg } from '@prisma/adapter-pg';
+import * as argon2 from 'argon2';
 import { loadEnvFiles } from '../src/config/load-env';
 import { splitDatabaseUrl } from '../src/database/prisma.service';
 import {
@@ -77,6 +79,16 @@ async function main(): Promise<void> {
 
   try {
     log('clearing previous demo data');
+    // Conversations do not cascade from users; delete demo ones (and ones orphaned by earlier runs)
+    // first, otherwise the deterministic ids collide on re-runs.
+    await prisma.conversation.deleteMany({
+      where: {
+        OR: [
+          { participants: { some: { user: { email: { endsWith: '@demo.nova.test' } } } } },
+          { participants: { none: {} } },
+        ],
+      },
+    });
     await prisma.user.deleteMany({ where: { email: { endsWith: '@demo.nova.test' } } });
     await prisma.hashtag.deleteMany({ where: { tag: { startsWith: 'demo' } } });
     await prisma.category.deleteMany({ where: { slug: { startsWith: 'demo-' } } });
@@ -100,6 +112,18 @@ async function main(): Promise<void> {
       isPrivate: i % 20 === 0,
     }));
     await chunked(users, (data) => prisma.user.createMany({ data }));
+    // Optional login credentials for load tests (scripts/load-test.mjs): one argon2 hash shared by
+    // the first DEMO_LOGIN_USERS demo accounts. Without DEMO_LOGIN_PASSWORD nobody can sign in.
+    const loginPassword = process.env.DEMO_LOGIN_PASSWORD;
+    if (loginPassword) {
+      const loginUsers = Math.min(users.length, Number(process.env.DEMO_LOGIN_USERS ?? '50'));
+      const passwordHash = await argon2.hash(loginPassword, { type: argon2.argon2id });
+      await prisma.user.updateMany({
+        where: { id: { in: users.slice(0, loginUsers).map((u) => u.id) } },
+        data: { passwordHash },
+      });
+      log(`login enabled for user0..user${loginUsers - 1}`);
+    }
     await chunked(users, (batch) =>
       prisma.profile.createMany({
         data: batch.map((u, i) => ({ userId: u.id, displayName: `Demo User ${i} ${u.username}` })),
