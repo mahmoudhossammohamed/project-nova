@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
+import 'package:nova_app/features/auth/domain/entities/social_provider.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/chat/presentation/controllers/chat_controller.dart';
 import 'package:nova_app/features/comments/data/comments_repository.dart';
@@ -184,5 +185,18 @@ void main() {
     );
     expect(await pending, date);
     expect(await h.tokenStore.read(), isNull);
+  });
+
+  test('social login after disposal still stores the session', () async {
+    hold('POST', '/auth/oauth/google');
+    await container.read(authControllerProvider.future);
+    final pending = container
+        .read(authControllerProvider.notifier)
+        .loginWithSocial(provider: SocialProvider.google, idToken: 'id-token');
+    await started.future;
+    container.dispose();
+    response.complete(FakeResponse.json(200, authResponseJson()));
+    await expectLater(pending, completes);
+    expect((await h.tokenStore.read())?.accessToken, 'access-1');
   });
 }
