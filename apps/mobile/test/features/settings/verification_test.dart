@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/app/nova_app.dart';
 import 'package:nova_app/app/router/app_router.dart';
 import 'package:nova_app/core/routing/routes.dart';

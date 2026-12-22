@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/errors/api_error_codes.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/failure_messages.dart';
@@ -271,7 +271,7 @@ void main() {
             currentUserProvider.overrideWithValue(
               MeView.fromJson(meJson(status: status)),
             ),
-            restrictionReasonProvider.overrideWith((ref) => reason),
+            restrictionReasonProvider.overrideWithBuild((ref, _) => reason),
           ],
           child: const Scaffold(
             body: AccountStatusScope(child: Text('app content')),

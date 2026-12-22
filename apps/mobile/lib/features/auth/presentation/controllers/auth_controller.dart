@@ -139,7 +139,7 @@ class AuthController extends AsyncNotifier<AuthState> {
   void _setUser(MeView user) {
     _identify(user);
     if (!user.isReadOnlyRestricted) {
-      ref.read(restrictionReasonProvider.notifier).state = null;
+      ref.read(restrictionReasonProvider.notifier).set(null);
     }
     state = AsyncData(AuthAuthenticated(user));
   }
@@ -169,7 +169,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       case SessionEvent.accountStateChanged:
         final reason = ref.read(tokenManagerProvider).restrictionReason;
         if (reason != null) {
-          ref.read(restrictionReasonProvider.notifier).state = reason;
+          ref.read(restrictionReasonProvider.notifier).set(reason);
         }
         // The session is valid; only the cached status was stale.
         unawaited(refreshMe().catchError((Object _) {}));
@@ -179,7 +179,16 @@ class AuthController extends AsyncNotifier<AuthState> {
 
 /// Why staff put the account in read-only mode (`details.reason` of the last
 /// `403 ACCOUNT_RESTRICTED`), for the status banner. In memory only.
-final restrictionReasonProvider = StateProvider<String?>((ref) => null);
+final restrictionReasonProvider = NotifierProvider<RestrictionReason, String?>(
+  RestrictionReason.new,
+);
+
+class RestrictionReason extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? reason) => state = reason;
+}
 
 /// True between a successful registration and the first settings sync: the
 /// new account has server defaults, so the language/theme chosen on the

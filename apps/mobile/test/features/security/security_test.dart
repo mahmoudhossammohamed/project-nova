@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/app/nova_app.dart';
 import 'package:nova_app/app/router/app_router.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -21,8 +21,7 @@ import '../../support/harness.dart';
 void main() {
   const setupJson = {
     'secret': 'JBSWY3DPEHPK3PXP',
-    'otpauthUri':
-        'otpauth://totp/Nova:ada@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Nova',
+    'otpauthUri': 'otpauth://totp/Nova:ada@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Nova',
     'issuer': 'Nova',
     'accountName': 'ada@example.com',
   };

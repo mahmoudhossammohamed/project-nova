@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/errors/api_error_codes.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
@@ -72,7 +72,7 @@ class _PhoneSettingsScreenState extends ConsumerState<PhoneSettingsScreen>
   /// Marks the feature unavailable when the server has no SMS provider.
   void _noteFailure(AppFailure? error) {
     if (error != null && error.code == ApiErrorCode.featureDisabled) {
-      ref.read(phoneVerificationAvailableProvider.notifier).state = false;
+      ref.read(phoneVerificationAvailableProvider.notifier).markUnavailable();
     }
   }
 

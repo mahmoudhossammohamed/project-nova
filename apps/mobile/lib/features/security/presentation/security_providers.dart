@@ -9,4 +9,14 @@ final mfaStatusProvider = FutureProvider.autoDispose<MfaStatus>(
 
 /// `false` once the server answered a phone call with `404 FEATURE_DISABLED`
 /// (no SMS provider configured): the phone UI is hidden from then on.
-final phoneVerificationAvailableProvider = StateProvider<bool>((ref) => true);
+final phoneVerificationAvailableProvider =
+    NotifierProvider<PhoneVerificationAvailability, bool>(
+      PhoneVerificationAvailability.new,
+    );
+
+class PhoneVerificationAvailability extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void markUnavailable() => state = false;
+}
