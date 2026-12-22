@@ -33,7 +33,7 @@ class AuthController extends AsyncNotifier<AuthState> {
     ref.onDispose(subscription.cancel);
 
     final user = await _repository.restoreSession();
-    _identify(user);
+    if (ref.mounted) _identify(user);
     return user == null ? const AuthUnauthenticated() : AuthAuthenticated(user);
   }
 
@@ -56,7 +56,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       password: password,
       secondFactor: secondFactor,
     );
-    _setUser(user);
+    if (ref.mounted) _setUser(user);
   }
 
   /// Signs in with a social/OIDC ID token (data layer for a future UI; the
@@ -73,7 +73,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       nonce: nonce,
       secondFactor: secondFactor,
     );
-    _setUser(user);
+    if (ref.mounted) _setUser(user);
   }
 
   /// Creates an account and signs in.
@@ -91,28 +91,31 @@ class AuthController extends AsyncNotifier<AuthState> {
           ? null
           : displayName!.trim(),
     );
+    if (!ref.mounted) return;
     ref.read(freshRegistrationProvider.notifier).state = true;
     _setUser(user);
   }
 
   /// Signs out of this device.
   Future<void> logout() async {
+    final repository = _repository;
     await ref.read(pushRegistrarProvider).unregister();
-    await _repository.logout();
-    _signedOut();
+    await repository.logout();
+    if (ref.mounted) _signedOut();
   }
 
   /// Signs out of every device.
   Future<void> logoutAll() async {
+    final repository = _repository;
     await ref.read(pushRegistrarProvider).unregister();
-    await _repository.logoutAll();
-    _signedOut();
+    await repository.logoutAll();
+    if (ref.mounted) _signedOut();
   }
 
   /// Re-fetches `GET /me` (pull-to-refresh, after verifying the email, …).
   Future<void> refreshMe() async {
     final user = await _repository.fetchMe();
-    if (state.value is AuthAuthenticated) _setUser(user);
+    if (ref.mounted && state.value is AuthAuthenticated) _setUser(user);
   }
 
   /// Schedules account deletion, then signs out locally. Returns the date
@@ -124,11 +127,13 @@ class AuthController extends AsyncNotifier<AuthState> {
     String? password,
     SecondFactor? secondFactor,
   }) async {
-    final scheduledAt = await _repository.deleteAccount(
+    final repository = _repository;
+    final scheduledAt = await repository.deleteAccount(
       password: password,
       secondFactor: secondFactor,
     );
-    await _repository.clearLocalSession();
+    await repository.clearLocalSession();
+    if (!ref.mounted) return scheduledAt;
     _signedOut(
       reason: SignedOutReason.deletionScheduled,
       deletionScheduledAt: scheduledAt,

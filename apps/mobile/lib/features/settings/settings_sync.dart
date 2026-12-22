@@ -39,6 +39,7 @@ Future<void> syncServerSettings(
       .firstOrNull;
   if (serverLocale != null && serverLocale != effective) {
     await ref.read(localeControllerProvider.notifier).select(serverLocale);
+    if (!ref.mounted) return;
   }
   final serverTheme = ThemeMode.values
       .where((m) => m.name == server.theme)
@@ -57,6 +58,7 @@ final settingsSyncProvider = Provider<void>((ref) {
   final settings = ref.read(currentUserProvider)!.settings;
   unawaited(
     Future<void>.microtask(() async {
+      if (!ref.mounted) return;
       if (fresh) ref.read(freshRegistrationProvider.notifier).state = false;
       await syncServerSettings(ref, settings, fresh: fresh);
     }),

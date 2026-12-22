@@ -88,6 +88,7 @@ class FeedNotifier extends Notifier<PagedState<VideoView>>
     );
     try {
       final result = await _repo.setLiked(id, like: !wasLiked);
+      if (!ref.mounted) return null;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -97,6 +98,7 @@ class FeedNotifier extends Notifier<PagedState<VideoView>>
       );
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -127,6 +129,7 @@ class FeedNotifier extends Notifier<PagedState<VideoView>>
     );
     try {
       final result = await _repo.setSaved(id, save: !wasSaved);
+      if (!ref.mounted) return null;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -136,6 +139,7 @@ class FeedNotifier extends Notifier<PagedState<VideoView>>
       );
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -176,7 +180,7 @@ class FeedNotifier extends Notifier<PagedState<VideoView>>
       await _repo.setFollowing(authorId, follow: !wasFollowing);
       return null;
     } on AppFailure catch (failure) {
-      apply(following: wasFollowing);
+      if (ref.mounted) apply(following: wasFollowing);
       return failure;
     } finally {
       _pending.remove('follow:$authorId');
