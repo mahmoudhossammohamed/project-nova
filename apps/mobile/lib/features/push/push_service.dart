@@ -92,14 +92,14 @@ class PushRegistrar {
     if (!push.isSupported) return false;
     if (await push.permission() != PushPermission.granted) return false;
     final token = await push.token();
-    return token != null && await _register(token);
+    return _ref.mounted && token != null && await _register(token);
   }
 
   /// Asks for permission (user-initiated) and registers on success.
   Future<PushPermission> enable() async {
     final push = _ref.read(pushServiceProvider);
     final result = await push.requestPermission();
-    if (result == PushPermission.granted) await sync();
+    if (_ref.mounted && result == PushPermission.granted) await sync();
     return result;
   }
 
@@ -124,7 +124,7 @@ class PushRegistrar {
     if (!push.isSupported) return;
     try {
       final token = _registered ?? await push.token();
-      if (token == null) return;
+      if (!_ref.mounted || token == null) return;
       await _ref
           .read(apiClientProvider)
           .delete('/me/devices/${Uri.encodeComponent(token)}')

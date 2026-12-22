@@ -54,9 +54,9 @@ class FollowOverrides extends Notifier<Map<String, FollowStatus>> {
         await repository.unfollow(userId);
         result = FollowStatus.none;
       }
-      record(userId, result);
+      if (ref.mounted) record(userId, result);
     } on AppFailure {
-      record(userId, current);
+      if (ref.mounted) record(userId, current);
       rethrow;
     } finally {
       _inFlight.remove(userId);

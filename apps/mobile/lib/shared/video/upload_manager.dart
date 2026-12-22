@@ -194,6 +194,7 @@ class UploadManager extends Notifier<UploadState> {
     final record = pending;
     if (record == null || state.isActive) return false;
     final source = await ref.read(uploadSourceOpenerProvider)(record.path);
+    if (!ref.mounted) return false;
     if (source == null) {
       await _prefs.setPendingUpload(null);
       return false;
@@ -218,7 +219,7 @@ class UploadManager extends Notifier<UploadState> {
   Future<void> discardPending() async {
     final record = pending;
     await _prefs.setPendingUpload(null);
-    if (record == null) return;
+    if (!ref.mounted || record == null) return;
     try {
       await ref.read(videoRepositoryProvider).delete(record.videoId);
     } on AppFailure catch (failure) {
@@ -234,7 +235,7 @@ class UploadManager extends Notifier<UploadState> {
     token.cancel('user');
     state = UploadState(stage: UploadStage.cancelled, videoId: id);
     await _prefs.setPendingUpload(null);
-    if (id != null) {
+    if (ref.mounted && id != null) {
       try {
         await ref.read(videoRepositoryProvider).delete(id);
       } on AppFailure catch (failure) {
@@ -265,9 +266,11 @@ class UploadManager extends Notifier<UploadState> {
           .run(
             job,
             cancelToken: token,
-            onCreated: (id) => unawaited(_remember(job, id)),
+            onCreated: (id) {
+              if (ref.mounted) unawaited(_remember(job, id));
+            },
             onProgress: (progress) {
-              if (token.isCancelled) return;
+              if (!ref.mounted || token.isCancelled) return;
               state = UploadState(
                 stage: progress.stage,
                 fraction: progress.fraction,
@@ -276,7 +279,9 @@ class UploadManager extends Notifier<UploadState> {
               );
             },
           );
+      if (!ref.mounted) return;
       await _prefs.setPendingUpload(null);
+      if (!ref.mounted) return;
       state = UploadState(
         stage: UploadStage.done,
         fraction: 1,
@@ -285,11 +290,11 @@ class UploadManager extends Notifier<UploadState> {
         label: label,
       );
     } on UploadCancelled {
-      if (state.stage != UploadStage.cancelled) {
+      if (ref.mounted && state.stage != UploadStage.cancelled) {
         state = UploadState(stage: UploadStage.cancelled, label: label);
       }
     } on AppFailure catch (failure) {
-      if (token.isCancelled) return;
+      if (!ref.mounted || token.isCancelled) return;
       state = UploadState(
         stage: UploadStage.failed,
         fraction: state.fraction,

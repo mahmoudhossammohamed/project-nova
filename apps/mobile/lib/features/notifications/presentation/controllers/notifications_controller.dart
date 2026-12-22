@@ -40,8 +40,12 @@ class UnreadNotificationsNotifier extends Notifier<int> {
 
   /// Re-reads the count from the server.
   Future<void> refresh() async {
+    if (!ref.mounted) return;
     try {
-      state = await ref.read(notificationsRepositoryProvider).unreadCount();
+      final count = await ref
+          .read(notificationsRepositoryProvider)
+          .unreadCount();
+      if (ref.mounted) state = count;
     } on AppFailure {
       // Keep the last known value.
     }
@@ -92,6 +96,7 @@ class NotificationsNotifier extends PagedNotifier<NotificationView> {
       await _repo.markRead(id);
       return true;
     } on AppFailure {
+      if (!ref.mounted) return false;
       updateItem(id, (n) => n.copyWith(isRead: false));
       unawaited(ref.read(unreadNotificationsProvider.notifier).refresh());
       return false;
@@ -109,6 +114,7 @@ class NotificationsNotifier extends PagedNotifier<NotificationView> {
       await _repo.markAllRead();
       return true;
     } on AppFailure {
+      if (!ref.mounted) return false;
       state = state.copyWith(items: before);
       unawaited(ref.read(unreadNotificationsProvider.notifier).refresh());
       return false;
@@ -128,6 +134,7 @@ class NotificationsNotifier extends PagedNotifier<NotificationView> {
       await _repo.delete(id);
       return true;
     } on AppFailure {
+      if (!ref.mounted) return false;
       state = state.copyWith(items: before);
       unawaited(ref.read(unreadNotificationsProvider.notifier).refresh());
       return false;

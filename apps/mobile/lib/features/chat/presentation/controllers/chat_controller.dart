@@ -129,7 +129,6 @@ class ChatController extends Notifier<ChatState> {
   Timer? _typingKeepAlive;
   bool _typingSent = false;
   bool _typingRefreshDue = false;
-  bool _disposed = false;
   String? _lastReadId;
 
   /// Idle time after which "stopped typing" is sent.
@@ -143,7 +142,6 @@ class ChatController extends Notifier<ChatState> {
 
   @override
   ChatState build() {
-    _disposed = false;
     final realtime = ref.watch(realtimeClientProvider);
     final sub = realtime.events.listen(_onEvent);
     ref
@@ -161,7 +159,6 @@ class ChatController extends Notifier<ChatState> {
         if (!was && (next.value ?? false)) unawaited(flushQueued());
       })
       ..onDispose(() {
-        _disposed = true;
         unawaited(sub.cancel());
         _typingStop?.cancel();
         _typingKeepAlive?.cancel();
@@ -176,7 +173,7 @@ class ChatController extends Notifier<ChatState> {
   ChatRepository get _repo => ref.read(chatRepositoryProvider);
 
   void _set(ChatState Function(ChatState s) update) {
-    if (_disposed) return;
+    if (!ref.mounted) return;
     state = update(state);
   }
 
@@ -184,10 +181,11 @@ class ChatController extends Notifier<ChatState> {
 
   /// Loads the newest page (replaces an empty/errored state).
   Future<void> loadFirst() async {
-    if (state.isLoadingFirst) return;
+    if (!ref.mounted || state.isLoadingFirst) return;
     _set((s) => s.copyWith(isLoadingFirst: true, clearError: true));
     try {
       final page = await _repo.messages(_conversationId);
+      if (!ref.mounted) return;
       _set(
         (s) => s.copyWith(
           messages: mergeMessages(s.messages, page.items),
@@ -239,9 +237,9 @@ class ChatController extends Notifier<ChatState> {
 
   Future<void> _onReconnected() async {
     await refreshLatest();
-    if (_disposed) return;
+    if (!ref.mounted) return;
     await flushQueued();
-    if (_disposed) return;
+    if (!ref.mounted) return;
     unawaited(markRead());
   }
 
@@ -376,6 +374,7 @@ class ChatController extends Notifier<ChatState> {
     ];
     for (final key in keys) {
       await _deliver(key);
+      if (!ref.mounted) return;
     }
   }
 
@@ -415,6 +414,7 @@ class ChatController extends Notifier<ChatState> {
               onProgress: (p) =>
                   _update(key, (m) => m.copyWith(uploadProgress: p)),
             );
+        if (!ref.mounted) return;
         _update(key, (m) => m.copyWith(uploadId: uploadId));
       }
       final m = entry.message;
@@ -433,6 +433,7 @@ class ChatController extends Notifier<ChatState> {
               replyToId: m.replyTo?.id,
             ),
           );
+      if (!ref.mounted) return;
       if (stored != null) {
         _set((s) => s.copyWith(messages: mergeMessages(s.messages, [stored])));
       } else {
@@ -495,7 +496,7 @@ class ChatController extends Notifier<ChatState> {
 
   /// Marks the conversation read up to the newest incoming message.
   Future<void> markRead() async {
-    if (_disposed) return;
+    if (!ref.mounted) return;
     final me = _me;
     String? newest;
     for (final m in state.messages) {
@@ -511,6 +512,7 @@ class ChatController extends Notifier<ChatState> {
           .read(realtimeClientProvider)
           .markRead(_conversationId, upToMessageId: newest);
     } on Object {
+      if (!ref.mounted) return;
       try {
         await _repo.markRead(_conversationId, upToMessageId: newest);
       } on AppFailure {
@@ -518,7 +520,7 @@ class ChatController extends Notifier<ChatState> {
         return;
       }
     }
-    if (_disposed) return;
+    if (!ref.mounted) return;
     if (ref.read(conversationsProvider.exists)) {
       ref
           .read(conversationsProvider.notifier)

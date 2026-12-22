@@ -29,11 +29,7 @@ enum _FailedOperation { first, more, refresh }
 ///   ...
 /// }
 /// ```
-mixin PagedLoaderMixin<T> {
-  /// Riverpod's notifier state (provided by `Notifier`).
-  PagedState<T> get state;
-  set state(PagedState<T> value);
-
+mixin PagedLoaderMixin<T> on Notifier<PagedState<T>> {
   /// Fetches one page; `cursor == null` ⇒ first page. Throw an [AppFailure]
   /// (the API client already does) to report errors.
   Future<CursorPage<T>> fetchPage(String? cursor);
@@ -42,24 +38,24 @@ mixin PagedLoaderMixin<T> {
   String idOf(T item);
 
   int _epoch = 0;
-  bool _disposed = false;
   _FailedOperation? _failed;
 
   /// Resets bookkeeping and (optionally) schedules the first page load.
   /// Call from `build` (passing the notifier's `ref`) and return the result.
   PagedState<T> initPaging(Ref ref, {bool autoLoad = true}) {
-    _disposed = false;
     _failed = null;
     _epoch++;
-    ref.onDispose(() {
-      _disposed = true;
-      _epoch++;
-    });
-    if (autoLoad) unawaited(Future<void>.microtask(loadFirstPage));
+    if (autoLoad) {
+      unawaited(
+        Future<void>.microtask(() {
+          if (ref.mounted) return loadFirstPage();
+        }),
+      );
+    }
     return PagedState<T>();
   }
 
-  bool _isStale(int epoch) => _disposed || epoch != _epoch;
+  bool _isStale(int epoch) => !ref.mounted || epoch != _epoch;
 
   /// Loads the first page. No-op while something is already in flight.
   Future<void> loadFirstPage() async {

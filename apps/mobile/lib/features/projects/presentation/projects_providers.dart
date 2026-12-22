@@ -27,6 +27,7 @@ class ProjectDetailNotifier extends AsyncNotifier<ProjectView> {
       final result = await ref
           .read(projectsRepositoryProvider)
           .setLiked(arg, liked: liked);
+      if (!ref.mounted) return;
       final current = state.value ?? before;
       state = AsyncData(
         current.copyWith(
@@ -35,7 +36,7 @@ class ProjectDetailNotifier extends AsyncNotifier<ProjectView> {
         ),
       );
     } on AppFailure {
-      state = AsyncData(before);
+      if (ref.mounted) state = AsyncData(before);
       rethrow;
     }
   }
@@ -65,6 +66,7 @@ class PortfolioLinksNotifier extends AsyncNotifier<List<PortfolioLink>> {
     final saved = existing == null
         ? await repo.addLink(body)
         : await repo.updateLink(existing.id, body);
+    if (!ref.mounted) return;
     final list = [...state.value ?? const <PortfolioLink>[]];
     final index = list.indexWhere((l) => l.id == saved.id);
     if (index >= 0) {
@@ -85,7 +87,7 @@ class PortfolioLinksNotifier extends AsyncNotifier<List<PortfolioLink>> {
     try {
       await ref.read(projectsRepositoryProvider).deleteLink(link.id);
     } on AppFailure {
-      state = AsyncData(before);
+      if (ref.mounted) state = AsyncData(before);
       rethrow;
     }
   }

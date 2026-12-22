@@ -37,12 +37,14 @@ class SettingsNotifier extends Notifier<SettingsView> {
   /// Changes theme locally (persisted) and on the server (best effort).
   Future<void> setTheme(ThemeMode mode) async {
     await ref.read(themeModeControllerProvider.notifier).select(mode);
+    if (!ref.mounted) return;
     unawaited(_quiet({'theme': mode.name}));
   }
 
   /// Changes language locally (persisted) and on the server (best effort).
   Future<void> setLanguage(Locale? locale) async {
     await ref.read(localeControllerProvider.notifier).select(locale);
+    if (!ref.mounted) return;
     if (locale != null) unawaited(_quiet({'language': locale.languageCode}));
   }
 
@@ -76,13 +78,12 @@ class NotificationPrefsNotifier extends AsyncNotifier<NotificationPrefs> {
     );
     state = AsyncData(next);
     try {
-      state = AsyncData(
-        await ref
-            .read(settingsRepositoryProvider)
-            .updateNotificationPrefs(next),
-      );
+      final saved = await ref
+          .read(settingsRepositoryProvider)
+          .updateNotificationPrefs(next);
+      if (ref.mounted) state = AsyncData(saved);
     } on AppFailure {
-      state = AsyncData(before);
+      if (ref.mounted) state = AsyncData(before);
       rethrow;
     }
   }
@@ -111,7 +112,7 @@ class SessionsNotifier extends AsyncNotifier<List<SessionView>> {
     try {
       await ref.read(settingsRepositoryProvider).revokeSession(session.id);
     } on AppFailure {
-      state = AsyncData(before);
+      if (ref.mounted) state = AsyncData(before);
       rethrow;
     }
   }
