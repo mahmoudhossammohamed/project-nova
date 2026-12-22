@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/locale_controller.dart';
 import 'package:nova_app/core/theme/theme_mode_controller.dart';
@@ -26,9 +26,10 @@ class SettingsNotifier extends Notifier<SettingsView> {
       final saved = await ref
           .read(settingsRepositoryProvider)
           .updateSettings(patch);
+      if (!ref.mounted) return;
       state = saved;
     } on AppFailure {
-      state = before;
+      if (ref.mounted) state = before;
       rethrow;
     }
   }
@@ -60,15 +61,14 @@ final settingsProvider = NotifierProvider<SettingsNotifier, SettingsView>(
 );
 
 /// Notification preferences with optimistic toggles.
-class NotificationPrefsNotifier
-    extends AutoDisposeAsyncNotifier<NotificationPrefs> {
+class NotificationPrefsNotifier extends AsyncNotifier<NotificationPrefs> {
   @override
   Future<NotificationPrefs> build() =>
       ref.watch(settingsRepositoryProvider).notificationPrefs();
 
   /// Sets one channel of [group]; reverts and rethrows on failure.
   Future<void> setChannel(String group, {bool? inApp, bool? push}) async {
-    final before = state.valueOrNull;
+    final before = state.value;
     if (before == null) return;
     final next = before.withGroup(
       group,
@@ -96,14 +96,14 @@ final notificationPrefsProvider =
     >(NotificationPrefsNotifier.new);
 
 /// Active sessions with optimistic revoke.
-class SessionsNotifier extends AutoDisposeAsyncNotifier<List<SessionView>> {
+class SessionsNotifier extends AsyncNotifier<List<SessionView>> {
   @override
   Future<List<SessionView>> build() =>
       ref.watch(settingsRepositoryProvider).sessions();
 
   /// Revokes [session]; restores the list on failure.
   Future<void> revoke(SessionView session) async {
-    final before = state.valueOrNull ?? const <SessionView>[];
+    final before = state.value ?? const <SessionView>[];
     state = AsyncData([
       for (final s in before)
         if (s.id != session.id) s,

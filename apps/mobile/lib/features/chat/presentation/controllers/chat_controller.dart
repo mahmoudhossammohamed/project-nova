@@ -120,7 +120,10 @@ class ChatState {
 /// Kept alive per conversation for the life of the app so queued messages
 /// are still sent while another screen is open. (The queue is in memory:
 /// messages still queued when the process is killed are lost.)
-class ChatController extends FamilyNotifier<ChatState, String> {
+class ChatController extends Notifier<ChatState> {
+  ChatController(this.arg);
+  final String arg;
+
   final Set<String> _inFlight = {};
   Timer? _typingStop;
   Timer? _typingKeepAlive;
@@ -139,7 +142,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
   String? get _me => ref.read(currentUserProvider)?.id;
 
   @override
-  ChatState build(String arg) {
+  ChatState build() {
     _disposed = false;
     final realtime = ref.watch(realtimeClientProvider);
     final sub = realtime.events.listen(_onEvent);
@@ -147,15 +150,15 @@ class ChatController extends FamilyNotifier<ChatState, String> {
       ..listen<AsyncValue<RealtimeConnectionState>>(
         realtimeConnectionProvider,
         (previous, next) {
-          final was = previous?.valueOrNull?.isConnected ?? false;
-          if (!was && (next.valueOrNull?.isConnected ?? false)) {
+          final was = previous?.value?.isConnected ?? false;
+          if (!was && (next.value?.isConnected ?? false)) {
             unawaited(_onReconnected());
           }
         },
       )
       ..listen<AsyncValue<bool>>(isOnlineProvider, (previous, next) {
-        final was = previous?.valueOrNull ?? true;
-        if (!was && (next.valueOrNull ?? false)) unawaited(flushQueued());
+        final was = previous?.value ?? true;
+        if (!was && (next.value ?? false)) unawaited(flushQueued());
       })
       ..onDispose(() {
         _disposed = true;
@@ -516,7 +519,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
       }
     }
     if (_disposed) return;
-    if (ref.exists(conversationsProvider)) {
+    if (ref.read(conversationsProvider.exists)) {
       ref
           .read(conversationsProvider.notifier)
           .markConversationRead(_conversationId);

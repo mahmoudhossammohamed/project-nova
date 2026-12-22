@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/config/app_config.dart';
 import 'package:nova_app/core/config/package_info_provider.dart';
 import 'package:nova_app/core/connectivity/connectivity_service.dart';
@@ -104,7 +105,10 @@ class TestHarness {
 
   /// A container with the fakes, disposed with the test.
   ProviderContainer container() {
-    final container = ProviderContainer(overrides: overrides);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: overrides,
+    );
     addTearDown(container.dispose);
     return container;
   }
@@ -116,6 +120,7 @@ class TestHarness {
     Brightness brightness = Brightness.light,
     List<Override> extraOverrides = const [],
   }) => ProviderScope(
+    retry: (_, _) => null,
     overrides: [...overrides, ...extraOverrides],
     child: wrap(child, locale: locale, brightness: brightness),
   );
@@ -156,6 +161,7 @@ Future<void> pumpWrapped(
   }
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       child: wrap(
         Scaffold(body: Center(child: widget)),
         locale: locale,

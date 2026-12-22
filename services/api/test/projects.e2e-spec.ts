@@ -4,6 +4,7 @@ import {
   ProcessingStatus,
   Visibility,
 } from '../src/generated/prisma/client';
+import { ActivityTracker } from '../src/common/activity/activity-tracker.service';
 import { createB2App, type B2App } from './helpers/b2-app';
 import { counterMismatches } from './helpers/counters';
 import { auth, createLoggedInUser } from './helpers/factories';
@@ -398,6 +399,9 @@ describe('Projects & profiles (e2e)', () => {
         countQueries(() =>
           get(viewer.accessToken, `/users/${owner.user.id}/projects?limit=20`).expect(200),
         );
+      // The auth guard records activity without awaiting it; settle the viewer's first-touch
+      // writes now so they cannot land inside a measured request.
+      await ctx.app.get(ActivityTracker).touch(viewer.user.id);
       await addProjects(2);
       await list();
       const small = await list();

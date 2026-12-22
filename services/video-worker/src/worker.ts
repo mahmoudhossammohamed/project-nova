@@ -18,8 +18,9 @@ export interface WorkerHandle {
 }
 
 export function createRedisConnection(url: string): Redis {
-  // BullMQ requires `maxRetriesPerRequest: null` for blocking connections.
-  return new Redis(url, { maxRetriesPerRequest: null, enableReadyCheck: true });
+  // BullMQ requires `maxRetriesPerRequest: null` for blocking connections. ioredis 6 defaults to
+  // RESP3; `protocol: 2` keeps the v5 wire protocol.
+  return new Redis(url, { maxRetriesPerRequest: null, enableReadyCheck: true, protocol: 2 });
 }
 
 const LOCK_DURATION_MS = 120_000;

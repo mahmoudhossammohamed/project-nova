@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/connectivity/connectivity_service.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
@@ -68,7 +68,7 @@ class OfflineBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
+    final online = ref.watch(isOnlineProvider).value ?? true;
     return OfflineBannerView(visible: !online);
   }
 }
@@ -88,7 +88,7 @@ class OfflineBannerScope extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
+    final online = ref.watch(isOnlineProvider).value ?? true;
     return Column(
       children: [
         OfflineBannerView(visible: !online),

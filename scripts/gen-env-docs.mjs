@@ -311,7 +311,7 @@ const sections = [
 ];
 void order;
 
-const cell = (s) => String(s).replace(/\|/g, '\\|');
+const cell = (s) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 let md = '';
 for (const [title, pick] of sections) {
   md += `### ${title}\n\n| Variable | Required | Default | Used by | Secret | Description |\n| --- | --- | --- | --- | --- | --- |\n`;

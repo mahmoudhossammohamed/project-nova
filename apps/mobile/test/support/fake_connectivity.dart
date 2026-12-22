@@ -5,7 +5,7 @@ import 'package:nova_app/core/connectivity/connectivity_service.dart';
 /// Controllable [ConnectivityService] for tests.
 class FakeConnectivityService implements ConnectivityService {
   /// Starts online unless [online] is false.
-  FakeConnectivityService({bool online = true}) : _online = online;
+  FakeConnectivityService({this._online = true});
 
   bool _online;
   final StreamController<bool> _controller = StreamController<bool>.broadcast();

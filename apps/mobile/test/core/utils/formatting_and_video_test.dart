@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/video/caption_parser.dart';
 import 'package:nova_app/core/design_system/video/full_screen_video_frame.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
