@@ -40,13 +40,17 @@ export class AccountStateService {
     private readonly config: AppConfigService,
   ) {}
 
-  /** Returns the effective state (expired suspensions lifted) and whether the session was revoked. */
+  /**
+   * Returns the effective state (expired suspensions lifted) and whether the session was revoked. Revocation
+   * markers live in Redis; while they cannot be read, or may be missing because Redis was just down, the
+   * session is checked in PostgreSQL.
+   */
   async resolve(
     userId: string,
     sessionId: string,
   ): Promise<{ state: AccountState | null; sessionRevoked: boolean }> {
     let cached: AccountState | null = null;
-    let sessionRevoked = false;
+    let marked: boolean | undefined;
     if (this.redis.available) {
       try {
         const [rawState, rawRevoked] = await this.redis.client.mget(
@@ -54,13 +58,17 @@ export class AccountStateService {
           revokedKey(sessionId),
         );
         if (rawState) cached = JSON.parse(rawState) as AccountState;
-        sessionRevoked = rawRevoked !== null;
+        marked = rawRevoked !== null;
       } catch (err) {
         this.logger.warn(`account state cache unavailable: ${(err as Error).message}`);
       }
     }
     let state = cached ?? (await this.loadAndCache(userId));
     if (state && this.isSuspensionExpired(state)) state = await this.liftExpiredSuspension(userId);
+    const markersReliable =
+      marked !== undefined && this.redis.connectedFor(this.revocationTtlSeconds * 1000);
+    const sessionRevoked =
+      marked === true || (!markersReliable && (await this.isRevokedInDatabase(userId, sessionId)));
     return { state, sessionRevoked };
   }
 
@@ -107,7 +115,7 @@ export class AccountStateService {
   /** Marks sessions (refresh families) as revoked so their still-valid access tokens stop working. */
   async markSessionsRevoked(sessionIds: string[]): Promise<void> {
     if (sessionIds.length === 0) return;
-    const ttl = this.config.jwt.accessTtlSeconds + 60;
+    const ttl = this.revocationTtlSeconds;
     try {
       const pipeline = this.redis.client.pipeline();
       for (const id of sessionIds) pipeline.set(revokedKey(id), '1', 'EX', ttl);
@@ -115,6 +123,20 @@ export class AccountStateService {
     } catch (err) {
       this.logger.error(`failed to mark sessions revoked: ${(err as Error).message}`);
     }
+  }
+
+  /** Outlives every access token issued for the revoked session. */
+  private get revocationTtlSeconds(): number {
+    return this.config.jwt.accessTtlSeconds + 60;
+  }
+
+  /** A session (refresh-token family) is live while one of its tokens is not revoked. */
+  private async isRevokedInDatabase(userId: string, sessionId: string): Promise<boolean> {
+    const live = await this.prisma.refreshToken.findFirst({
+      where: { familyId: sessionId, userId, revokedAt: null },
+      select: { id: true },
+    });
+    return live === null;
   }
 
   private isSuspensionExpired(state: AccountState): boolean {

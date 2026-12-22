@@ -13,11 +13,15 @@ export class RedisService implements OnModuleDestroy {
   private readonly extra = new Set<Redis>();
   private connected = true;
   private closing = false;
+  private restoredAt = 0;
 
   constructor(private readonly config: AppConfigService) {
     this.client = this.createConnection();
     this.client.on('ready', () => {
-      if (!this.connected) this.logger.log('Redis connection restored');
+      if (!this.connected) {
+        this.logger.log('Redis connection restored');
+        this.restoredAt = Date.now();
+      }
       this.connected = true;
     });
     const lost = () => {
@@ -38,6 +42,14 @@ export class RedisService implements OnModuleDestroy {
    */
   get available(): boolean {
     return this.connected;
+  }
+
+  /**
+   * `true` when connected and no outage ended within the last `ms`. Writes attempted during an outage are
+   * lost, so a missing key younger than that proves nothing.
+   */
+  connectedFor(ms: number): boolean {
+    return this.connected && Date.now() - this.restoredAt >= ms;
   }
 
   /** Creates an additional connection to the same Redis (pub/sub, blocking commands…). It is closed on shutdown. */

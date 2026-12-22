@@ -37,7 +37,8 @@ Plain tokens are returned or mailed exactly once; the database can never reveal 
    without `kid` (issued before rotation support) are tried against every configured key.
 
 After validation `JwtAuthGuard` additionally requires: the account exists and is not `DELETED`, the session `sid` has
-not been revoked (Redis key `auth:sess-revoked:<sid>`, TTL = access TTL + 60 s), and the account status allows the route.
+not been revoked (Redis key `auth:sess-revoked:<sid>`, TTL = access TTL + 60 s; PostgreSQL `refresh_tokens` while
+Redis is down or just back), and the account status allows the route.
 
 ## Signing-key rotation (documented procedure)
 

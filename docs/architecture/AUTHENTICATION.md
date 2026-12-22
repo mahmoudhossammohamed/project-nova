@@ -45,7 +45,8 @@ refresh(R1) again──► REUSE DETECTED: all tokens of family F revoked → 40
   so two concurrent refreshes with the same token cannot both succeed – the loser is treated as reuse.
 - **Reuse** (an already-rotated token is presented) revokes the **whole family** and writes an
   `auth.refresh_token_reuse` audit entry. The session's still-valid access tokens are cut off immediately
-  through the Redis marker `auth:sess-revoked:<sid>` (TTL = access TTL + 60 s).
+  through the Redis marker `auth:sess-revoked:<sid>` (TTL = access TTL + 60 s). While Redis is down, and for one
+  marker lifetime after it returns, the session's refresh-token family is checked in PostgreSQL instead.
 - There is **no grace window** for a client that lost the response of a successful refresh: it must log in
   again. (A grace window would weaken theft detection; mobile clients should serialise refreshes.)
 - Each refresh stores `deviceName`, `ipAddress`, `userAgent` and updates `lastUsedAt`.
