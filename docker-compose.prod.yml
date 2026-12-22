@@ -375,7 +375,7 @@ services:
   grafana:
     <<: *hardening
     profiles: ['monitoring']
-    image: ${GRAFANA_IMAGE:-grafana/grafana-oss:12.1.0}
+    image: ${GRAFANA_IMAGE:-grafana/grafana-oss:13.0.2}
     read_only: true
     user: '472:472'
     tmpfs:
