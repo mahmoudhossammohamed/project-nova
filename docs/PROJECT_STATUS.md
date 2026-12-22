@@ -4,6 +4,8 @@ _Last updated: after the CI baseline and dependency upgrade pass (December 2026)
 
 ## Security & identity workstream (latest)
 
+MFA enrollment and phone verification require a verified inbox. Password reset and verified OAuth claims (including concurrent registration) remove untrusted factors and pending email changes, without stripping verified accounts of MFA. Passwordless accounts without MFA must confirm email changes and deletion with a single-use code sent to the current address.
+
 Implemented and tested: TOTP MFA (staff-enforced in production), phone OTP verification, OpenID Connect social login (server side), account states `PENDING_VERIFICATION` / `RESTRICTED`, `SUPPORT` role, verification levels with expiry/appeals/evidence retention, field encryption + JWT key rotation, ClamAV upload scanning, security events/metrics/alerts, least-privilege DB role scripts, session revocation endpoint, admin dashboard + mobile adaptations. Multi-tenancy was evaluated and deliberately **not** implemented (design in `docs/security/MULTI_TENANCY.md`). Start at [`security/README.md`](security/README.md); test evidence: [`security/SECURITY_TEST_REPORT.md`](security/SECURITY_TEST_REPORT.md).
 
 Latest runs: API unit 265, API e2e 449 (37 suites), admin 257, Flutter 470 (+3 skipped smoke tests), API lint clean. Open items: `mysql2` advisory via the Prisma CLI (unused, finding 16), SMS/OIDC/ClamAV/compose changes not exercised against live services or Docker, mobile social-login UI, first remote CI run (including the new weekly `security.yml`).

@@ -127,7 +127,16 @@ export class OAuthService {
       where: { email: identity.email },
       include: userMeInclude,
     });
-    if (!existing) return this.createUser(identity, locale, meta);
+    return existing
+      ? this.linkExisting(existing, identity, meta)
+      : this.createUser(identity, locale, meta);
+  }
+
+  private async linkExisting(
+    existing: UserMeSource,
+    identity: VerifiedIdentity,
+    meta: RequestMetadata,
+  ): Promise<UserMeSource> {
     if (existing.status === UserStatus.DELETED) {
       throw ApiException.unauthorized(
         'The social sign-in token is invalid',
@@ -200,10 +209,7 @@ export class OAuthService {
           where: { email: identity.email! },
           include: userMeInclude,
         });
-        if (raced) {
-          await this.link(raced.id, identity, meta);
-          return raced;
-        }
+        if (raced) return this.linkExisting(raced, identity, meta);
       }
     }
     throw ApiException.conflict('Could not create the account, please try again');

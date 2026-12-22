@@ -162,6 +162,38 @@ describe('Social sign-in with OpenID Connect (e2e)', () => {
         .expect(401);
     });
 
+    it('neutralises an unverified registration that wins the OAuth create race', async () => {
+      const registrant = await createLoggedInUser(ctx, {
+        email: 'ada@example.com',
+        emailVerified: false,
+      });
+      await seedLegacyFactors(ctx, registrant.user.id);
+      // Only the first lookup misses. The real INSERT hits the unique constraint, then re-reads the row.
+      const lookup = jest.spyOn(ctx.prisma.user, 'findUnique').mockResolvedValueOnce(null);
+      const insert = jest.spyOn(ctx.prisma.user, 'create');
+      try {
+        const res = await google({ idToken: await idToken() }).expect(200);
+        expect(insert).toHaveBeenCalledTimes(1);
+        expect(res.body.user).toMatchObject({
+          id: registrant.user.id,
+          emailVerified: true,
+          mfaEnabled: false,
+        });
+      } finally {
+        lookup.mockRestore();
+        insert.mockRestore();
+      }
+      await expectFactorsCleared(ctx, registrant.user.id);
+      await auth(ctx.http.get(`${API}/me`), registrant.accessToken).expect(401);
+      await ctx.http
+        .post(`${API}/auth/login`)
+        .send({ identifier: registrant.user.email, password: registrant.password })
+        .expect(401);
+      expect(await ctx.prisma.oAuthIdentity.count({ where: { userId: registrant.user.id } })).toBe(
+        1,
+      );
+    });
+
     it('refuses to create or link an account when the provider does not vouch for the address', async () => {
       const unverified = await google({ idToken: await idToken({ email_verified: false }) }).expect(
         400,
