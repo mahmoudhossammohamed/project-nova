@@ -57,7 +57,7 @@ before(async () => {
     apiUrl: api.url,
     redisUrl: REDIS_URL,
   });
-  producerConnection = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
+  producerConnection = new Redis(REDIS_URL, { maxRetriesPerRequest: null, protocol: 2 });
   const common = { connection: producerConnection, prefix: config.queuePrefix };
   videoQueue = new Queue(QUEUES.VIDEO_PROCESSING, common);
   storyQueue = new Queue(QUEUES.STORY_PROCESSING, common);

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/features/chat/domain/entities/chat_message.dart';
 import 'package:nova_app/features/chat/presentation/widgets/message_bubble.dart';
 import 'package:nova_app/shared/models/message_view.dart';
@@ -51,9 +51,8 @@ void main() {
 
   testWidgets('failed message offers retry', (tester) async {
     var retried = 0;
-    final entry = ChatMessage.pending(
-      message: msg(),
-    ).copyWith(sendState: SendState.failed);
+    final entry = ChatMessage.pending(message: msg())
+        .copyWith(sendState: SendState.failed);
     await tester.pumpWidget(wrap(bubble(entry, onRetry: () => retried++)));
     await tester.tap(find.text('Retry'));
     expect(retried, 1);

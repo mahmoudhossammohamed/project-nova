@@ -40,8 +40,8 @@ class UnreadMessagesNotifier extends Notifier<int> {
     ref
       ..onDispose(() => unawaited(sub.cancel()))
       ..listen(realtimeConnectionProvider, (prev, next) {
-        final was = prev?.valueOrNull?.isConnected ?? false;
-        final now = next.valueOrNull?.isConnected ?? false;
+        final was = prev?.value?.isConnected ?? false;
+        final now = next.value?.isConnected ?? false;
         if (!was && now) unawaited(refresh());
       });
     unawaited(Future<void>.microtask(refresh));
@@ -98,8 +98,8 @@ class ConversationsNotifier extends PagedNotifier<ConversationView> {
     ref
       ..onDispose(() => unawaited(sub.cancel()))
       ..listen(realtimeConnectionProvider, (prev, next) {
-        final was = prev?.valueOrNull?.isConnected ?? false;
-        final now = next.valueOrNull?.isConnected ?? false;
+        final was = prev?.value?.isConnected ?? false;
+        final now = next.value?.isConnected ?? false;
         if (!was && now && state.hasLoaded) unawaited(refresh());
       });
     return super.build();

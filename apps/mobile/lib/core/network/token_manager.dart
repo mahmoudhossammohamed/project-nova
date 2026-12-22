@@ -28,8 +28,7 @@ typedef TokenRefresher = Future<TokenPair> Function(String refreshToken);
 ///   keep the tokens so a flaky network never logs the user out.
 class TokenManager {
   /// Creates a manager; [refresher] performs the network call.
-  TokenManager(this._store, {required TokenRefresher refresher})
-    : _refresher = refresher;
+  TokenManager(this._store, {required this._refresher});
 
   final TokenStore _store;
   final TokenRefresher _refresher;

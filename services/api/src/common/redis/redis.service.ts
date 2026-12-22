@@ -20,6 +20,8 @@ export class RedisService implements OnModuleDestroy {
   createConnection(options: RedisOptions = {}): Redis {
     const connection = new Redis(this.config.redis.url, {
       maxRetriesPerRequest: 2,
+      // ioredis 6 defaults to RESP3; keep RESP2 so replies keep their v5 shapes.
+      protocol: 2,
       enableReadyCheck: true,
       connectionName: `${this.config.appName}-api`,
       ...options,

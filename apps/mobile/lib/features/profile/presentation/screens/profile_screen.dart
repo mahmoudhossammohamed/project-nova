@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
@@ -62,7 +62,7 @@ class ProfileScreen extends ConsumerWidget {
             IconButton(
               tooltip: l10n.profileShare,
               icon: const Icon(Icons.ios_share_rounded),
-              onPressed: profile.valueOrNull == null
+              onPressed: profile.value == null
                   ? null
                   : () => _share(context, ref, profile.requireValue),
             ),
@@ -72,7 +72,7 @@ class ProfileScreen extends ConsumerWidget {
               onPressed: () => context.push(AppRoutes.settings),
             ),
           ] else
-            ?profile.valueOrNull == null
+            ?profile.value == null
                 ? null
                 : _MoreMenu(profile: profile.requireValue),
         ],
@@ -656,9 +656,8 @@ class _AboutTab extends StatelessWidget {
           if (profile.createdAt != null)
             Text(
               l10n.profileJoined(
-                MaterialLocalizations.of(
-                  context,
-                ).formatMonthYear(profile.createdAt!.toLocal()),
+                MaterialLocalizations.of(context)
+                    .formatMonthYear(profile.createdAt!.toLocal()),
               ),
               style: context.text.bodySmall?.copyWith(
                 color: context.colors.onSurfaceVariant,

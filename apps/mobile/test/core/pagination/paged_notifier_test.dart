@@ -43,7 +43,7 @@ void main() {
   void setUpFeed(Future<CursorPage<_Item>> Function(String? cursor) script) {
     feed = _Feed(script);
     provider = NotifierProvider<_Feed, PagedState<_Item>>(() => feed);
-    container = ProviderContainer();
+    container = ProviderContainer(retry: (_, _) => null);
     addTearDown(container.dispose);
     container.read(provider);
   }

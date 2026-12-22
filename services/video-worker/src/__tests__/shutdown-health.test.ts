@@ -38,7 +38,7 @@ describe('graceful shutdown', () => {
   let queue: Queue<ProcessVideoJobData, JobOutcome>;
 
   before(() => {
-    connection = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
+    connection = new Redis(REDIS_URL, { maxRetriesPerRequest: null, protocol: 2 });
     queue = new Queue(QUEUES.VIDEO_PROCESSING, { connection, prefix });
   });
   after(async () => {
