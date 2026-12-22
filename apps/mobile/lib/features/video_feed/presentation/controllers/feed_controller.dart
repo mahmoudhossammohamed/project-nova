@@ -215,6 +215,7 @@ class FeedNotifier extends Notifier<PagedState<VideoView>>
       await _repo.setNotInterested(id, notInterested: true);
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       if (_find(id) == null) {
         final items = [...state.items];
         items.insert(index.clamp(0, items.length), video);

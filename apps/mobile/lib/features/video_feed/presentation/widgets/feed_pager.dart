@@ -525,20 +525,18 @@ class _FeedPagerState extends ConsumerState<FeedPager>
 
   Future<void> _report(VideoView video) async {
     final l10n = context.l10n;
+    // Read before the sheet: the pager may be gone by the time it submits.
+    final repository = ref.read(videoRepositoryProvider);
     final sent = await showReportSheet(
       context,
       title: l10n.reportVideoTitle,
       onSubmit: (reason, details) async {
         try {
-          await ref
-              .read(videoRepositoryProvider)
-              .report(
-                video.id,
-                reason,
-                details: details?.trim().isEmpty ?? true
-                    ? null
-                    : details!.trim(),
-              );
+          await repository.report(
+            video.id,
+            reason,
+            details: details?.trim().isEmpty ?? true ? null : details!.trim(),
+          );
           return null;
         } on AppFailure catch (failure) {
           return failure;
