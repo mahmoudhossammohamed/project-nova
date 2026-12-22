@@ -168,6 +168,8 @@ const envSchema = z.object({
   THROTTLE_SENSITIVE_LIMIT: positiveInt(1, 1_000_000).default(10),
   THROTTLE_REPORT_TTL_SECONDS: positiveInt(1, 86_400).default(3600),
   THROTTLE_REPORT_LIMIT: positiveInt(1, 1_000_000).default(30),
+  THROTTLE_EVENTS_TTL_SECONDS: positiveInt(1, 86_400).default(60),
+  THROTTLE_EVENTS_LIMIT: positiveInt(1, 1_000_000).default(60),
 
   /** Notify followers (in-app/push, per their `followers` preferences) when a video goes public. */
   NOTIFY_FOLLOWERS_ON_PUBLISH: z.stringbool().default(true),
@@ -451,6 +453,7 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
         limit: env.THROTTLE_SENSITIVE_LIMIT,
       },
       report: { ttlSeconds: env.THROTTLE_REPORT_TTL_SECONDS, limit: env.THROTTLE_REPORT_LIMIT },
+      events: { ttlSeconds: env.THROTTLE_EVENTS_TTL_SECONDS, limit: env.THROTTLE_EVENTS_LIMIT },
     },
     notifyFollowersOnPublish: env.NOTIFY_FOLLOWERS_ON_PUBLISH,
     maintenanceEnabled: env.MAINTENANCE_ENABLED,

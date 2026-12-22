@@ -97,6 +97,7 @@ export interface AppConfig {
     auth: ThrottlePresetConfig;
     sensitive: ThrottlePresetConfig;
     report: ThrottlePresetConfig;
+    events: ThrottlePresetConfig;
   };
   notifyFollowersOnPublish: boolean;
   maintenanceEnabled: boolean;

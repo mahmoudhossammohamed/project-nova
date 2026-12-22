@@ -97,7 +97,7 @@ Error budget policy: when a 30-day budget is exhausted, reliability work takes p
 
 ## 5. Back-pressure
 
-- Per-IP and per-user rate limits (`THROTTLE_*`) with presets for auth, sensitive and report endpoints.
+- Per-IP and per-user rate limits (`THROTTLE_*`) with presets for auth, sensitive, report and event-ingestion endpoints.
 - Bounded inputs everywhere: page size clamps, analytics batch max, upload size and duration limits.
 - Queue concurrency is fixed per worker. When the backlog grows, jobs wait in Redis instead of overloading workers.
   Scale workers on queue age.

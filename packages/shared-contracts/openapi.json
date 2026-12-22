@@ -19223,6 +19223,16 @@
               }
             }
           },
+          "413": {
+            "description": "`PAYLOAD_TOO_LARGE` (request body over 64 kB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
             "content": {

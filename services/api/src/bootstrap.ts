@@ -1,6 +1,8 @@
 import { VersioningType, type INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Request } from 'express';
 import helmet from 'helmet';
+import type { IncomingMessage } from 'node:http';
 import { Logger } from 'nestjs-pino';
 import { AppConfigService } from './config';
 import { RealtimeIoAdapter } from './modules/messaging/realtime-io.adapter';
@@ -20,6 +22,14 @@ export const UNPREFIXED_ROUTES = [
 
 /** Responses of these routes carry credentials or personal data (`Cache-Control: no-store`). */
 const NO_STORE_PATHS = /^\/api\/v\d+\/(auth|me|admin)(\/|$)/;
+
+/** `POST /events` is public, so its body is capped far below `BODY_LIMIT` (a full batch is about 30 kB). */
+const EVENTS_BODY_LIMIT = '64kb';
+const EVENTS_PATH = /^\/api\/v\d+\/events\/?$/i;
+
+/** body-parser `type` predicate: an events request with the given content type. */
+const isEventsBody = (contentType: RegExp) => (req: IncomingMessage) =>
+  EVENTS_PATH.test((req as Request).path) && contentType.test(req.headers['content-type'] ?? '');
 
 const baseHelmet = helmet({
   // The API only serves JSON and media; a strict CSP is safe. Media may be embedded cross-origin.
@@ -54,6 +64,16 @@ export function configureApp(
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
 
+  // Registered first: a parser skips requests whose body an earlier one already read.
+  app.useBodyParser('json', {
+    limit: EVENTS_BODY_LIMIT,
+    type: isEventsBody(/^application\/json\b/i),
+  });
+  app.useBodyParser('urlencoded', {
+    limit: EVENTS_BODY_LIMIT,
+    extended: false,
+    type: isEventsBody(/^application\/x-www-form-urlencoded\b/i),
+  });
   app.useBodyParser('json', { limit: config.bodyLimit });
   app.useBodyParser('urlencoded', { limit: config.bodyLimit, extended: false });
 

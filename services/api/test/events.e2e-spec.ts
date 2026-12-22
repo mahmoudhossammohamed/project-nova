@@ -70,6 +70,53 @@ describe('behavioural events and negative feedback', () => {
     await ctx.http.post('/api/v1/events').send({ platform: 'web', events: [] }).expect(400);
   });
 
+  it('caps the request body far below the global limit, yet takes a full batch', async () => {
+    const full = Array.from({ length: 50 }, () => ({
+      eventId: randomUUID(),
+      type: 'playback_error',
+      schemaVersion: 1,
+      occurredAt: new Date().toISOString(),
+      sessionId: 's'.repeat(64),
+      videoId: randomUUID(),
+      properties: {
+        surface: 'x'.repeat(64),
+        networkType: 'x'.repeat(64),
+        position: 1e9,
+        code: 'x'.repeat(64),
+        rendition: 'x'.repeat(64),
+        startupMs: 1e9,
+        fatal: true,
+      },
+    }));
+    const res = await ctx.http
+      .post('/api/v1/events')
+      .send({ platform: 'android', appVersion: 'x'.repeat(32), events: full })
+      .expect(202);
+    expect(res.body).toEqual({ accepted: 50, rejected: 0 });
+
+    const oversized = 'x'.repeat(70 * 1024);
+    const json = await ctx.http
+      .post('/api/v1/events')
+      .send({ platform: 'web', events: [{ padding: oversized }] })
+      .expect(413);
+    expect(json.body.code).toBe('PAYLOAD_TOO_LARGE');
+    await ctx.http
+      .post('/API/V1/Events/')
+      .type('form')
+      .send(`platform=web&events=${oversized}`)
+      .expect(413);
+    // Percent-encoding does not reach the route under a path the cap would miss.
+    await ctx.http
+      .post('/api/v1/%65vents')
+      .send({ platform: 'web', events: [{}] })
+      .expect(404);
+    // Other routes keep the global limit: this one reaches validation.
+    await ctx.http
+      .post('/api/v1/auth/login')
+      .send({ identifier: 'a@example.test', password: oversized })
+      .expect(400);
+  });
+
   it('records server-side engagement events after the write commits', async () => {
     const viewer = await createLoggedInUser(ctx);
     const author = await createLoggedInUser(ctx);

@@ -165,6 +165,8 @@ const META = {
   THROTTLE_SENSITIVE_LIMIT: ['Requests per window for sensitive actions'],
   THROTTLE_REPORT_TTL_SECONDS: ['Window for user reports'],
   THROTTLE_REPORT_LIMIT: ['Reports per window and user'],
+  THROTTLE_EVENTS_TTL_SECONDS: ['Window for `POST /events`'],
+  THROTTLE_EVENTS_LIMIT: ['`POST /events` requests per window and user (per IP when anonymous)'],
   NOTIFY_FOLLOWERS_ON_PUBLISH: ['Notify followers when a video becomes public'],
   MAINTENANCE_ENABLED: [
     'Run the repeatable maintenance jobs (purge, cleanup). Keep exactly one effective scheduler per deployment',

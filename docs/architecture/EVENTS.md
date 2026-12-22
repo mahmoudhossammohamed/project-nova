@@ -49,6 +49,9 @@ API services ──emitServer()────────────────�
                                                        queue down? ─▶ direct insert ─▶ both down? 503 + Retry-After (client only)
 ```
 
+- **Abuse limits:** `POST /events` is public, so it has its own rate limit (60 requests per minute per user, else per IP;
+  `THROTTLE_EVENTS_*`) and a 64 kB body cap (a full batch of 50 is about 30 kB). The app keeps and retries a `429`ed
+  batch.
 - **Delivery:** at-least-once. Producers retry with the same `eventId`; consumers are idempotent by primary key.
 - **Dead letters:** failed jobs are kept (`removeOnFail: 1000`, BullMQ retries) and can be replayed from the queue
   dashboard; the `analytics-events` queue depth/age is exported with the other queue metrics.

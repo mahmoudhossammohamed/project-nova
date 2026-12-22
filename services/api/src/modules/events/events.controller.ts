@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiAcceptedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, OptionalAuth } from '../../common/auth';
 import { ApiErrorResponse } from '../../common/swagger';
+import { ThrottlePreset } from '../../common/throttling';
 import { EventBatchDto, EventBatchResultDto } from './dto/events.dto';
 import { EventsService } from './events.service';
 
@@ -12,6 +13,7 @@ export class EventsController {
 
   @OptionalAuth()
   @Post()
+  @ThrottlePreset('events')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: 'Submit a batch of client analytics events',
@@ -22,6 +24,7 @@ export class EventsController {
       'the server itself.',
   })
   @ApiAcceptedResponse({ type: EventBatchResultDto })
+  @ApiErrorResponse(413, '`PAYLOAD_TOO_LARGE` (request body over 64 kB)')
   @ApiErrorResponse(503, '`SERVICE_UNAVAILABLE` (retry the whole batch later)')
   ingest(
     @CurrentUser('id') userId: string | undefined,
