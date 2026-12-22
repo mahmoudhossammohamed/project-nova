@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/storage/app_preferences.dart';
 
 /// User-selected theme mode (system / light / dark), persisted.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Decides how a video of a given aspect ratio fills a viewport.
 abstract final class VideoFrameFit {

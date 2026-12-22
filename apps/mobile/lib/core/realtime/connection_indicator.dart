@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/connectivity/connectivity_service.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/realtime/realtime_client.dart';
@@ -16,8 +16,8 @@ class RealtimeConnectionIndicator extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
-    final state = ref.watch(realtimeConnectionProvider).valueOrNull;
+    final online = ref.watch(isOnlineProvider).value ?? true;
+    final state = ref.watch(realtimeConnectionProvider).value;
     return RealtimeConnectionIndicatorView(
       visible: online && (state?.isConnecting ?? false),
     );
@@ -68,5 +68,5 @@ class RealtimeConnectionIndicatorView extends StatelessWidget {
 
 /// Convenience: the status of the realtime client as a plain value.
 RealtimeStatus realtimeStatusOf(WidgetRef ref) =>
-    ref.watch(realtimeConnectionProvider).valueOrNull?.status ??
+    ref.watch(realtimeConnectionProvider).value?.status ??
     RealtimeStatus.disconnected;

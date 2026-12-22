@@ -136,9 +136,9 @@ void main() {
   );
 
   const icons = 'ios/Runner/Assets.xcassets/AppIcon.appiconset';
-  final contents =
-      jsonDecode(File('$icons/Contents.json').readAsStringSync())
-          as Map<String, Object?>;
+  final contents = jsonDecode(
+    File('$icons/Contents.json').readAsStringSync(),
+  ) as Map<String, Object?>;
   final done = <String>{};
   for (final image
       in (contents['images']! as List).cast<Map<String, Object?>>()) {
