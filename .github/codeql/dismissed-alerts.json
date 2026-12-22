@@ -1,0 +1,7 @@
+[
+  {
+    "rule": "js/regex/missing-regexp-anchor",
+    "path": "apps/admin/src/lib/helpers.test.ts",
+    "reason": "Test data: the 'bad.com' literals exercise the LINK_DOMAIN rule preview, which compares hosts exactly (host === domain or endsWith '.' + domain) and never builds a RegExp. CodeQL follows the shared pattern argument into the REGEX branch of previewRuleMatch."
+  }
+]
