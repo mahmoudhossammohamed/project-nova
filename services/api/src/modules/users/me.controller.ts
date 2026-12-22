@@ -210,7 +210,7 @@ export class MeController {
     @Body() dto: DeleteAccountDto,
     @ClientMeta() meta: RequestMetadata,
   ): Promise<DeletionScheduledDto> {
-    const scheduledAt = await this.me.requestDeletion(user, dto.password, meta);
+    const scheduledAt = await this.me.requestDeletion(user, dto, meta);
     return { deletionScheduledAt: scheduledAt.toISOString() };
   }
 

@@ -99,7 +99,12 @@ describe('admin: permissions, moderator limits, audit, sanctions', () => {
 
   it('enforces the permission matrix on every admin route (403 below the minimum role, never 403 at/above)', async () => {
     const staff = await createStaff(ctx);
-    const order = [UserRole.USER, UserRole.MODERATOR, UserRole.ADMIN, UserRole.SUPER_ADMIN];
+    const order = [
+      UserRole.USER,
+      UserRole.MODERATOR,
+      UserRole.ADMIN,
+      UserRole.SUPER_ADMIN,
+    ] as const;
     const people = {
       USER: staff.user,
       MODERATOR: staff.moderator,
@@ -114,7 +119,8 @@ describe('admin: permissions, moderator limits, audit, sanctions', () => {
           (p: string, b?: unknown) => Promise<{ status: number; body: { code?: string } }>
         >;
         const res = await client[method.toLowerCase()](path, body);
-        const allowed = order.indexOf(role) >= order.indexOf(min);
+        const ranks: readonly UserRole[] = order;
+        const allowed = ranks.indexOf(role) >= ranks.indexOf(min);
         if (allowed) {
           expect([method, path, role, res.status === 403 || res.status === 401]).toEqual([
             method,

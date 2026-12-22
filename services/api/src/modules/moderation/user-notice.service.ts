@@ -8,6 +8,7 @@ export type NoticeKind =
   | 'CONTENT_RESTORED'
   | 'WARNED'
   | 'SUSPENDED'
+  | 'RESTRICTED'
   | 'BANNED'
   | 'RESTORED'
   | 'VERIFICATION_REVOKED'
@@ -51,6 +52,13 @@ const TEXTS: Record<NoticeKind, { en: [string, string]; ar: [string, string] }> 
   SUSPENDED: {
     en: ['Your account was suspended', 'Your account is suspended and restricted.'],
     ar: ['تم تعليق حسابك', 'حسابك معلّق ووصولك مقيّد.'],
+  },
+  RESTRICTED: {
+    en: [
+      'Your account was restricted',
+      'Your account is restricted to read-only access until the matter is resolved.',
+    ],
+    ar: ['تم تقييد حسابك', 'حسابك مقيّد بوضع القراءة فقط إلى أن يتم حل المسألة.'],
   },
   BANNED: {
     en: [

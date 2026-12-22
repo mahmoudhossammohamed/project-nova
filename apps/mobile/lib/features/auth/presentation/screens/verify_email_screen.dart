@@ -24,10 +24,14 @@ enum _VerifyStatus { idle, verifying, success, failed }
 ///   and lets a signed-in user resend the mail (with cooldown).
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   /// Creates the screen.
-  const VerifyEmailScreen({super.key, this.token});
+  const VerifyEmailScreen({super.key, this.token, this.from});
 
   /// Verification token from the link, if any.
   final String? token;
+
+  /// Internal location "Continue" leads to for a signed-in user (set by the
+  /// router when it sends a read-only unverified account here after sign-in).
+  final String? from;
 
   @override
   ConsumerState<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
@@ -86,7 +90,14 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   void _continue() {
     final signedIn = ref.read(currentUserProvider) != null;
-    context.go(signedIn ? AppRoutes.home : AppRoutes.login);
+    final from = widget.from;
+    context.go(
+      !signedIn
+          ? AppRoutes.login
+          : AppRoutes.isSafeInternalLocation(from)
+          ? from!
+          : AppRoutes.home,
+    );
   }
 
   @override

@@ -80,10 +80,23 @@ export class ApproveVerificationDto {
 }
 
 export class RejectVerificationDto {
-  @ApiProperty({ minLength: 3, maxLength: 1000 })
+  @ApiProperty({ minLength: 3, maxLength: 1000, description: 'Rejection reason shown to the user' })
   @Trim()
   @IsString()
   @MinLength(3)
   @MaxLength(1000)
   note!: string;
+}
+
+export class AppealVerificationDto {
+  @ApiProperty({
+    minLength: 10,
+    maxLength: 1000,
+    description: 'Why the decision should be reviewed',
+  })
+  @Trim()
+  @IsString()
+  @MinLength(10)
+  @MaxLength(1000)
+  statement!: string;
 }

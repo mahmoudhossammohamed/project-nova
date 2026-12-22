@@ -107,6 +107,7 @@ export const shell = {
   themeSystem: 'System',
   language: 'Language',
   userMenu: 'Account menu',
+  accountSecurity: 'Account security',
   signedInAs: 'Signed in as',
   signOut: 'Sign out',
   roleBadge: 'Role: {role}',
@@ -150,6 +151,19 @@ export const auth = {
   reasonIdle: 'You were signed out after a period of inactivity.',
   reasonExpired: 'Your session has expired. Please sign in again.',
   reasonSignedOut: 'You have been signed out.',
+  mfaPrompt: 'Enter the 6-digit code from your authenticator app to finish signing in.',
+  mfaSigningInAs: 'Signing in as {identifier}',
+  mfaPasswordAgain: 'Enter your password again together with the code.',
+  mfaCode: 'Authenticator code',
+  mfaHelp: 'The 6-digit code shown in your authenticator app.',
+  mfaInvalid: 'That code is not valid or has expired. Check the code and try again.',
+  mfaSubmit: 'Verify and sign in',
+  recoveryCode: 'Recovery code',
+  recoveryHelp: 'Each recovery code works once.',
+  recoveryInvalid: 'That recovery code is not valid or was already used.',
+  useRecovery: 'Use a recovery code instead',
+  useAuthenticator: 'Use the authenticator app instead',
+  mfaBack: 'Use a different account',
   footer: 'Activity in this dashboard is logged.',
 };
 
@@ -181,6 +195,15 @@ export const errors = {
     API_UNAVAILABLE: 'The API is unreachable right now. Please try again.',
     INVALID_RESPONSE: 'The API returned an unexpected response.',
     UNTIL_REQUIRED: 'Moderators can only suspend temporarily; choose an end date.',
+    MFA_REQUIRED: 'Enter the 6-digit code from your authenticator app.',
+    MFA_INVALID: 'That code is not valid or has expired. Check the code and try again.',
+    MFA_ENROLLMENT_REQUIRED:
+      'Two-factor authentication is required for staff accounts. Set it up to continue.',
+    MFA_ALREADY_ENABLED: 'Two-factor authentication is already turned on.',
+    MFA_NOT_ENABLED: 'Two-factor authentication is not turned on.',
+    INVALID_CREDENTIALS: 'The password is incorrect.',
+    ACCOUNT_RESTRICTED: 'This account is restricted to read-only access.',
+    ACCOUNT_PENDING_VERIFICATION: 'This account has not confirmed its email address yet.',
   },
 };
 
@@ -211,4 +234,48 @@ export const validation = {
   severityRange: 'Severity must be between 1 and 10.',
   invalidJson: 'Enter a valid value.',
   invalidVersion: 'Use a version such as 1.2.3.',
+  mfaCode: 'Enter the 6-digit code from your authenticator app.',
+};
+
+export const security = {
+  title: 'Account security',
+  subtitle: 'Protect your staff account with a second sign-in step.',
+  enrollmentRequired:
+    'Staff accounts must use two-factor authentication before they can open the dashboard. Set it up below to continue.',
+  mfa: {
+    title: 'Two-factor authentication',
+    description: 'Confirm every sign-in with a one-time code from an authenticator app.',
+    enabled: 'Enabled',
+    disabled: 'Not enabled',
+    recoveryRemaining: 'Recovery codes left',
+    disable: 'Turn off two-factor authentication',
+    disableDescription:
+      'Enter your password and a current code to turn two-factor authentication off.',
+  },
+  setup: {
+    start: 'Set up authenticator app',
+    instructions:
+      'In your authenticator app choose to add an account manually and enter the key below (or open the setup link on a device that has the app). Then enter the 6-digit code it shows.',
+    secret: 'Setup key',
+    uri: 'Setup link (otpauth)',
+    account: 'Account: {account} · Issuer: {issuer}',
+    confirmHelp: 'Enter the current code to confirm that the app is set up correctly.',
+    confirm: 'Verify and turn on',
+  },
+  recovery: {
+    title: 'Recovery codes',
+    description: 'Use a recovery code to sign in if you lose access to your authenticator app.',
+    warning:
+      'These codes are shown only once. Store them somewhere safe now; each code can be used a single time.',
+    download: 'Download',
+    saved: 'I have saved these codes',
+    regenerate: 'Generate new recovery codes',
+    regenerateDescription:
+      'Enter your password and a current code. All earlier recovery codes stop working.',
+  },
+  toasts: {
+    enabled: 'Two-factor authentication is on.',
+    disabled: 'Two-factor authentication is off.',
+    regenerated: 'New recovery codes generated.',
+  },
 };

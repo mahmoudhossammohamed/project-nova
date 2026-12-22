@@ -141,6 +141,26 @@ profiles (follow/block/report, projects, portfolio), discover/search, settings (
 sessions, notification prefs, privacy, data export), chat (REST + realtime), notifications, stories
 (`StoriesTray` on Home, feature-flag gated), push scaffolding (no FCM yet), en/ar with RTL.
 
+## Account security and account states
+
+- **Two-step verification (TOTP)**: sign-in reveals a second step on `401 MFA_REQUIRED` (authenticator code or
+  recovery code; the password stays in the screen's memory only). Enrolment, recovery codes (shown once) and
+  turning it off live under **Settings → Security** (`features/security/`). No QR package is bundled, so the setup
+  key is shown for manual entry with a copy button.
+- **Phone verification** (`/auth/phone*`) is hidden when the server answers `404 FEATURE_DISABLED`.
+- **Account states**: `PENDING_VERIFICATION` accounts are sent to the verify-email screen after sign-in but may keep
+  browsing; `RESTRICTED` accounts see a non-blocking banner (`AccountStatusScope` in the shell) with the reason the
+  API reported. `403 ACCOUNT_PENDING_VERIFICATION` / `ACCOUNT_RESTRICTED` on a write show a specific message,
+  re-read `/me`, and never sign the user out.
+- **Social sign-in is data layer only**: `AuthRemoteDataSource.oauthProviders/oauthLogin`,
+  `AuthRepository.oauthLogin`, `AuthController.loginWithSocial` (tested with a fake transport). No Google/Apple SDK
+  is a dependency yet; a UI can plug in later by passing the provider's ID token (+ nonce).
+- Delete account and change e-mail take an optional password (accounts created via social login have none) and an
+  optional authenticator/recovery code (`ReauthFields` / `Reauth`).
+- Secrets: tokens live only in `SecureTokenStore`; the request log carries method, path (no query), status and
+  request id only; `AuthTokens`, `TokenPair` and `MfaSetup` redact themselves in `toString`
+  (`test/core/network/log_redaction_test.dart`).
+
 ## Testing
 
 ```bash

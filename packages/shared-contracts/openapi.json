@@ -724,6 +724,7 @@
         "tags": [
           "Auth"
         ],
+        "x-allow-restricted": true,
         "security": [
           {
             "bearer": []
@@ -1030,6 +1031,804 @@
           }
         },
         "summary": "Check whether a username can be registered",
+        "tags": [
+          "Auth"
+        ],
+        "x-auth": "public",
+        "security": []
+      }
+    },
+    "/api/v1/auth/mfa": {
+      "get": {
+        "operationId": "AccountSecurity_mfaStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaStatusDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Two-factor authentication status of the user",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/setup": {
+      "post": {
+        "description": "Creates a pending authenticator secret (replacing an unconfirmed one). Nothing is enforced until `POST /auth/mfa/enable` confirms a code.",
+        "operationId": "AccountSecurity_mfaSetup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaSetupDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`MFA_ALREADY_ENABLED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start TOTP enrolment",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/enable": {
+      "post": {
+        "description": "Returns the recovery codes ONCE. Other sessions of the account are revoked and a security notice is e-mailed.",
+        "operationId": "AccountSecurity_mfaEnable",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaConfirmDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaRecoveryCodesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`MFA_INVALID`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm enrolment and turn MFA on",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/disable": {
+      "post": {
+        "description": "Needs the current password (when the account has one) and a valid second factor.",
+        "operationId": "AccountSecurity_mfaDisable",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaReauthDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "MFA disabled"
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`MFA_REQUIRED` or `MFA_INVALID`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`INVALID_CREDENTIALS` – wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn MFA off",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/recovery-codes": {
+      "post": {
+        "description": "Invalidates all earlier codes. Needs the password and a second factor.",
+        "operationId": "AccountSecurity_regenerateRecoveryCodes",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaReauthDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaRecoveryCodesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace the recovery codes",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/phone/request": {
+      "post": {
+        "description": "Accepted whether or not the number belongs to another account. Resend cooldown and an hourly cap apply (`429`). `404 FEATURE_DISABLED` when no SMS provider is configured.",
+        "operationId": "AccountSecurity_requestPhoneCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneCodeSentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PHONE_ALREADY_VERIFIED` – this number is already yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a verification code to a phone number",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/phone/verify": {
+      "post": {
+        "operationId": "AccountSecurity_verifyPhone",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Phone number verified"
+          },
+          "400": {
+            "description": "`OTP_INVALID` or `OTP_EXPIRED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm the phone number with the code from the SMS",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/phone": {
+      "delete": {
+        "operationId": "AccountSecurity_removePhone",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneRemoveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Phone number removed"
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove the verified phone number",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/oauth/providers": {
+      "get": {
+        "operationId": "AccountSecurity_oauthProviders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthProvidersDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Social sign-in providers enabled on this server",
+        "tags": [
+          "Auth"
+        ],
+        "x-auth": "public",
+        "security": []
+      }
+    },
+    "/api/v1/auth/oauth/{provider}": {
+      "post": {
+        "description": "`provider` is `google`, `apple` or `oidc`. The ID token is verified (signature, issuer, audience, expiry, nonce). Existing accounts with the same verified e-mail are linked; accounts with MFA need `mfaCode`.",
+        "operationId": "AccountSecurity_oauthLogin",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`OAUTH_TOKEN_INVALID`, `MFA_REQUIRED` or `MFA_INVALID`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`FEATURE_DISABLED` – the provider is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in (or sign up) with a social/OpenID Connect ID token",
         "tags": [
           "Auth"
         ],
@@ -13076,6 +13875,7 @@
                 "RESTORE_CONTENT",
                 "WARN_USER",
                 "SUSPEND_USER",
+                "RESTRICT_USER",
                 "BAN_USER",
                 "RESTORE_USER",
                 "DISMISS_CASE",
@@ -13882,6 +14682,8 @@
               "type": "string",
               "enum": [
                 "ACTIVE",
+                "PENDING_VERIFICATION",
+                "RESTRICTED",
                 "SUSPENDED",
                 "BANNED",
                 "PENDING_DELETION",
@@ -13897,6 +14699,7 @@
               "type": "string",
               "enum": [
                 "USER",
+                "SUPPORT",
                 "MODERATOR",
                 "ADMIN",
                 "SUPER_ADMIN"
@@ -14378,6 +15181,181 @@
         ],
         "x-required-permissions": [
           "users:ban"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/restrict": {
+      "post": {
+        "operationId": "AdminUsers_restrict",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestrictUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restrict to read-only access (sessions stay valid; lift with `restore`)",
+        "tags": [
+          "admin"
+        ],
+        "x-required-permissions": [
+          "users:suspend"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/revoke-sessions": {
+      "post": {
+        "description": "Revokes all refresh-token sessions and disconnects live sockets; the account state is unchanged.",
+        "operationId": "AdminUsers_revokeSessions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign the user out of every device (incident response)",
+        "tags": [
+          "admin"
+        ],
+        "x-required-permissions": [
+          "users:suspend"
         ]
       }
     },
@@ -16621,6 +17599,97 @@
         "x-feature-flag": "verification.enabled"
       }
     },
+    "/api/v1/me/verification/{id}/appeal": {
+      "post": {
+        "description": "Creates a new pending request that a different reviewer has to decide.",
+        "operationId": "Verification_appeal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppealVerificationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (`RATE_LIMITED`); see the `Retry-After` header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Appeal a rejected request (once, within the appeal window)",
+        "tags": [
+          "verification"
+        ],
+        "x-feature-flag": "verification.enabled"
+      }
+    },
     "/api/v1/admin/verification-requests": {
       "get": {
         "operationId": "Verification_list",
@@ -18582,6 +19651,20 @@
         ],
         "type": "object"
       },
+      "AppealVerificationDto": {
+        "properties": {
+          "statement": {
+            "description": "Why the decision should be reviewed",
+            "maxLength": 1000,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement"
+        ],
+        "type": "object"
+      },
       "ApproveVerificationDto": {
         "properties": {
           "note": {
@@ -18704,18 +19787,24 @@
       },
       "ChangeEmailDto": {
         "properties": {
+          "mfaCode": {
+            "example": "123456",
+            "type": "string"
+          },
           "newEmail": {
             "example": "new@example.com",
             "type": "string"
           },
           "password": {
-            "description": "Current password (re-authentication)",
+            "description": "Current password (re-authentication). Not needed for accounts without a password (social sign-in only), which must send `mfaCode` instead when MFA is enabled.",
+            "type": "string"
+          },
+          "recoveryCode": {
             "type": "string"
           }
         },
         "required": [
-          "newEmail",
-          "password"
+          "newEmail"
         ],
         "type": "object"
       },
@@ -18741,6 +19830,7 @@
           "role": {
             "enum": [
               "USER",
+              "SUPPORT",
               "MODERATOR",
               "ADMIN",
               "SUPER_ADMIN"
@@ -19408,6 +20498,9 @@
           "profile": {
             "$ref": "#/components/schemas/ProfileFieldsDto"
           },
+          "security": {
+            "$ref": "#/components/schemas/ExportSecurityDto"
+          },
           "settings": {
             "$ref": "#/components/schemas/SettingsViewDto"
           },
@@ -19433,6 +20526,7 @@
           "account",
           "profile",
           "settings",
+          "security",
           "counts",
           "videos",
           "comments",
@@ -19446,14 +20540,18 @@
       },
       "DeleteAccountDto": {
         "properties": {
+          "mfaCode": {
+            "example": "123456",
+            "type": "string"
+          },
           "password": {
-            "description": "Current password (re-authentication)",
+            "description": "Current password (re-authentication). Not needed for accounts without a password (social sign-in only), which must send `mfaCode` instead when MFA is enabled.",
+            "type": "string"
+          },
+          "recoveryCode": {
             "type": "string"
           }
         },
-        "required": [
-          "password"
-        ],
         "type": "object"
       },
       "DeletionScheduledDto": {
@@ -19731,6 +20829,44 @@
         ],
         "type": "object"
       },
+      "ExportSecurityDto": {
+        "properties": {
+          "accountType": {
+            "type": "string"
+          },
+          "activeSessions": {
+            "description": "Currently signed-in sessions (devices)",
+            "type": "number"
+          },
+          "linkedProviders": {
+            "description": "Linked social sign-in providers",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "phoneMasked": {
+            "description": "Masked; the number itself is never exported",
+            "nullable": true,
+            "type": "string"
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "phoneVerified",
+          "phoneMasked",
+          "mfaEnabled",
+          "accountType",
+          "linkedProviders",
+          "activeSessions"
+        ],
+        "type": "object"
+      },
       "ExportTruncatedDto": {
         "properties": {
           "blockedUsers": {
@@ -19961,8 +21097,18 @@
             "example": "ada@example.com",
             "type": "string"
           },
+          "mfaCode": {
+            "description": "Six-digit authenticator code. Required when the account has two-factor authentication: the first attempt without it answers `401 MFA_REQUIRED` (password was correct), repeat it with this field.",
+            "example": "123456",
+            "type": "string"
+          },
           "password": {
             "example": "correct-horse-9",
+            "type": "string"
+          },
+          "recoveryCode": {
+            "description": "Single-use recovery code, instead of `mfaCode`",
+            "example": "abcd-efgh-ijkl-mnop",
             "type": "string"
           },
           "username": {
@@ -20207,6 +21353,15 @@
       },
       "MeViewDto": {
         "properties": {
+          "accountType": {
+            "description": "CREATOR / BUSINESS are granted by an approved verification, never self-assigned",
+            "enum": [
+              "PERSONAL",
+              "CREATOR",
+              "BUSINESS"
+            ],
+            "type": "string"
+          },
           "counts": {
             "$ref": "#/components/schemas/MeCountsDto"
           },
@@ -20236,12 +21391,27 @@
           "isVerified": {
             "type": "boolean"
           },
+          "mfaEnabled": {
+            "description": "A TOTP second factor is enrolled",
+            "type": "boolean"
+          },
+          "phoneMasked": {
+            "description": "Masked verified phone number",
+            "example": "+20******67",
+            "nullable": true,
+            "type": "string"
+          },
+          "phoneVerified": {
+            "description": "A phone number was verified with a one-time code",
+            "type": "boolean"
+          },
           "profile": {
             "$ref": "#/components/schemas/ProfileFieldsDto"
           },
           "role": {
             "enum": [
               "USER",
+              "SUPPORT",
               "MODERATOR",
               "ADMIN",
               "SUPER_ADMIN"
@@ -20254,6 +21424,8 @@
           "status": {
             "enum": [
               "ACTIVE",
+              "PENDING_VERIFICATION",
+              "RESTRICTED",
               "SUSPENDED",
               "BANNED",
               "PENDING_DELETION",
@@ -20272,6 +21444,10 @@
           "role",
           "status",
           "emailVerified",
+          "phoneVerified",
+          "phoneMasked",
+          "mfaEnabled",
+          "accountType",
           "isPrivate",
           "isVerified",
           "profile",
@@ -20279,6 +21455,92 @@
           "deletionScheduledAt",
           "counts",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "MfaConfirmDto": {
+        "properties": {
+          "code": {
+            "description": "Code currently shown by the authenticator",
+            "example": "123456",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "MfaReauthDto": {
+        "properties": {
+          "mfaCode": {
+            "example": "123456",
+            "type": "string"
+          },
+          "password": {
+            "description": "Current password (not needed for accounts without one)",
+            "type": "string"
+          },
+          "recoveryCode": {
+            "description": "A recovery code instead of `mfaCode`",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MfaRecoveryCodesDto": {
+        "properties": {
+          "recoveryCodes": {
+            "description": "Single-use recovery codes. Shown ONCE; only their hashes are stored.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "recoveryCodes"
+        ],
+        "type": "object"
+      },
+      "MfaSetupDto": {
+        "properties": {
+          "accountName": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "otpauthUri": {
+            "description": "`otpauth://totp/...` URI; render it as a QR code",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Base32 shared secret – show it once (manual entry)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "otpauthUri",
+          "issuer",
+          "accountName"
+        ],
+        "type": "object"
+      },
+      "MfaStatusDto": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recoveryCodesRemaining": {
+            "description": "Unused recovery codes left (0 when MFA is off)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "enabled",
+          "recoveryCodesRemaining"
         ],
         "type": "object"
       },
@@ -20396,6 +21658,104 @@
           "data",
           "isRead",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "OAuthLoginDto": {
+        "properties": {
+          "deviceName": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "idToken": {
+            "description": "OpenID Connect ID token obtained by the client from the provider",
+            "type": "string"
+          },
+          "mfaCode": {
+            "description": "Required when the account has MFA",
+            "example": "123456",
+            "type": "string"
+          },
+          "nonce": {
+            "description": "The nonce the client sent to the provider. When present the ID token must carry the same (or its SHA-256 hex) value; always send it from mobile/web clients.",
+            "type": "string"
+          },
+          "recoveryCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idToken"
+        ],
+        "type": "object"
+      },
+      "OAuthProvidersDto": {
+        "properties": {
+          "providers": {
+            "items": {
+              "enum": [
+                "google",
+                "apple",
+                "oidc"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "type": "object"
+      },
+      "PhoneCodeSentDto": {
+        "properties": {
+          "expiresInSeconds": {
+            "description": "Seconds the code stays valid",
+            "type": "number"
+          },
+          "resendAfterSeconds": {
+            "description": "Seconds until another code may be requested",
+            "type": "number"
+          }
+        },
+        "required": [
+          "expiresInSeconds",
+          "resendAfterSeconds"
+        ],
+        "type": "object"
+      },
+      "PhoneRemoveDto": {
+        "properties": {
+          "password": {
+            "description": "Current password (not needed for accounts without one)",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PhoneRequestDto": {
+        "properties": {
+          "phone": {
+            "description": "International format (E.164); spaces, dashes and brackets are ignored",
+            "example": "+201001234567",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "type": "object"
+      },
+      "PhoneVerifyDto": {
+        "properties": {
+          "code": {
+            "example": "123456",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
         ],
         "type": "object"
       },
@@ -21059,6 +22419,7 @@
       "RejectVerificationDto": {
         "properties": {
           "note": {
+            "description": "Rejection reason shown to the user",
             "maxLength": 1000,
             "minLength": 3,
             "type": "string"
@@ -21213,6 +22574,20 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "RestrictUserDto": {
+        "properties": {
+          "reason": {
+            "description": "Shown to the user",
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
         "type": "object"
       },
       "SaveStateDto": {

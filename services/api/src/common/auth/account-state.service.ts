@@ -12,6 +12,8 @@ export interface AccountState {
   statusReason: string | null;
   suspendedUntil: string | null;
   emailVerified: boolean;
+  phoneVerified: boolean;
+  mfaEnabled: boolean;
   deletionScheduledAt: string | null;
 }
 
@@ -24,7 +26,8 @@ const revokedKey = (sessionId: string) => `auth:sess-revoked:${sessionId}`;
  * (very short Redis cache + explicit invalidation), auto-lifts expired suspensions and tracks revoked
  * sessions so logout / password reset / bans take effect before the access token expires.
  *
- * Modules that change `status`, `role`, `suspendedUntil` or `emailVerifiedAt` MUST call
+ * Modules that change `status`, `role`, `suspendedUntil`, `emailVerifiedAt`, `phoneVerifiedAt` or the MFA
+ * enrolment MUST call
  * `invalidate(userId)` afterwards (inside or right after the transaction).
  */
 @Injectable()
@@ -70,6 +73,8 @@ export class AccountStateService {
         statusReason: true,
         suspendedUntil: true,
         emailVerifiedAt: true,
+        phoneVerifiedAt: true,
+        mfaEnabled: true,
         deletionScheduledAt: true,
       },
     });
@@ -81,6 +86,8 @@ export class AccountStateService {
       statusReason: user.statusReason,
       suspendedUntil: user.suspendedUntil?.toISOString() ?? null,
       emailVerified: user.emailVerifiedAt !== null,
+      phoneVerified: user.phoneVerifiedAt !== null,
+      mfaEnabled: user.mfaEnabled,
       deletionScheduledAt: user.deletionScheduledAt?.toISOString() ?? null,
     };
   }

@@ -3,6 +3,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_SETTING_KEYS, ErrorCode, isPrivateKey } from '@nova/shared-contracts';
 import { normalizeContentType, type StorageProvider } from '@nova/storage';
 import { STORAGE_PROVIDER } from '../../common/media';
+import { MALWARE_SCANNER, type MalwareScanner } from '../../common/malware';
+import { SecurityEventsService } from '../../common/security';
 import { ApiException } from '../../common/errors';
 import { AppSettingsService } from '../../common/settings';
 import { AppConfigService } from '../../config';
@@ -68,6 +70,8 @@ export class MediaAssetsService {
     private readonly config: AppConfigService,
     private readonly settings: AppSettingsService,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
+    @Inject(MALWARE_SCANNER) private readonly scanner: MalwareScanner,
+    private readonly security: SecurityEventsService,
   ) {}
 
   // ───────────────────────────── create ─────────────────────────────
@@ -171,8 +175,22 @@ export class MediaAssetsService {
     }
     const declared = Number(asset.sizeBytes);
     const maxBytes = await this.maxBytes(asset.purpose);
-    const reject = async (message: string): Promise<never> => {
+    const reject = async (
+      message: string,
+      event: 'UPLOAD_REJECTED' | 'MALWARE_DETECTED' = 'UPLOAD_REJECTED',
+      signature?: string,
+    ): Promise<never> => {
       await this.discard(asset, MediaAssetStatus.REJECTED);
+      await this.security.record(event, {
+        actorId: userId,
+        entityType: 'upload',
+        entityId: asset.id,
+        metadata: {
+          purpose: asset.purpose,
+          mimeType: asset.mimeType,
+          ...(signature ? { malware: signature } : {}),
+        },
+      });
       throw new ApiException(400, ErrorCode.UPLOAD_INVALID, message);
     };
     if (head.sizeBytes <= 0) return reject('The uploaded file is empty');
@@ -190,6 +208,25 @@ export class MediaAssetsService {
     );
     if (!contentMatchesMime(bytes, asset.mimeType)) {
       return reject('The file content does not match its declared type');
+    }
+    // Antivirus scan (videos are validated and re-encoded by the isolated video worker instead).
+    if (this.scanner.active && asset.purpose !== MediaPurpose.VIDEO_SOURCE) {
+      const verdict = await this.scanner.scan(await this.storage.getStream(asset.key));
+      if (verdict.status === 'infected') {
+        return reject(
+          'The file was rejected by the security scan',
+          'MALWARE_DETECTED',
+          verdict.signature,
+        );
+      }
+      if (verdict.status === 'error') {
+        // Fail closed: an unscanned file never becomes usable. The upload stays pending so the client can retry.
+        throw new ApiException(
+          503,
+          ErrorCode.INTERNAL_ERROR,
+          'The file could not be scanned right now, please try again shortly',
+        );
+      }
     }
 
     // Conditional update keeps concurrent `complete` calls idempotent.

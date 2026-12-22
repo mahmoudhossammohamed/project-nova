@@ -196,11 +196,27 @@ export class ChangeEmailDto {
   @MaxLength(254)
   newEmail!: string;
 
-  @ApiProperty({ description: 'Current password (re-authentication)' })
+  @ApiPropertyOptional({
+    description:
+      'Current password (re-authentication). Not needed for accounts without a password ' +
+      '(social sign-in only), which must send `mfaCode` instead when MFA is enabled.',
+  })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(1024)
-  password!: string;
+  password?: string;
+
+  @ApiPropertyOptional({ example: '123456' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'mfaCode must be 6 digits' })
+  mfaCode?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  recoveryCode?: string;
 }
 
 export class ConfirmEmailChangeDto {
@@ -225,11 +241,27 @@ export class RegisterDeviceDto {
 }
 
 export class DeleteAccountDto {
-  @ApiProperty({ description: 'Current password (re-authentication)' })
+  @ApiPropertyOptional({
+    description:
+      'Current password (re-authentication). Not needed for accounts without a password ' +
+      '(social sign-in only), which must send `mfaCode` instead when MFA is enabled.',
+  })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(1024)
-  password!: string;
+  password?: string;
+
+  @ApiPropertyOptional({ example: '123456' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'mfaCode must be 6 digits' })
+  mfaCode?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  recoveryCode?: string;
 }
 
 export class DeletionScheduledDto {

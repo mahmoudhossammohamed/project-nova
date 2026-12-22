@@ -6,6 +6,7 @@ import {
   banUserAction,
   changeUserRoleAction,
   restoreUserAction,
+  restrictUserAction,
   revokeVerificationAction,
   suspendUserAction,
   verifyUserAction,
@@ -28,7 +29,7 @@ export interface ManagedUser {
   isVerified: boolean;
 }
 
-type DialogKind = 'suspend' | 'ban' | 'restore' | 'verify' | 'revoke' | 'role' | null;
+type DialogKind = 'suspend' | 'restrict' | 'ban' | 'restore' | 'verify' | 'revoke' | 'role' | null;
 
 /** `<input type="datetime-local">` value → ISO instant (interpreted in the browser's time zone). */
 export function localInputToIso(value: string): string | undefined {
@@ -53,6 +54,9 @@ export function UserActions({ user }: { user: ManagedUser }) {
     successMessage: t('users.toasts.suspended'),
   });
   const ban = useServerAction(banUserAction, toast, { successMessage: t('users.toasts.banned') });
+  const restrict = useServerAction(restrictUserAction, toast, {
+    successMessage: t('users.toasts.restricted'),
+  });
   const restore = useServerAction(restoreUserAction, toast, {
     successMessage: t('users.toasts.restored'),
   });
@@ -72,8 +76,12 @@ export function UserActions({ user }: { user: ManagedUser }) {
   const label = useEnumLabel();
 
   const isActive = user.status === 'ACTIVE';
-  const isRestrictable = user.status === 'ACTIVE' || user.status === 'SUSPENDED';
-  const isRestricted = user.status === 'SUSPENDED' || user.status === 'BANNED';
+  const canBeSuspended =
+    isActive || user.status === 'PENDING_VERIFICATION' || user.status === 'RESTRICTED';
+  const canBeRestricted = isActive || user.status === 'PENDING_VERIFICATION';
+  const isRestrictable = canBeSuspended || user.status === 'SUSPENDED';
+  const isRestricted =
+    user.status === 'SUSPENDED' || user.status === 'BANNED' || user.status === 'RESTRICTED';
   const mustSetUntil = me.role === 'MODERATOR';
   const name = user.name;
 
@@ -97,9 +105,14 @@ export function UserActions({ user }: { user: ManagedUser }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        {canSuspend && isActive ? (
+        {canSuspend && canBeSuspended ? (
           <Button variant="secondary" onClick={() => open('suspend')}>
             {t('users.actions.suspend')}
+          </Button>
+        ) : null}
+        {canSuspend && canBeRestricted ? (
+          <Button variant="secondary" onClick={() => open('restrict')}>
+            {t('users.actions.restrict')}
           </Button>
         ) : null}
         {canBan && isRestrictable ? (
@@ -160,6 +173,16 @@ export function UserActions({ user }: { user: ManagedUser }) {
           error={untilError}
         />
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={dialog === 'restrict'}
+        onOpenChange={close}
+        title={t('users.dialogs.restrictTitle', { name })}
+        description={t('users.dialogs.restrictDescription')}
+        confirmLabel={t('users.actions.restrict')}
+        reason={{ required: true, help: t('users.dialogs.restrictReasonHelp') }}
+        onConfirm={({ reason }) => restrict.run({ id: user.id, reason })}
+      />
 
       <ConfirmDialog
         open={dialog === 'ban'}

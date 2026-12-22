@@ -170,6 +170,7 @@ export class AuthController {
   }
 
   @ThrottlePreset('sensitive')
+  @AllowRestricted()
   @Post('resend-verification')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({

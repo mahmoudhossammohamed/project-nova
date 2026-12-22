@@ -13,6 +13,21 @@ class ExportAccountDto {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 
+class ExportSecurityDto {
+  @ApiProperty() phoneVerified!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Masked; the number itself is never exported',
+  })
+  phoneMasked!: string | null;
+  @ApiProperty() mfaEnabled!: boolean;
+  @ApiProperty() accountType!: string;
+  @ApiProperty({ type: [String], description: 'Linked social sign-in providers' })
+  linkedProviders!: string[];
+  @ApiProperty({ description: 'Currently signed-in sessions (devices)' }) activeSessions!: number;
+}
+
 class ExportCountsDto {
   @ApiProperty() videos!: number;
   @ApiProperty() comments!: number;
@@ -76,6 +91,7 @@ export class DataExportDto {
   @ApiProperty({ type: ExportAccountDto }) account!: ExportAccountDto;
   @ApiProperty({ type: ProfileFieldsDto }) profile!: ProfileFieldsDto;
   @ApiProperty({ type: SettingsViewDto }) settings!: SettingsViewDto;
+  @ApiProperty({ type: ExportSecurityDto }) security!: ExportSecurityDto;
   @ApiProperty({ type: ExportCountsDto }) counts!: ExportCountsDto;
   @ApiProperty({ type: [ExportVideoDto], description: 'Newest first, at most 500' })
   videos!: ExportVideoDto[];

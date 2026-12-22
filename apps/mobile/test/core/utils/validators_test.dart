@@ -84,6 +84,30 @@ void main() {
     });
   });
 
+  group('one-time codes and phone numbers', () {
+    test('sixDigitCode accepts exactly six digits', () {
+      expect(Validators.sixDigitCode(null), FieldIssue.required);
+      expect(Validators.sixDigitCode('  '), FieldIssue.required);
+      expect(Validators.sixDigitCode('12345'), FieldIssue.codeInvalid);
+      expect(Validators.sixDigitCode('1234567'), FieldIssue.codeInvalid);
+      expect(Validators.sixDigitCode('12a456'), FieldIssue.codeInvalid);
+      expect(Validators.sixDigitCode(' 123456 '), isNull);
+    });
+
+    test('phone requires an international number, separators ignored', () {
+      expect(Validators.phone(''), FieldIssue.required);
+      expect(Validators.phone('01001234567'), FieldIssue.phoneInvalid);
+      expect(Validators.phone('+0123456789'), FieldIssue.phoneInvalid);
+      expect(Validators.phone('+12345'), FieldIssue.phoneInvalid);
+      expect(Validators.phone('+201001234567'), isNull);
+      expect(Validators.phone(' +20 (100) 123-4567 '), isNull);
+      expect(
+        Validators.normalizePhone(' +20 (100) 123-4567 '),
+        '+201001234567',
+      );
+    });
+  });
+
   group('evaluatePasswordStrength', () {
     test('orders typical passwords sensibly', () {
       expect(evaluatePasswordStrength(''), PasswordStrength.empty);

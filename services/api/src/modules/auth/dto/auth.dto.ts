@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { IsValidUsername, Trim, TrimLowercase } from '../../../common/validation';
 import { MeViewDto } from '../../../common/presenters';
 
@@ -84,6 +92,28 @@ export class LoginDto {
   @IsString()
   @MaxLength(100)
   deviceName?: string;
+
+  @ApiPropertyOptional({
+    example: '123456',
+    description:
+      'Six-digit authenticator code. Required when the account has two-factor authentication: the first ' +
+      'attempt without it answers `401 MFA_REQUIRED` (password was correct), repeat it with this field.',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'mfaCode must be 6 digits' })
+  mfaCode?: string;
+
+  @ApiPropertyOptional({
+    example: 'abcd-efgh-ijkl-mnop',
+    description: 'Single-use recovery code, instead of `mfaCode`',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(40)
+  recoveryCode?: string;
 }
 
 export class RefreshTokenDto {

@@ -1,0 +1,5 @@
+# 0009 – Multi-tenancy is designed, not implemented
+
+**Context.** The security workstream asked whether the platform needs tenants. The product is a social network of individual users; business and creator accounts are individuals with extra capabilities, not workspaces.
+**Decision.** Do not introduce a tenant model now. Ordinary accounts stay tenant-free. Document the target design (`organizationId` on tenant-owned rows with `NULL` = personal space, route-derived tenant context validated against membership, a fail-closed Prisma extension plus PostgreSQL row-level security, tenant-prefixed storage keys, tenant-carrying jobs and socket rooms, separate tenant roles) and the triggers that start the work — see `docs/security/MULTI_TENANCY.md`.
+**Consequences.** No tenant complexity or leak surface today. When a trigger fires, the extension is additive (nullable column, new tables, guarded routes) and must ship together with the cross-tenant test matrix. Until then no document or test claims tenant isolation exists.

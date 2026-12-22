@@ -1,4 +1,4 @@
-export const USER_ROLES = ['USER', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'] as const;
+export const USER_ROLES = ['USER', 'SUPPORT', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const Permission = {
@@ -19,6 +19,8 @@ export const Permission = {
 } as const;
 export type Permission = (typeof Permission)[keyof typeof Permission];
 
+/** Support agents help users but cannot change account state, remove content or read audit logs. */
+const support: Permission[] = [Permission.USERS_READ, Permission.CONTENT_READ];
 const moderator: Permission[] = [
   Permission.ANALYTICS_READ,
   Permission.USERS_READ,
@@ -41,12 +43,13 @@ const superAdmin: Permission[] = [...admin, Permission.USERS_ROLE, Permission.SE
 /** Role → permissions (see docs/api/API_CONTRACT.md §7). Regular users have none. */
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   USER: [],
+  SUPPORT: support,
   MODERATOR: moderator,
   ADMIN: admin,
   SUPER_ADMIN: superAdmin,
 };
 
-export const ADMIN_ROLES: readonly UserRole[] = ['MODERATOR', 'ADMIN', 'SUPER_ADMIN'];
+export const ADMIN_ROLES: readonly UserRole[] = ['SUPPORT', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'];
 
 export function hasPermission(role: UserRole, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;

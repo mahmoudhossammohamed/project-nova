@@ -4,10 +4,10 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AppConfigService } from '../../config';
 import { PrismaService, type PrismaExecutor } from '../../database';
 import { UserRole, UserStatus } from '../../generated/prisma/client';
-import { AuditService } from '../../common/audit';
 import { AccessTokenService, AccountStateService } from '../../common/auth';
 import { ApiException } from '../../common/errors';
 import type { RequestMetadata } from '../../common/audit';
+import { SecurityEventsService } from '../../common/security';
 
 export type RotationDecision = 'ROTATE' | 'REUSED' | 'REVOKED' | 'EXPIRED';
 
@@ -74,7 +74,7 @@ export class SessionService {
     private readonly config: AppConfigService,
     private readonly accessTokens: AccessTokenService,
     private readonly accountState: AccountStateService,
-    private readonly audit: AuditService,
+    private readonly security: SecurityEventsService,
   ) {}
 
   /** Starts a new session (new family) and returns the token pair. */
@@ -239,14 +239,11 @@ export class SessionService {
     meta: RequestMetadata,
   ): Promise<never> {
     await this.revokeFamily(familyId);
-    await this.audit.log({
+    await this.security.record('REFRESH_REUSE', {
       actorId: userId,
-      action: 'auth.refresh_token_reuse',
       entityType: 'session',
       entityId: familyId,
-      metadata: { requestId: meta.requestId },
-      ip: meta.ip,
-      userAgent: meta.userAgent,
+      meta,
     });
     throw ApiException.unauthorized(
       'Refresh token reuse detected; please sign in again',

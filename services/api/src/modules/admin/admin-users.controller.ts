@@ -18,6 +18,7 @@ import {
   BanUserDto,
   ChangeRoleDto,
   RestoreUserDto,
+  RestrictUserDto,
   SuspendUserDto,
 } from './dto/admin-users.dto';
 import { AdminPageQueryDto } from '../../common/pagination';
@@ -73,6 +74,37 @@ export class AdminUsersController {
     @ClientMeta() meta: RequestMetadata,
   ) {
     return this.users.ban(actor, id, dto, meta);
+  }
+
+  @Post(':id/restrict')
+  @HttpCode(200)
+  @RequirePermissions('users:suspend')
+  @ApiOperation({
+    summary: 'Restrict to read-only access (sessions stay valid; lift with `restore`)',
+  })
+  restrict(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RestrictUserDto,
+    @ClientMeta() meta: RequestMetadata,
+  ) {
+    return this.users.restrict(actor, id, dto, meta);
+  }
+
+  @Post(':id/revoke-sessions')
+  @HttpCode(200)
+  @RequirePermissions('users:suspend')
+  @ApiOperation({
+    summary: 'Sign the user out of every device (incident response)',
+    description:
+      'Revokes all refresh-token sessions and disconnects live sockets; the account state is unchanged.',
+  })
+  revokeSessions(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @ClientMeta() meta: RequestMetadata,
+  ) {
+    return this.users.revokeSessions(actor, id, meta);
   }
 
   @Post(':id/restore')

@@ -220,6 +220,80 @@ const TEMPLATE_BUILDERS: Record<
       note: 'يمكنك مراجعة التفاصيل وتقديم اعتراض على هذا القرار من داخل التطبيق.',
     }),
   },
+  'security-alert': {
+    en: (v, ctx) => {
+      const variants: Record<string, { subject: string; heading: string; body: string }> = {
+        'new-login': {
+          subject: `New sign-in to your ${ctx.appName} account`,
+          heading: 'New sign-in detected',
+          body: `Your account was signed in from a device or location we have not seen before${v.device ? ` (${clean(v.device, 120)})` : ''}${v.ip ? `, IP ${clean(v.ip, 64)}` : ''}${v.when ? ` on ${formatDate(v.when, 'en')}` : ''}.`,
+        },
+        'mfa-enabled': {
+          subject: 'Two-factor authentication was turned on',
+          heading: 'Two-factor authentication enabled',
+          body: 'A second sign-in factor was added to your account.',
+        },
+        'mfa-disabled': {
+          subject: 'Two-factor authentication was turned off',
+          heading: 'Two-factor authentication disabled',
+          body: 'The second sign-in factor was removed from your account.',
+        },
+        'phone-verified': {
+          subject: 'A phone number was added to your account',
+          heading: 'Phone number verified',
+          body: 'A phone number was verified and linked to your account.',
+        },
+        'password-changed': {
+          subject: 'Your password was changed',
+          heading: 'Password changed',
+          body: 'The password of your account was changed.',
+        },
+      };
+      const variant = variants[v.variant ?? ''] ?? variants['new-login']!;
+      return {
+        subject: variant.subject,
+        heading: variant.heading,
+        paragraphs: [variant.body],
+        note: 'If this was not you, reset your password and sign out of all devices right away.',
+      };
+    },
+    ar: (v, ctx) => {
+      const variants: Record<string, { subject: string; heading: string; body: string }> = {
+        'new-login': {
+          subject: `تسجيل دخول جديد إلى حسابك في ${ctx.appName}`,
+          heading: 'تم رصد تسجيل دخول جديد',
+          body: `تم تسجيل الدخول إلى حسابك من جهاز أو موقع لم نعرفه من قبل${v.device ? ` (${clean(v.device, 120)})` : ''}${v.ip ? `، عنوان IP ‏${clean(v.ip, 64)}` : ''}${v.when ? ` بتاريخ ${formatDate(v.when, 'ar')}` : ''}.`,
+        },
+        'mfa-enabled': {
+          subject: 'تم تفعيل المصادقة الثنائية',
+          heading: 'تم تفعيل المصادقة الثنائية',
+          body: 'تمت إضافة عامل تحقق ثانٍ إلى حسابك.',
+        },
+        'mfa-disabled': {
+          subject: 'تم إيقاف المصادقة الثنائية',
+          heading: 'تم إيقاف المصادقة الثنائية',
+          body: 'تمت إزالة عامل التحقق الثاني من حسابك.',
+        },
+        'phone-verified': {
+          subject: 'تمت إضافة رقم هاتف إلى حسابك',
+          heading: 'تم التحقق من رقم الهاتف',
+          body: 'تم التحقق من رقم هاتف وربطه بحسابك.',
+        },
+        'password-changed': {
+          subject: 'تم تغيير كلمة المرور',
+          heading: 'تم تغيير كلمة المرور',
+          body: 'تم تغيير كلمة مرور حسابك.',
+        },
+      };
+      const variant = variants[v.variant ?? ''] ?? variants['new-login']!;
+      return {
+        subject: variant.subject,
+        heading: variant.heading,
+        paragraphs: [variant.body],
+        note: 'إذا لم تكن أنت من قام بذلك، فأعد تعيين كلمة المرور وسجّل الخروج من جميع الأجهزة فورًا.',
+      };
+    },
+  },
 };
 
 function linksFor(action: Action, ctx: MailRenderContext): { web: string; deep: string } {

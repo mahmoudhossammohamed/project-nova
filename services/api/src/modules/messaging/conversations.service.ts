@@ -6,7 +6,7 @@ import { UserPresenter, userSummarySelect } from '../../common/presenters';
 import { RelationshipsService } from '../../common/privacy';
 import { PresenceService } from '../../common/realtime';
 import { Prisma, PrismaService } from '../../database';
-import { UserStatus } from '../../generated/prisma/client';
+import { isPublicStatus } from '../../common/auth/account-status';
 import type { ConversationViewDto, ListConversationsQueryDto } from './dto/messaging.dto';
 import { MessagePresenter, messageInclude, type MessageRow } from './message.presenter';
 
@@ -62,7 +62,7 @@ export class ConversationsService {
       where: { id: recipientId },
       select: { status: true, settings: { select: { whoCanMessage: true } } },
     });
-    if (!recipient || recipient.status !== UserStatus.ACTIVE) throw denied();
+    if (!recipient || !isPublicStatus(recipient.status)) throw denied();
     if (await this.relationships.isBlockedEitherWay(senderId, recipientId)) throw denied();
     const who = recipient.settings?.whoCanMessage ?? 'EVERYONE';
     if (who === 'NOBODY') throw denied();

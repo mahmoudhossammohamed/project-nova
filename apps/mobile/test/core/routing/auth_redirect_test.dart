@@ -128,6 +128,38 @@ void main() {
     });
   });
 
+  group('read-only accounts (PENDING_VERIFICATION / RESTRICTED)', () {
+    final pending = AuthAuthenticated(
+      MeView.fromJson(meJson(status: 'PENDING_VERIFICATION')),
+    );
+    final readOnly = AuthAuthenticated(
+      MeView.fromJson(meJson(status: 'RESTRICTED')),
+    );
+
+    test('an unverified account lands on verify-email after signing in', () {
+      expect(redirect(pending, '/login'), '/verify-email');
+      expect(redirect(pending, '/'), '/verify-email');
+      expect(
+        redirect(pending, '/login?from=%2Fu%2Fada'),
+        '/verify-email?from=%2Fu%2Fada',
+      );
+    });
+
+    test('but may browse everywhere (read-only, not confined)', () {
+      expect(redirect(pending, '/home'), isNull);
+      expect(redirect(pending, '/u/ada'), isNull);
+      expect(redirect(pending, '/verify-email'), isNull);
+      expect(redirect(pending, '/settings/security'), isNull);
+    });
+
+    test('a staff-restricted account is not confined either', () {
+      expect(redirect(readOnly, '/home'), isNull);
+      expect(redirect(readOnly, '/settings'), isNull);
+      expect(redirect(readOnly, '/login'), '/home');
+      expect(redirect(readOnly, '/account-restricted'), '/home');
+    });
+  });
+
   group('DeepLinkMapper', () {
     const mapper = DeepLinkMapper();
 

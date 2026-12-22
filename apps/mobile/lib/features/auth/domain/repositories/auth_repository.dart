@@ -1,5 +1,7 @@
 import 'package:nova_app/features/auth/domain/entities/auth_models.dart';
+import 'package:nova_app/features/auth/domain/entities/social_provider.dart';
 import 'package:nova_app/shared/models/me_view.dart';
+import 'package:nova_app/shared/models/reauth.dart';
 
 /// Authentication & account operations (`/auth/*`, `/me`, `/me/delete`).
 ///
@@ -7,10 +9,30 @@ import 'package:nova_app/shared/models/me_view.dart';
 /// deal with domain objects. Every method throws an `AppFailure` on error.
 abstract interface class AuthRepository {
   /// `POST /auth/login` with an email **or** username [identifier].
+  ///
+  /// An account with two-step verification fails with a
+  /// `401 MFA_REQUIRED` `UnauthorizedFailure` (no session is created);
+  /// repeat the call with the user's [secondFactor].
   Future<MeView> login({
     required String identifier,
     required String password,
     String? deviceName,
+    SecondFactor? secondFactor,
+  });
+
+  /// `GET /auth/oauth/providers`: social providers enabled on the server.
+  Future<List<SocialProvider>> oauthProviders();
+
+  /// `POST /auth/oauth/:provider`: signs in (or up) with an ID token obtained
+  /// from the provider's platform SDK and stores the session. Pass the
+  /// [nonce] that was sent to the provider; supply [secondFactor] after an
+  /// `MFA_REQUIRED` failure.
+  Future<MeView> oauthLogin({
+    required SocialProvider provider,
+    required String idToken,
+    String? nonce,
+    String? deviceName,
+    SecondFactor? secondFactor,
   });
 
   /// `POST /auth/register`; also signs the user in.
@@ -58,5 +80,11 @@ abstract interface class AuthRepository {
 
   /// `POST /me/delete`: schedules deletion after the grace period and
   /// returns when it will be executed. The server revokes all sessions.
-  Future<DateTime> deleteAccount({required String password});
+  ///
+  /// [password] may be empty/`null` for accounts created through social
+  /// sign-in (then only the [secondFactor], if any, is sent).
+  Future<DateTime> deleteAccount({
+    String? password,
+    SecondFactor? secondFactor,
+  });
 }

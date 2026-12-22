@@ -25,19 +25,33 @@ datasource db {
 
 // ───────────────────────────── Enums ─────────────────────────────
 
+// Platform roles (privilege). Guest = unauthenticated. Creator / business are `AccountType`s, not roles:
+// they never carry administrative permissions.
 enum UserRole {
   USER
+  SUPPORT
   MODERATOR
   ADMIN
   SUPER_ADMIN
 }
 
+// ACTIVE = full access. PENDING_VERIFICATION (e-mail not yet confirmed, only when
+// AUTH_REQUIRE_VERIFIED_EMAIL=true) and RESTRICTED (staff-imposed read-only mode) can sign in but only read or reach
+// the account-recovery routes; SUSPENDED / BANNED / PENDING_DELETION only reach `@AllowRestricted()` routes.
 enum UserStatus {
   ACTIVE
+  PENDING_VERIFICATION
+  RESTRICTED
   SUSPENDED
   BANNED
   PENDING_DELETION
   DELETED
+}
+
+enum AccountType {
+  PERSONAL
+  CREATOR
+  BUSINESS
 }
 
 enum AuthTokenType {
@@ -159,6 +173,7 @@ enum ModerationActionType {
   RESTORE_CONTENT
   WARN_USER
   SUSPEND_USER
+  RESTRICT_USER
   BAN_USER
   RESTORE_USER
   DISMISS_CASE
@@ -220,27 +235,37 @@ enum DevicePlatform {
 // ───────────────────────────── Identity ─────────────────────────────
 
 model User {
-  id                  String     @id @default(uuid(7)) @db.Uuid
-  email               String     @unique // always stored lowercase
-  username            String     @unique // always stored lowercase, [a-z0-9._]{3,30}
+  id                  String      @id @default(uuid(7)) @db.Uuid
+  email               String      @unique // always stored lowercase
+  username            String      @unique // always stored lowercase, [a-z0-9._]{3,30}
   passwordHash        String
-  role                UserRole   @default(USER)
-  status              UserStatus @default(ACTIVE)
+  role                UserRole    @default(USER)
+  status              UserStatus  @default(ACTIVE)
+  accountType         AccountType @default(PERSONAL) // CREATOR / BUSINESS only through an approved verification
   statusReason        String?
   suspendedUntil      DateTime?
-  isPrivate           Boolean    @default(false)
-  isVerified          Boolean    @default(false)
+  isPrivate           Boolean     @default(false)
+  isVerified          Boolean     @default(false) // platform-issued badge
   verifiedAt          DateTime?
   emailVerifiedAt     DateTime?
+  // Verified phone number: AES-256-GCM ciphertext + HMAC blind index (uniqueness / lookup). Never plaintext.
+  phoneEncrypted      String?
+  phoneHash           String?     @unique
+  phoneVerifiedAt     DateTime?
+  mfaEnabled          Boolean     @default(false) // denormalised from UserMfa.enabledAt (kept in sync by MfaService)
   lastActiveAt        DateTime?
   deletionRequestedAt DateTime?
   deletionScheduledAt DateTime?
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   profile  Profile?
   settings UserSettings?
+  mfa      UserMfa?
 
+  oauthIdentities       OAuthIdentity[]
+  phoneVerifications    PhoneVerification[]
+  mfaRecoveryCodes      MfaRecoveryCode[]
   refreshTokens         RefreshToken[]
   authTokens            AuthToken[]
   deviceTokens          DeviceToken[]
@@ -365,6 +390,69 @@ model RefreshToken {
   @@index([familyId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+// TOTP (RFC 6238) second factor. A row without `enabledAt` is a pending enrolment.
+model UserMfa {
+  userId          String    @id @db.Uuid
+  secretEncrypted String // AES-256-GCM, bound to the purpose "mfa-secret"
+  enabledAt       DateTime?
+  lastUsedStep    BigInt? // last accepted 30 s time step: a code can be used only once
+  createdAt       DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_mfa")
+}
+
+model MfaRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String    @unique // SHA-256 of the normalised code (80 bits of entropy, 10 codes per user)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_recovery_codes")
+}
+
+// Pending phone number + one-time code. Only the hash of the code is stored; the number is encrypted.
+model PhoneVerification {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @db.Uuid
+  phoneEncrypted String
+  phoneHash      String
+  codeHash       String
+  attempts       Int       @default(0)
+  sendCount      Int       @default(1)
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  lastSentAt     DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("phone_verifications")
+}
+
+// Social login link (OpenID Connect `iss` + `sub` is the identity; e-mail is only informational).
+model OAuthIdentity {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  provider  String // configured provider key, e.g. google | apple
+  subject   String // the provider's stable user id (`sub`)
+  email     String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@index([userId])
+  @@map("oauth_identities")
 }
 
 model AuthToken {
@@ -1102,19 +1190,25 @@ model Appeal {
 }
 
 model VerificationRequest {
-  id            String             @id @default(uuid(7)) @db.Uuid
-  userId        String             @db.Uuid
-  status        VerificationStatus @default(PENDING)
-  category      String? // free-form, e.g. creator | business | organisation | public_figure | other
-  submittedInfo Json               @default("{}") // { fullName, statement, links: [], documentKeys: [] }
-  reviewerId    String?            @db.Uuid
-  reviewNote    String?
-  createdAt     DateTime           @default(now())
-  reviewedAt    DateTime?
+  id               String             @id @default(uuid(7)) @db.Uuid
+  userId           String             @db.Uuid
+  status           VerificationStatus @default(PENDING)
+  category         String? // free-form, e.g. creator | business | organisation | public_figure | other
+  submittedInfo    Json               @default("{}") // { fullName, statement, links: [], documentKeys: [] }
+  reviewerId       String?            @db.Uuid
+  reviewNote       String? // rejection reason shown to the user
+  createdAt        DateTime           @default(now())
+  reviewedAt       DateTime?
+  expiresAt        DateTime? // set on approval (VERIFICATION_VALIDITY_DAYS); the badge is revoked when it passes
+  appealOfId       String?            @unique @db.Uuid // this request is the one appeal of that rejected request
+  evidencePurgedAt DateTime? // uploaded documents are deleted VERIFICATION_EVIDENCE_RETENTION_DAYS after the decision
 
-  user     User  @relation("VerificationSubject", fields: [userId], references: [id], onDelete: Cascade)
-  reviewer User? @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  user     User                 @relation("VerificationSubject", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User?                @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  appealOf VerificationRequest? @relation("VerificationAppeal", fields: [appealOfId], references: [id], onDelete: SetNull)
+  appeal   VerificationRequest? @relation("VerificationAppeal")
 
+  @@index([expiresAt])
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
   @@map("verification_requests")

@@ -1,0 +1,50 @@
+name: security
+
+# Weekly supply-chain and configuration scan in addition to the per-change checks of ci.yml (npm audit,
+# secret scan, dependency review) and codeql.yml. Results are uploaded as SARIF to the repository's code-scanning tab.
+on:
+  schedule:
+    - cron: '41 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  trivy:
+    name: trivy (dependencies, secrets, misconfiguration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan the repository (HIGH and CRITICAL, fixable only)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: sarif
+          output: trivy.sarif
+          exit-code: '0'
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+
+  audit:
+    name: npm audit (all dependencies, informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Production dependencies must stay clean at moderate level
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Development dependencies (report only)
+        run: npm audit --audit-level=high || true

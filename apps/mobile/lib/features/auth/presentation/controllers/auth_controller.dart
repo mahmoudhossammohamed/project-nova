@@ -6,9 +6,11 @@ import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/core/network/token_manager.dart';
 import 'package:nova_app/features/auth/auth_providers.dart';
 import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
+import 'package:nova_app/features/auth/domain/entities/social_provider.dart';
 import 'package:nova_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:nova_app/features/push/push_service.dart';
 import 'package:nova_app/shared/models/me_view.dart';
+import 'package:nova_app/shared/models/reauth.dart';
 
 /// Owns the app-wide [AuthState]: session restore at startup, login/logout,
 /// reaction to session expiry and restricted accounts.
@@ -40,14 +42,35 @@ class AuthController extends AsyncNotifier<AuthState> {
     _ => null,
   };
 
-  /// Signs in with email or username.
+  /// Signs in with email or username. Throws an `UnauthorizedFailure` with
+  /// code `MFA_REQUIRED` when the account has two-step verification and no
+  /// [secondFactor] was given (nothing is stored in that case).
   Future<void> login({
     required String identifier,
     required String password,
+    SecondFactor? secondFactor,
   }) async {
     final user = await _repository.login(
       identifier: identifier.trim(),
       password: password,
+      secondFactor: secondFactor,
+    );
+    _setUser(user);
+  }
+
+  /// Signs in with a social/OIDC ID token (data layer for a future UI; the
+  /// app ships no provider SDK yet). Throws `MFA_REQUIRED` like [login].
+  Future<void> loginWithSocial({
+    required SocialProvider provider,
+    required String idToken,
+    String? nonce,
+    SecondFactor? secondFactor,
+  }) async {
+    final user = await _repository.oauthLogin(
+      provider: provider,
+      idToken: idToken,
+      nonce: nonce,
+      secondFactor: secondFactor,
     );
     _setUser(user);
   }
@@ -93,8 +116,17 @@ class AuthController extends AsyncNotifier<AuthState> {
 
   /// Schedules account deletion, then signs out locally. Returns the date
   /// the account will be purged unless the user signs in again before.
-  Future<DateTime> deleteAccount({required String password}) async {
-    final scheduledAt = await _repository.deleteAccount(password: password);
+  ///
+  /// [password] may be empty for accounts without one (social sign-in);
+  /// [secondFactor] is needed when two-step verification is on.
+  Future<DateTime> deleteAccount({
+    String? password,
+    SecondFactor? secondFactor,
+  }) async {
+    final scheduledAt = await _repository.deleteAccount(
+      password: password,
+      secondFactor: secondFactor,
+    );
     await _repository.clearLocalSession();
     _signedOut(
       reason: SignedOutReason.deletionScheduled,
@@ -105,6 +137,9 @@ class AuthController extends AsyncNotifier<AuthState> {
 
   void _setUser(MeView user) {
     _identify(user);
+    if (!user.isReadOnlyRestricted) {
+      ref.read(restrictionReasonProvider.notifier).state = null;
+    }
     state = AsyncData(AuthAuthenticated(user));
   }
 
@@ -130,9 +165,20 @@ class AuthController extends AsyncNotifier<AuthState> {
         _signedOut(reason: SignedOutReason.sessionExpired);
       case SessionEvent.restricted:
         unawaited(refreshMe().catchError((Object _) {}));
+      case SessionEvent.accountStateChanged:
+        final reason = ref.read(tokenManagerProvider).restrictionReason;
+        if (reason != null) {
+          ref.read(restrictionReasonProvider.notifier).state = reason;
+        }
+        // The session is valid; only the cached status was stale.
+        unawaited(refreshMe().catchError((Object _) {}));
     }
   }
 }
+
+/// Why staff put the account in read-only mode (`details.reason` of the last
+/// `403 ACCOUNT_RESTRICTED`), for the status banner. In memory only.
+final restrictionReasonProvider = StateProvider<String?>((ref) => null);
 
 /// True between a successful registration and the first settings sync: the
 /// new account has server defaults, so the language/theme chosen on the

@@ -8,7 +8,8 @@ import { AccountStateService, type AuthUser } from '../../common/auth';
 import { ApiException } from '../../common/errors';
 import { normalizeLocale, type Locale } from '../../common/http/locale';
 import { MailService } from '../../common/mail';
-import { userMeInclude, UserPresenter } from '../../common/presenters';
+import { userMeInclude, UserPresenter, type UserMeSource } from '../../common/presenters';
+import { SecurityEventsService } from '../../common/security';
 import { AppSettingsService } from '../../common/settings';
 import {
   assertPasswordPolicy,
@@ -25,7 +26,9 @@ import type {
   SessionDto,
   UsernameAvailabilityDto,
 } from './dto/auth.dto';
+import { LoginRiskService } from './login-risk.service';
 import { LoginThrottleService } from './login-throttle.service';
+import { MfaService } from './mfa/mfa.service';
 import { OneTimeTokenService } from './one-time-token.service';
 import { PasswordService } from './password.service';
 import { SessionService } from './session.service';
@@ -51,6 +54,9 @@ export class AuthService {
     private readonly mail: MailService,
     private readonly audit: AuditService,
     private readonly settings: AppSettingsService,
+    private readonly mfa: MfaService,
+    private readonly risk: LoginRiskService,
+    private readonly security: SecurityEventsService,
   ) {}
 
   // ---------------------------------------------------------------------------------------------
@@ -84,6 +90,9 @@ export class AuthService {
             email,
             username,
             passwordHash,
+            status: this.config.auth.requireVerifiedEmail
+              ? UserStatus.PENDING_VERIFICATION
+              : UserStatus.ACTIVE,
             profile: { create: { displayName: dto.displayName?.trim() || username } },
             settings: { create: { language: locale } },
           },
@@ -145,28 +154,51 @@ export class AuthService {
       : await this.passwords.verifyDummy(dto.password);
     if (!candidate || !passwordOk) {
       await this.loginThrottle.recordFailure(identifier, meta.ip);
-      await this.audit.log({
+      await this.security.record('LOGIN_FAILED', {
         actorId: candidate?.id ?? null,
-        action: 'auth.login_failed',
-        entityType: 'user',
         entityId: candidate?.id ?? null,
         metadata: { identifierHash: LoginThrottleService.identifierKey(identifier) },
-        ip: meta.ip,
-        userAgent: meta.userAgent,
+        meta,
       });
       throw ApiException.unauthorized(
         'Invalid email/username or password',
         ErrorCode.INVALID_CREDENTIALS,
       );
     }
+    // The password is correct; a second factor (when enrolled) is still required before any session exists.
+    if (candidate.mfaEnabled) {
+      await this.mfa.assertSecondFactor(
+        candidate.id,
+        { mfaCode: dto.mfaCode, recoveryCode: dto.recoveryCode },
+        meta,
+      );
+    }
     await this.loginThrottle.reset(identifier, meta.ip);
 
+    const rehash = this.passwords.needsRehash(candidate.passwordHash)
+      ? await this.passwords.hash(dto.password)
+      : undefined;
+    return this.completeSignIn(candidate, meta, {
+      deviceName: dto.deviceName,
+      method: 'password',
+      newPasswordHash: rehash,
+    });
+  }
+
+  /**
+   * Shared tail of every successful primary authentication (password or social login): restores accounts
+   * pending deletion, flags new devices, opens the session and audits the sign-in. The caller has already
+   * proven the credential AND, where enrolled, the second factor.
+   */
+  async completeSignIn(
+    candidate: UserMeSource,
+    meta: RequestMetadata,
+    options: { deviceName?: string | null; method: string; newPasswordHash?: string },
+  ): Promise<AuthResponseDto> {
     const locale = normalizeLocale(candidate.settings?.language);
     let cancelledDeletion = false;
     const updates: Prisma.UserUpdateInput = { lastActiveAt: new Date() };
-    if (this.passwords.needsRehash(candidate.passwordHash)) {
-      updates.passwordHash = await this.passwords.hash(dto.password);
-    }
+    if (options.newPasswordHash) updates.passwordHash = options.newPasswordHash;
     if (candidate.status === UserStatus.PENDING_DELETION) {
       updates.status = UserStatus.ACTIVE;
       updates.deletionRequestedAt = null;
@@ -191,14 +223,28 @@ export class AuthService {
       });
     }
 
-    const issued = await this.sessions.createSession(candidate, meta, dto.deviceName);
+    const newDevice = await this.risk.isNewDevice(candidate.id, meta);
+    const issued = await this.sessions.createSession(candidate, meta, options.deviceName);
+    if (newDevice) {
+      await this.risk.reportNewDevice(
+        {
+          id: candidate.id,
+          email: candidate.email,
+          role: candidate.role,
+          displayName: candidate.profile?.displayName ?? candidate.username,
+          language: candidate.settings?.language,
+        },
+        meta,
+        options.deviceName,
+      );
+    }
     await this.audit.log({
       actorId: candidate.id,
       actorRole: candidate.role,
       action: 'auth.login',
       entityType: 'user',
       entityId: candidate.id,
-      metadata: { cancelledDeletion },
+      metadata: { cancelledDeletion, method: options.method, newDevice },
       ip: meta.ip,
       userAgent: meta.userAgent,
     });
@@ -289,6 +335,11 @@ export class AuthService {
         where: { id: consumed.userId, emailVerifiedAt: null },
         data: { emailVerifiedAt: new Date() },
       });
+      // Confirming the address activates accounts that were waiting for it.
+      await tx.user.updateMany({
+        where: { id: consumed.userId, status: UserStatus.PENDING_VERIFICATION },
+        data: { status: UserStatus.ACTIVE },
+      });
       return consumed.userId;
     });
     await this.accountState.invalidate(userId);
@@ -378,7 +429,15 @@ export class AuthService {
     const peeked = await this.tokens.peek(token, AuthTokenType.PASSWORD_RESET);
     const user = await this.prisma.user.findUnique({
       where: { id: peeked.userId },
-      select: { id: true, email: true, username: true, role: true, status: true },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        role: true,
+        status: true,
+        profile: { select: { displayName: true } },
+        settings: { select: { language: true } },
+      },
     });
     if (!user || user.status === UserStatus.DELETED) {
       throw ApiException.badRequest(
@@ -400,6 +459,10 @@ export class AuthService {
         where: { id: consumed.userId, emailVerifiedAt: null },
         data: { emailVerifiedAt: new Date() },
       });
+      await tx.user.updateMany({
+        where: { id: consumed.userId, status: UserStatus.PENDING_VERIFICATION },
+        data: { status: UserStatus.ACTIVE },
+      });
       await tx.authToken.deleteMany({
         where: { userId: consumed.userId, type: AuthTokenType.PASSWORD_RESET, usedAt: null },
       });
@@ -416,6 +479,10 @@ export class AuthService {
       ip: meta.ip,
       userAgent: meta.userAgent,
     });
+    await this.mail.send('security-alert', user.email, user.settings?.language, {
+      variant: 'password-changed',
+      displayName: user.profile?.displayName ?? '',
+    });
   }
 
   async changePassword(
@@ -425,7 +492,13 @@ export class AuthService {
   ): Promise<void> {
     const row = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { email: true, username: true, passwordHash: true },
+      select: {
+        email: true,
+        username: true,
+        passwordHash: true,
+        profile: { select: { displayName: true } },
+        settings: { select: { language: true } },
+      },
     });
     if (!(await this.passwords.verify(row.passwordHash, dto.currentPassword))) {
       await this.audit.log({
@@ -465,6 +538,10 @@ export class AuthService {
       metadata: { sessionsRevoked: revoked.length },
       ip: meta.ip,
       userAgent: meta.userAgent,
+    });
+    await this.mail.send('security-alert', row.email, row.settings?.language, {
+      variant: 'password-changed',
+      displayName: row.profile?.displayName ?? '',
     });
   }
 

@@ -11,6 +11,7 @@ import { VerificationService } from './verification.service';
 import type {
   AdminUserListQueryDto,
   BanUserDto,
+  RestrictUserDto,
   ChangeRoleDto,
   RestoreUserDto,
   SuspendUserDto,
@@ -248,6 +249,14 @@ export class AdminUsersService {
 
   ban(actor: Actor, id: string, dto: BanUserDto, client: ClientInfo) {
     return this.mutate(id, (tx) => this.enforcement.applyBan(tx, actor, id, dto, { client }));
+  }
+
+  restrict(actor: Actor, id: string, dto: RestrictUserDto, client: ClientInfo) {
+    return this.mutate(id, (tx) => this.enforcement.applyRestrict(tx, actor, id, dto, { client }));
+  }
+
+  revokeSessions(actor: Actor, id: string, client: ClientInfo) {
+    return this.mutate(id, (tx) => this.enforcement.applyRevokeSessions(tx, actor, id, { client }));
   }
 
   restore(actor: Actor, id: string, dto: RestoreUserDto, client: ClientInfo) {

@@ -6,6 +6,7 @@ import { createCookieSessionStore } from '../auth/cookie-store';
 import { getEnv } from '../env';
 import { getLocale } from '../../i18n/server';
 import { sanitizeReturnTo } from '../security/return-to';
+import { MFA_ENROLLMENT_HREF, SECURITY_PAGE, isMfaEnrollmentRequired } from '../security/mfa';
 import { createAdminApi, type AdminApi } from './admin-api';
 import { ApiClient } from './client';
 import {
@@ -51,6 +52,11 @@ export async function load<T>(fn: (api: AdminApi) => Promise<T>): Promise<Loaded
       redirect(`/session/refresh?returnTo=${encodeURIComponent(path)}`);
     }
     if (error instanceof SessionExpiredError) redirect('/session/end?reason=expired');
+    if (error instanceof ApiError && isMfaEnrollmentRequired(error)) {
+      // Staff without a second factor can only reach the security page; send them there to enrol.
+      const path = (await headers()).get(REQUEST_PATH_HEADER) ?? '';
+      if (!path.startsWith(SECURITY_PAGE)) redirect(MFA_ENROLLMENT_HREF);
+    }
     if (error instanceof ApiError) return { ok: false, error: toErrorView(error) };
     unstable_rethrow(error);
     console.error('[admin] unexpected error while loading data', error);

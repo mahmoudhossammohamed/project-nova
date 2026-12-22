@@ -7,6 +7,7 @@ import { UserActions, localInputToIso, type ManagedUser } from './user-actions';
 
 const actions = vi.hoisted(() => ({
   suspendUserAction: vi.fn(),
+  restrictUserAction: vi.fn(),
   banUserAction: vi.fn(),
   restoreUserAction: vi.fn(),
   verifyUserAction: vi.fn(),
@@ -33,14 +34,19 @@ beforeEach(() => {
 const buttons = () => screen.getAllByRole('button').map((b) => b.textContent);
 
 describe('UserActions – role based visibility', () => {
-  it('moderators can suspend but not ban, verify or change roles', () => {
+  it('moderators can suspend and restrict but not ban, verify or change roles', () => {
     renderWithProviders(<UserActions user={active} />, { role: 'MODERATOR' });
-    expect(buttons()).toEqual(['Suspend']);
+    expect(buttons()).toEqual(['Suspend', 'Restrict']);
   });
 
   it('admins can also ban and verify, but not change roles', () => {
     renderWithProviders(<UserActions user={active} />, { role: 'ADMIN' });
-    expect(buttons()).toEqual(['Suspend', 'Ban', 'Verify']);
+    expect(buttons()).toEqual(['Suspend', 'Restrict', 'Ban', 'Verify']);
+  });
+
+  it('support agents get no account actions at all', () => {
+    const { container } = renderWithProviders(<UserActions user={active} />, { role: 'SUPPORT' });
+    expect(container.querySelectorAll('button')).toHaveLength(0);
   });
 
   it('super admins additionally change roles', () => {
@@ -56,6 +62,34 @@ describe('UserActions – role based visibility', () => {
     expect(buttons()).toContain('Revoke verification');
     expect(buttons()).not.toContain('Suspend');
     expect(buttons()).not.toContain('Verify');
+  });
+
+  it('offers restore (and no restrict) for restricted accounts', () => {
+    renderWithProviders(<UserActions user={{ ...active, status: 'RESTRICTED' }} />, {
+      role: 'MODERATOR',
+    });
+    expect(buttons()).toContain('Restore');
+    expect(buttons()).not.toContain('Restrict');
+  });
+});
+
+describe('UserActions restrict', () => {
+  it('requires a reason and then calls the action', async () => {
+    renderWithProviders(<UserActions user={active} />, { role: 'MODERATOR' });
+    await userEvent.click(screen.getByRole('button', { name: 'Restrict' }));
+    expect(screen.getByRole('dialog', { name: 'Restrict Jane Doe' })).toBeInTheDocument();
+    const confirm = () =>
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Restrict' });
+    await userEvent.click(confirm());
+    expect(actions.restrictUserAction).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByRole('textbox'), 'Spam links in comments');
+    await userEvent.click(confirm());
+    await waitFor(() =>
+      expect(actions.restrictUserAction).toHaveBeenCalledWith({
+        id: 'u7',
+        reason: 'Spam links in comments',
+      }),
+    );
   });
 });
 

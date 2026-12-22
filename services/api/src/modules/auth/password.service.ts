@@ -1,6 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { randomBytes } from 'node:crypto';
 import { AppConfigService } from '../../config';
+
+const UNUSABLE_PREFIX = '!unusable:';
 
 /** Argon2id hashing with the parameters from the configuration (`ARGON2_*`). */
 @Injectable()
@@ -39,6 +42,18 @@ export class PasswordService implements OnModuleInit {
     } catch {
       return true;
     }
+  }
+
+  /**
+   * Placeholder stored for accounts that sign in through a social provider only: it can never match a
+   * password (it is not an Argon2 hash), until the user sets a password through the reset flow.
+   */
+  unusablePasswordHash(): string {
+    return `${UNUSABLE_PREFIX}${randomBytes(16).toString('hex')}`;
+  }
+
+  hasUsablePassword(hash: string): boolean {
+    return !hash.startsWith(UNUSABLE_PREFIX);
   }
 
   /**

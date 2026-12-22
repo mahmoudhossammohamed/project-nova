@@ -221,6 +221,19 @@ sign a prefix).
 
 ## Security checklist
 
+The authoritative, complete list is [`docs/security/PRODUCTION_CHECKLIST.md`](security/PRODUCTION_CHECKLIST.md). Key
+additions of the security workstream for this stack:
+
+- [ ] `DATA_ENCRYPTION_KEYS`, `DATA_BLIND_INDEX_KEY` generated (`openssl rand -base64 32` / `48`) and backed up separately;
+      the API refuses to start without them.
+- [ ] `MALWARE_SCAN_PROVIDER=clamav`: the `clamav` service is healthy (first start downloads signatures; allow a few minutes,
+      uploads answer `503` until the daemon is ready — they fail closed).
+- [ ] `APP_DB_USER`/`APP_DB_PASSWORD` set so the API runs as the least-privilege role (`create-app-role.sh` for an existing
+      database).
+- [ ] Every staff account enrolled MFA (`/account/security` in the admin dashboard) **before** go-live: with
+      `STAFF_REQUIRE_MFA` on (default in production) `/admin` routes answer `403 MFA_ENROLLMENT_REQUIRED` until then.
+- [ ] Prometheus rules (including `nova-security`) validated with `promtool` and routed to a staffed channel.
+
 - [ ] All placeholders replaced; `.env.production` mode 600 and not in version control.
 - [ ] Firewall allows only 22 (restricted), 80, 443; PostgreSQL/Redis ports are not published (verify with
       `docker compose … ps` and `ss -ltnp`).

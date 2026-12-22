@@ -2,6 +2,7 @@ import { ConfigValidationError, parseConfig } from './env.schema';
 import { parseDuration } from './duration';
 
 const STRONG = 'k7Qp2vXz9LmN4rTb8WcY1eHs6UdJ0aFg3';
+const KEY = Buffer.alloc(32, 7).toString('base64');
 const productionEnv = (overrides: Record<string, string> = {}) => ({
   NODE_ENV: 'production',
   DATABASE_URL: 'postgresql://nova:pw@db:5432/nova',
@@ -12,6 +13,9 @@ const productionEnv = (overrides: Record<string, string> = {}) => ({
   JWT_ACCESS_SECRET: STRONG,
   INTERNAL_API_TOKEN: `${STRONG}-internal`,
   MEDIA_SIGNING_SECRET: `${STRONG}-media`,
+  DATA_ENCRYPTION_KEYS: `k1:${KEY}`,
+  DATA_BLIND_INDEX_KEY: `${STRONG}-blind`,
+  MALWARE_SCAN_PROVIDER: 'clamav',
   MAIL_PROVIDER: 'smtp',
   SMTP_HOST: 'smtp.example.org',
   ...overrides,
@@ -73,6 +77,76 @@ describe('parseConfig', () => {
 
   it('production refuses weak argon2 parameters', () => {
     expect(issuesOf(productionEnv({ ARGON2_MEMORY_KIB: '1024' })).join('\n')).toContain('ARGON2');
+  });
+
+  describe('security configuration', () => {
+    it('production requires encryption keys, a blind-index key and an explicit malware-scan choice', () => {
+      const missing = productionEnv();
+      for (const name of [
+        'DATA_ENCRYPTION_KEYS',
+        'DATA_BLIND_INDEX_KEY',
+        'MALWARE_SCAN_PROVIDER',
+      ]) {
+        delete (missing as Record<string, string | undefined>)[name];
+      }
+      const issues = issuesOf(missing).join('\n');
+      expect(issues).toContain('DATA_ENCRYPTION_KEYS is required');
+      expect(issues).toContain('DATA_BLIND_INDEX_KEY is required');
+      expect(issues).toContain('MALWARE_SCAN_PROVIDER must be set explicitly');
+    });
+
+    it.each(['bad', 'k1:short', `k1:${KEY},k1:${KEY}`, `bad id:${KEY}`])(
+      'rejects the malformed encryption key list %s',
+      (value) => {
+        expect(issuesOf(productionEnv({ DATA_ENCRYPTION_KEYS: value })).join('\n')).toContain(
+          'DATA_ENCRYPTION_KEYS',
+        );
+      },
+    );
+
+    it('the first encryption key is the active one and every key can decrypt', () => {
+      const other = Buffer.alloc(32, 9).toString('base64');
+      const config = parseConfig(productionEnv({ DATA_ENCRYPTION_KEYS: `k2:${other},k1:${KEY}` }));
+      expect(config.encryption.activeKeyId).toBe('k2');
+      expect(config.encryption.keys.map((k) => k.id)).toEqual(['k2', 'k1']);
+    });
+
+    it('refuses the active JWT secret inside the verify-only list and weak previous secrets', () => {
+      expect(issuesOf(productionEnv({ JWT_ACCESS_SECRET_PREVIOUS: STRONG })).join('\n')).toContain(
+        'must not contain the active',
+      );
+      expect(issuesOf(productionEnv({ JWT_ACCESS_SECRET_PREVIOUS: 'short' })).join('\n')).toContain(
+        'JWT_ACCESS_SECRET_PREVIOUS must be at least 32',
+      );
+    });
+
+    it('production refuses the console SMS provider; phone verification is off without a provider', () => {
+      expect(issuesOf(productionEnv({ SMS_PROVIDER: 'console' })).join('\n')).toContain(
+        'SMS_PROVIDER=console',
+      );
+      expect(parseConfig(productionEnv()).auth.phone.provider).toBeNull();
+      expect(parseConfig({}).auth.phone.provider).toBe('console');
+      expect(issuesOf(productionEnv({ SMS_PROVIDER: 'twilio' })).join('\n')).toContain('TWILIO_');
+    });
+
+    it('requires MFA for staff in production by default, and lets the operator decide', () => {
+      expect(parseConfig(productionEnv()).auth.requireMfaForStaff).toBe(true);
+      expect(
+        parseConfig(productionEnv({ STAFF_REQUIRE_MFA: 'false' })).auth.requireMfaForStaff,
+      ).toBe(false);
+      expect(parseConfig({}).auth.requireMfaForStaff).toBe(false);
+    });
+
+    it('an OIDC issuer needs client ids, and https in production', () => {
+      expect(issuesOf({ OAUTH_OIDC_ISSUER: 'https://id.example.org' }).join('\n')).toContain(
+        'OAUTH_OIDC_CLIENT_IDS',
+      );
+      expect(
+        issuesOf(
+          productionEnv({ OAUTH_OIDC_ISSUER: 'http://id.example.org', OAUTH_OIDC_CLIENT_IDS: 'a' }),
+        ).join('\n'),
+      ).toContain('https');
+    });
   });
 
   it('reports every problem at once (schema and cross-field checks)', () => {

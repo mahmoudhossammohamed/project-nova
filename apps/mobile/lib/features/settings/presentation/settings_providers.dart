@@ -123,8 +123,9 @@ final sessionsProvider =
       SessionsNotifier.new,
     );
 
-/// Verification request status (`null` = none yet).
-final verificationStatusProvider =
-    FutureProvider.autoDispose<VerificationStatus?>(
-      (ref) => ref.watch(settingsRepositoryProvider).verification(),
+/// Verification overview: levels and the latest request (`null` request =
+/// none filed yet).
+final verificationOverviewProvider =
+    FutureProvider.autoDispose<VerificationOverview>(
+      (ref) => ref.watch(settingsRepositoryProvider).verificationOverview(),
     );

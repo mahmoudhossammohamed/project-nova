@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
-import 'package:nova_app/core/l10n/form_validators.dart';
+import 'package:nova_app/core/errors/api_error_codes.dart';
+import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
@@ -9,9 +10,12 @@ import 'package:nova_app/core/utils/form_submission.dart';
 import 'package:nova_app/core/utils/relative_time.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:nova_app/shared/widgets/reauth_fields.dart';
 
 /// Account deletion (`POST /me/delete`): explains the grace period, requires
-/// the password again and asks for a final confirmation.
+/// the password again (optional for accounts created through social sign-in,
+/// plus a code when two-step verification is on) and asks for a final
+/// confirmation.
 ///
 /// On success the controller signs the user out locally; the router then
 /// shows the login screen, which tells the user until when they can cancel
@@ -28,11 +32,13 @@ class DeleteAccountScreen extends ConsumerStatefulWidget {
 class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen>
     with FormSubmission<DeleteAccountScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _password = TextEditingController();
+  late final ReauthController _reauth = ReauthController(
+    needsSecondFactor: ref.read(currentUserProvider)?.mfaEnabled ?? false,
+  );
 
   @override
   void dispose() {
-    _password.dispose();
+    _reauth.dispose();
     super.dispose();
   }
 
@@ -51,11 +57,15 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen>
 
     // Capture before the sign-out tears this screen (and its context) down.
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final credentials = _reauth.toReauth();
     DateTime? scheduledAt;
     final ok = await submit(() async {
       scheduledAt = await ref
           .read(authControllerProvider.notifier)
-          .deleteAccount(password: _password.text);
+          .deleteAccount(
+            password: credentials.password,
+            secondFactor: credentials.secondFactor,
+          );
     });
     if (ok && scheduledAt != null) {
       messenger?.showSnackBar(
@@ -66,6 +76,14 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen>
           duration: const Duration(seconds: 8),
         ),
       );
+    } else if (!ok && mounted) {
+      final error = failure;
+      if (error is UnauthorizedFailure && error.isMfaRequired) {
+        // The cached profile did not know about two-step verification.
+        _reauth.secondFactorVisible = true;
+      } else if (error != null && error.code == ApiErrorCode.mfaInvalid) {
+        _reauth.clearCode();
+      }
     }
   }
 
@@ -108,17 +126,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen>
               NovaBanner.failure(context, failure!),
               const SizedBox(height: NovaSpacing.lg),
             ],
-            NovaTextField(
-              controller: _password,
-              label: l10n.deleteAccountPasswordLabel,
+            ReauthFields(
+              controller: _reauth,
               enabled: !isSubmitting,
-              forceLtr: true,
-              obscure: true,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.password],
-              errorText: serverError('password'),
-              validator: FormValidators(l10n).required,
-              onFieldSubmitted: (_) => _submit(),
+              passwordLabel: l10n.deleteAccountPasswordLabel,
+              passwordError: serverError('password'),
+              codeError: serverError('mfaCode') ?? serverError('recoveryCode'),
+              onSubmit: _submit,
             ),
             const SizedBox(height: NovaSpacing.xl),
             NovaButton(

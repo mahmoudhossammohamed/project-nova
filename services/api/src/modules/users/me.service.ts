@@ -21,9 +21,11 @@ import {
 } from '../../common/presenters';
 import { normalizeEmail, normalizeUsername } from '../../common/validation';
 import { OneTimeTokenService } from '../auth/one-time-token.service';
+import { MfaService } from '../auth/mfa/mfa.service';
 import { PasswordService } from '../auth/password.service';
 import { SessionService } from '../auth/session.service';
 import type {
+  DeleteAccountDto,
   ChangeEmailDto,
   RegisterDeviceDto,
   UpdateProfileDto,
@@ -63,6 +65,7 @@ export class MeService {
     private readonly audit: AuditService,
     private readonly ports: FeaturePortsService,
     private readonly realtime: RealtimeService,
+    private readonly mfa: MfaService,
   ) {}
 
   async getMe(userId: string): Promise<MeViewDto> {
@@ -195,6 +198,30 @@ export class MeService {
   // E-mail change
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Re-authentication for sensitive changes. Accounts with a password must present it; accounts that only
+   * sign in through a social provider have none, so a second factor is required instead when one is enrolled.
+   */
+  private async reauthenticate(
+    userId: string,
+    passwordHash: string,
+    credentials: { password?: string; mfaCode?: string; recoveryCode?: string },
+    meta: RequestMetadata,
+  ): Promise<void> {
+    if (this.passwords.hasUsablePassword(passwordHash)) {
+      if (!credentials.password) {
+        throw ApiException.validation([{ field: 'password', message: 'password is required' }]);
+      }
+      if (!(await this.passwords.verify(passwordHash, credentials.password))) {
+        throw ApiException.forbidden('Password is incorrect', ErrorCode.INVALID_CREDENTIALS);
+      }
+      return;
+    }
+    if (await this.mfa.isEnabled(userId)) {
+      await this.mfa.assertSecondFactor(userId, credentials, meta);
+    }
+  }
+
   async requestEmailChange(
     user: AuthUser,
     dto: ChangeEmailDto,
@@ -209,9 +236,7 @@ export class MeService {
         settings: { select: { language: true } },
       },
     });
-    if (!(await this.passwords.verify(row.passwordHash, dto.password))) {
-      throw ApiException.forbidden('Password is incorrect', ErrorCode.INVALID_CREDENTIALS);
-    }
+    await this.reauthenticate(user.id, row.passwordHash, dto, meta);
     const newEmail = normalizeEmail(dto.newEmail);
     if (newEmail === row.email) {
       throw ApiException.validation([
@@ -362,7 +387,11 @@ export class MeService {
    * `PENDING_DELETION` (hidden from everyone); suspended / banned accounts keep their status. Every session
    * is revoked; signing in again (or `POST /me/delete/cancel`) cancels the deletion.
    */
-  async requestDeletion(user: AuthUser, password: string, meta: RequestMetadata): Promise<Date> {
+  async requestDeletion(
+    user: AuthUser,
+    credentials: Pick<DeleteAccountDto, 'password' | 'mfaCode' | 'recoveryCode'>,
+    meta: RequestMetadata,
+  ): Promise<Date> {
     const row = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       select: {
@@ -375,9 +404,7 @@ export class MeService {
         settings: { select: { language: true } },
       },
     });
-    if (!(await this.passwords.verify(row.passwordHash, password))) {
-      throw ApiException.forbidden('Password is incorrect', ErrorCode.INVALID_CREDENTIALS);
-    }
+    await this.reauthenticate(user.id, row.passwordHash, credentials, meta);
     if (row.deletionScheduledAt) return row.deletionScheduledAt;
     if (row.role === UserRole.SUPER_ADMIN) {
       const others = await this.prisma.user.count({

@@ -7,6 +7,7 @@ import { ActivityTracker } from '../activity/activity-tracker.service';
 import { ApiException } from '../errors/api-exception';
 import { AccessTokenService } from './access-token.service';
 import { AccountState, AccountStateService } from './account-state.service';
+import { isReadOnlyStatus } from './account-status';
 import {
   ALLOW_RESTRICTED_KEY,
   IS_OPTIONAL_AUTH_KEY,
@@ -14,6 +15,8 @@ import {
   REQUIRE_VERIFIED_EMAIL_KEY,
 } from './auth.decorators';
 import type { AuthUser } from './auth.types';
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function extractBearerToken(req: Request): string | undefined {
   const header = req.headers.authorization;
@@ -30,7 +33,9 @@ function extractBearerToken(req: Request): string | undefined {
  *  - Verifies the access JWT, then loads the user's CURRENT status/role (short cache) and rejects
  *    tokens of deleted users or revoked sessions.
  *  - SUSPENDED / BANNED / PENDING_DELETION accounts only reach `@AllowRestricted()` routes
- *    (`403 ACCOUNT_SUSPENDED | ACCOUNT_BANNED | ACCOUNT_PENDING_DELETION`).
+ *    (`403 ACCOUNT_SUSPENDED | ACCOUNT_BANNED | ACCOUNT_PENDING_DELETION`); PENDING_VERIFICATION and
+ *    RESTRICTED accounts are read-only (`GET`/`HEAD` plus `@AllowRestricted()` routes;
+ *    `403 ACCOUNT_PENDING_VERIFICATION | ACCOUNT_RESTRICTED` otherwise).
  *  - Sets `req.user` (`AuthUser`).
  */
 @Injectable()
@@ -68,7 +73,9 @@ export class JwtAuthGuard implements CanActivate {
     const allowRestricted =
       this.reflector.getAllAndOverride<boolean>(ALLOW_RESTRICTED_KEY, targets) === true;
     if (state.status !== UserStatus.ACTIVE && !allowRestricted) {
-      throw this.restrictedError(state);
+      // Read-only accounts may still browse; every mutating request is refused.
+      const readOnlyBrowse = isReadOnlyStatus(state.status) && SAFE_METHODS.has(req.method);
+      if (!readOnlyBrowse) throw this.restrictedError(state);
     }
     if (
       this.reflector.getAllAndOverride<boolean>(REQUIRE_VERIFIED_EMAIL_KEY, targets) &&
@@ -86,6 +93,8 @@ export class JwtAuthGuard implements CanActivate {
       status: state.status,
       sessionId: payload.sid,
       emailVerified: state.emailVerified,
+      phoneVerified: state.phoneVerified,
+      mfaEnabled: state.mfaEnabled,
     };
     req.user = user;
     if (state.status === UserStatus.ACTIVE) void this.activity?.touch(user.id);
@@ -94,6 +103,17 @@ export class JwtAuthGuard implements CanActivate {
 
   private restrictedError(state: AccountState): ApiException {
     switch (state.status) {
+      case UserStatus.PENDING_VERIFICATION:
+        return ApiException.forbidden(
+          'Verify your e-mail address to unlock your account',
+          ErrorCode.ACCOUNT_PENDING_VERIFICATION,
+        );
+      case UserStatus.RESTRICTED:
+        return ApiException.forbidden(
+          'Your account is restricted to read-only access',
+          ErrorCode.ACCOUNT_RESTRICTED,
+          { reason: state.statusReason },
+        );
       case UserStatus.SUSPENDED:
         return ApiException.forbidden('Your account is suspended', ErrorCode.ACCOUNT_SUSPENDED, {
           suspendedUntil: state.suspendedUntil,

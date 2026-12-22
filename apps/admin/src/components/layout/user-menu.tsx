@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { logoutAction } from '@/actions/auth';
 import { useI18n } from '@/i18n/client';
+import { SECURITY_PAGE } from '@/lib/security/mfa';
 import { Avatar } from '../ui/user-cell';
 import { Badge } from '../ui/badge';
 import { useSessionUser } from './session-provider';
@@ -71,6 +73,15 @@ export function UserMenu() {
           <p className="truncate text-xs text-muted">{user.email}</p>
           <div className="mt-2">
             <RoleBadge role={user.role} />
+          </div>
+          <div className="mt-3 border-t border-line pt-3">
+            <Link
+              href={SECURITY_PAGE}
+              onClick={() => setOpen(false)}
+              className="block rounded-md px-3 py-2 text-sm font-medium hover:bg-subtle"
+            >
+              {t('shell.accountSecurity')}
+            </Link>
           </div>
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
             <ThemeToggle />
