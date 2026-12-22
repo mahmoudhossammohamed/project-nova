@@ -159,18 +159,18 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Secret scan (regex based, see scripts/check-secrets.sh)
         run: scripts/check-secrets.sh
-      # Dependency review needs GitHub Advanced Security on private repositories. Public repositories (or a
-      # private one with the repository variable GHAS_ENABLED=true) use it; otherwise the `osv-diff` job below
+      # Dependency review needs the dependency graph (and GitHub Advanced Security on private repositories). It runs
+      # only when the repository variable GHAS_ENABLED=true confirms that; otherwise the `osv-diff` job below
       # performs the same base-vs-head check for newly introduced vulnerable dependencies.
       - name: Dependency review (new vulnerable dependencies introduced by the PR)
-        if: github.event_name == 'pull_request' && (!github.event.repository.private || vars.GHAS_ENABLED == 'true')
+        if: github.event_name == 'pull_request' && vars.GHAS_ENABLED == 'true'
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
 
   osv-diff:
     name: security (new vulnerable dependencies, OSV)
-    if: github.event_name == 'pull_request' && github.event.repository.private && vars.GHAS_ENABLED != 'true'
+    if: github.event_name == 'pull_request' && vars.GHAS_ENABLED != 'true'
     permissions:
       actions: read
       contents: read
