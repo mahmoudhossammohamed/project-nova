@@ -87,7 +87,7 @@ export async function resetDb(ctx: TestApp): Promise<void> {
     WHERE schemaname = current_schema() AND tablename NOT LIKE '\_prisma%'`;
   if (tables.length > 0) {
     const list = tables.map((t) => `"${t.tablename}"`).join(', ');
-    await ctx.prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+    await truncateWithDeadlockRetry(ctx, `TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
   }
   await ctx.redis.client.flushdb();
   ctx.outbox.clear();
@@ -95,4 +95,24 @@ export async function resetDb(ctx: TestApp): Promise<void> {
   ctx.storage.deletedKeys.length = 0;
   ctx.storage.deletedPrefixes.length = 0;
   ctx.storage.failDeletes = false;
+}
+
+/**
+ * The previous test can leave fire-and-forget writes in flight (activity tracking, socket disconnect
+ * handlers). TRUNCATE locks tables one by one, so such a write can lock them in the opposite order
+ * and Postgres aborts one side with a deadlock (SQLSTATE 40P01). Retrying the reset is safe: the
+ * aborted statement had no effect.
+ */
+async function truncateWithDeadlockRetry(ctx: TestApp, sql: string): Promise<void> {
+  const maxAttempts = 3;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await ctx.prisma.$executeRawUnsafe(sql);
+      return;
+    } catch (err) {
+      const deadlock = /\b40P01\b/.test((err as Error).message);
+      if (!deadlock || attempt >= maxAttempts) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+    }
+  }
 }
