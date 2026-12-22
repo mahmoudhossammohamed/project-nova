@@ -275,9 +275,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           action == 'me' ? MessageDeleteScope.me : MessageDeleteScope.everyone,
         );
         if (!ok && context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.chatDeleteFailed)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.chatDeleteFailed)));
         }
     }
   }

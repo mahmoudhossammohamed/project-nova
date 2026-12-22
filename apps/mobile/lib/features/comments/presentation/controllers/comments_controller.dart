@@ -84,8 +84,7 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
 const localCommentPrefix = 'local-';
 
 /// Top-level comments of one video in one sort order.
-class CommentsNotifier
-    extends Notifier<PagedState<CommentView>>
+class CommentsNotifier extends Notifier<PagedState<CommentView>>
     with PagedLoaderMixin<CommentView>, CommentActions {
   CommentsNotifier(this.arg);
   final CommentsKey arg;
@@ -150,8 +149,7 @@ class CommentsNotifier
 }
 
 /// Replies of one top-level comment (oldest first, loaded on demand).
-class RepliesNotifier
-    extends Notifier<PagedState<CommentView>>
+class RepliesNotifier extends Notifier<PagedState<CommentView>>
     with PagedLoaderMixin<CommentView>, CommentActions {
   RepliesNotifier(this.arg);
   final String arg;

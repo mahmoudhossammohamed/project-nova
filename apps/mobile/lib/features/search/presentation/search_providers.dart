@@ -195,8 +195,7 @@ final searchOverviewProvider = FutureProvider.autoDispose
     );
 
 /// Paginated results of one specific type.
-class SearchResultsNotifier
-    extends Notifier<PagedState<Object>>
+class SearchResultsNotifier extends Notifier<PagedState<Object>>
     with PagedLoaderMixin<Object> {
   SearchResultsNotifier(this.arg);
   final SearchRequest arg;
@@ -232,8 +231,7 @@ final trendingSearchesProvider = FutureProvider.autoDispose<TrendingSearches>(
 );
 
 /// The signed-in user's search history (empty for guests).
-class SearchHistoryNotifier
-    extends AsyncNotifier<List<SearchHistoryEntry>> {
+class SearchHistoryNotifier extends AsyncNotifier<List<SearchHistoryEntry>> {
   @override
   Future<List<SearchHistoryEntry>> build() async {
     if (ref.watch(currentUserProvider) == null) return const [];

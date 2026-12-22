@@ -269,9 +269,8 @@ class _ProjectFormState extends ConsumerState<ProjectForm>
                       subtitle: Text(
                         _completedAt == null
                             ? l10n.projectNoDate
-                            : MaterialLocalizations.of(
-                                context,
-                              ).formatMediumDate(_completedAt!),
+                            : MaterialLocalizations.of(context)
+                                  .formatMediumDate(_completedAt!),
                       ),
                       trailing: _completedAt == null
                           ? null

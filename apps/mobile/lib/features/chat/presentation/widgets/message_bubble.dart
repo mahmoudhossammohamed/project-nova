@@ -222,9 +222,8 @@ class MessageBubble extends StatelessWidget {
         ? colors.primaryContainer
         : colors.surfaceContainerHighest;
     final foreground = isMine ? colors.onPrimaryContainer : colors.onSurface;
-    final time = DateFormat.jm(
-      context.l10n.localeName,
-    ).format(message.createdAt.toLocal());
+    final time = DateFormat.jm(context.l10n.localeName)
+        .format(message.createdAt.toLocal());
     final reply = message.replyTo;
 
     return Align(

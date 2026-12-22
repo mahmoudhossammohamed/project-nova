@@ -36,7 +36,8 @@ void main() {
         [videoFixture('a'), videoFixture('b', authorId: 'author-2')],
         [videoFixture('c', authorId: 'author-2')],
       ];
-    container = ProviderContainer(retry: (_, _) => null, 
+    container = ProviderContainer(
+      retry: (_, _) => null,
       overrides: [videoRepositoryProvider.overrideWithValue(repo)],
     );
     addTearDown(container.dispose);

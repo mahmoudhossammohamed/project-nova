@@ -99,7 +99,8 @@ void main() {
         var details = const VideoDetails();
         late StateSetter set;
         await tester.pumpWidget(
-          ProviderScope(retry: (_, _) => null, 
+          ProviderScope(
+            retry: (_, _) => null,
             child: wrap(
               Scaffold(
                 body: StatefulBuilder(
@@ -140,7 +141,8 @@ void main() {
     addTearDown(tester.view.reset);
     var details = const VideoDetails();
     await tester.pumpWidget(
-      ProviderScope(retry: (_, _) => null, 
+      ProviderScope(
+        retry: (_, _) => null,
         child: wrap(
           Scaffold(
             body: SingleChildScrollView(

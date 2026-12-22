@@ -22,8 +22,10 @@ String reportReasonLabel(AppLocalizations l10n, ReportReason reason) =>
     };
 
 /// Sends a report; returns the failure (shown inside the sheet) or `null`.
-typedef ReportSubmit =
-    Future<AppFailure?> Function(ReportReason reason, String? details);
+typedef ReportSubmit = Future<AppFailure?> Function(
+  ReportReason reason,
+  String? details,
+);
 
 /// Opens the report sheet (reason list + optional details). Resolves to
 /// `true` once the report was accepted. Used for videos and comments; other

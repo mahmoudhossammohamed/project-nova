@@ -7,8 +7,11 @@ import 'package:nova_app/shared/widgets/follow_button.dart';
 import 'package:nova_app/shared/widgets/user_tile.dart';
 
 /// Builds the trailing action of a row in [UserListScreen].
-typedef UserTrailingBuilder =
-    Widget? Function(BuildContext context, WidgetRef ref, UserSummary user);
+typedef UserTrailingBuilder = Widget? Function(
+  BuildContext context,
+  WidgetRef ref,
+  UserSummary user,
+);
 
 /// A titled, paginated list of people behind a [PagedEndpoint]
 /// (popular creators, suggested users, followers, following, blocked).

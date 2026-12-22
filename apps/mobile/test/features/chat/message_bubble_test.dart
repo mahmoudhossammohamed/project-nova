@@ -51,9 +51,8 @@ void main() {
 
   testWidgets('failed message offers retry', (tester) async {
     var retried = 0;
-    final entry = ChatMessage.pending(
-      message: msg(),
-    ).copyWith(sendState: SendState.failed);
+    final entry = ChatMessage.pending(message: msg())
+        .copyWith(sendState: SendState.failed);
     await tester.pumpWidget(wrap(bubble(entry, onRetry: () => retried++)));
     await tester.tap(find.text('Retry'));
     expect(retried, 1);

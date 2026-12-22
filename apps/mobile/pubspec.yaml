@@ -13,6 +13,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Design libraries (split out of the Flutter SDK in 3.50)
+  cupertino_ui: ^1.1.8
+  material_ui: ^1.14.0
 
   # State management & routing
   flutter_riverpod: ^3.5.0

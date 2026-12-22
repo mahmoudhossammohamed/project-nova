@@ -656,9 +656,8 @@ class _AboutTab extends StatelessWidget {
           if (profile.createdAt != null)
             Text(
               l10n.profileJoined(
-                MaterialLocalizations.of(
-                  context,
-                ).formatMonthYear(profile.createdAt!.toLocal()),
+                MaterialLocalizations.of(context)
+                    .formatMonthYear(profile.createdAt!.toLocal()),
               ),
               style: context.text.bodySmall?.copyWith(
                 color: context.colors.onSurfaceVariant,

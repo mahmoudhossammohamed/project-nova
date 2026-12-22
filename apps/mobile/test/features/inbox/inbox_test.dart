@@ -76,7 +76,8 @@ void main() {
       h.http
         ..onJson('GET', '/conversations/unread-count', 200, {'count': 2})
         ..onJson('GET', '/notifications/unread-count', 200, {'count': 1});
-      final container = ProviderContainer(retry: (_, _) => null, 
+      final container = ProviderContainer(
+        retry: (_, _) => null,
         overrides: [
           ...h.overrides,
           realtimeClientProvider.overrideWithValue(rt),

@@ -32,11 +32,8 @@ class OpenApiContract {
   /// Loads the contract relative to `apps/mobile` (the `flutter test` cwd).
   static final OpenApiContract instance = OpenApiContract._(
     jsonDecode(
-          File(
-            '../../packages/shared-contracts/openapi.json',
-          ).readAsStringSync(),
-        )
-        as Map<String, Object?>,
+      File('../../packages/shared-contracts/openapi.json').readAsStringSync(),
+    ) as Map<String, Object?>,
   );
 
   final Map<String, Object?> _doc;

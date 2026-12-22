@@ -51,8 +51,7 @@ Future<CursorPage<VideoView>> fetchVideoPage(
 
 /// Paged list of `VideoView`s behind any [PagedEndpoint]
 /// (category/hashtag/trending/profile/saved/liked/drafts grids).
-class PagedVideosNotifier
-    extends Notifier<PagedState<VideoView>>
+class PagedVideosNotifier extends Notifier<PagedState<VideoView>>
     with PagedLoaderMixin<VideoView> {
   PagedVideosNotifier(this.arg);
   final PagedEndpoint arg;
@@ -76,8 +75,7 @@ final pagedVideosProvider = NotifierProvider.autoDispose
 
 /// Paged list of `UserSummary`s behind any [PagedEndpoint]
 /// (followers, following, popular creators, suggested users, blocks).
-class PagedUsersNotifier
-    extends Notifier<PagedState<UserSummary>>
+class PagedUsersNotifier extends Notifier<PagedState<UserSummary>>
     with PagedLoaderMixin<UserSummary> {
   PagedUsersNotifier(this.arg);
   final PagedEndpoint arg;
@@ -111,8 +109,7 @@ final pagedUsersProvider = NotifierProvider.autoDispose
     );
 
 /// Paged list of `ProjectView`s behind any [PagedEndpoint].
-class PagedProjectsNotifier
-    extends Notifier<PagedState<ProjectView>>
+class PagedProjectsNotifier extends Notifier<PagedState<ProjectView>>
     with PagedLoaderMixin<ProjectView> {
   PagedProjectsNotifier(this.arg);
   final PagedEndpoint arg;

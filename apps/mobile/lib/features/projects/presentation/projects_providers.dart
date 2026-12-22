@@ -4,8 +4,7 @@ import 'package:nova_app/features/projects/data/projects_repository.dart';
 import 'package:nova_app/shared/models/project_models.dart';
 
 /// One project with an optimistic like toggle.
-class ProjectDetailNotifier
-    extends AsyncNotifier<ProjectView> {
+class ProjectDetailNotifier extends AsyncNotifier<ProjectView> {
   ProjectDetailNotifier(this.arg);
   final String arg;
 
@@ -49,8 +48,7 @@ final projectDetailProvider = AsyncNotifierProvider.autoDispose
     );
 
 /// Own portfolio links with optimistic delete.
-class PortfolioLinksNotifier
-    extends AsyncNotifier<List<PortfolioLink>> {
+class PortfolioLinksNotifier extends AsyncNotifier<List<PortfolioLink>> {
   @override
   Future<List<PortfolioLink>> build() =>
       ref.watch(projectsRepositoryProvider).links();

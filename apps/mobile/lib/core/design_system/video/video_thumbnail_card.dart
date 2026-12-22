@@ -120,9 +120,8 @@ class VideoThumbnailCard extends StatelessWidget {
                                 child: Text(
                                   formatCompactCount(
                                     views,
-                                    locale: Localizations.localeOf(
-                                      context,
-                                    ).toLanguageTag(),
+                                    locale: Localizations.localeOf(context)
+                                        .toLanguageTag(),
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

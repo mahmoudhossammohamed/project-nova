@@ -60,8 +60,7 @@ final settingsProvider = NotifierProvider<SettingsNotifier, SettingsView>(
 );
 
 /// Notification preferences with optimistic toggles.
-class NotificationPrefsNotifier
-    extends AsyncNotifier<NotificationPrefs> {
+class NotificationPrefsNotifier extends AsyncNotifier<NotificationPrefs> {
   @override
   Future<NotificationPrefs> build() =>
       ref.watch(settingsRepositoryProvider).notificationPrefs();

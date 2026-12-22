@@ -18,8 +18,7 @@ import 'package:nova_app/shared/video/video_repository.dart';
 /// the previous values and returns the [AppFailure] so the screen can show it.
 /// A second tap on the same toggle while its request is in flight is ignored
 /// (no out-of-order responses, no double counting).
-class FeedNotifier
-    extends Notifier<PagedState<VideoView>>
+class FeedNotifier extends Notifier<PagedState<VideoView>>
     with PagedLoaderMixin<VideoView> {
   FeedNotifier(this.arg);
   final FeedSource arg;

@@ -203,9 +203,8 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
     } on AppFailure {
       if (mounted) {
         _hold(false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.storyDeleteFailed)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.storyDeleteFailed)));
       }
     }
   }
@@ -231,9 +230,8 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
     if (mounted) {
       _hold(false);
       if (sent) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.storyReported)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.storyReported)));
       }
     }
   }
@@ -347,9 +345,8 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
                         ],
                       ),
                       IconButton(
-                        tooltip: MaterialLocalizations.of(
-                          context,
-                        ).closeButtonTooltip,
+                        tooltip: MaterialLocalizations.of(context)
+                            .closeButtonTooltip,
                         color: Colors.white,
                         icon: const Icon(Icons.close),
                         onPressed: () => context.pop(),

@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nova_app/core/theme/nova_colors.dart';
@@ -27,9 +29,8 @@ abstract final class AppTheme {
     required String languageCode,
   }) {
     final isDark = scheme.brightness == Brightness.dark;
-    final textTheme = NovaTypography.textTheme(
-      languageCode,
-    ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
+    final textTheme = NovaTypography.textTheme(languageCode)
+        .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
     final inputBorder = OutlineInputBorder(
       borderRadius: NovaRadii.smAll,
       borderSide: BorderSide(color: scheme.outline),

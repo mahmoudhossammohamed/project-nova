@@ -30,7 +30,11 @@ void main() {
     final h = await TestHarness.create(preferences: seen, tokens: seededTokens);
     signedInRoutes(h, me: me);
     await tester.pumpWidget(
-      ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: h.overrides,
+        child: const NovaApp(),
+      ),
     );
     await settle(tester);
     await tester.tap(find.text('Profile'));
@@ -108,7 +112,11 @@ void main() {
         'features': {'verification': false},
       });
       await tester.pumpWidget(
-        ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: h.overrides,
+          child: const NovaApp(),
+        ),
       );
       await settle(tester);
       await tester.tap(find.text('Profile'));
@@ -195,7 +203,11 @@ void main() {
         });
       }
       await tester.pumpWidget(
-        ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: h.overrides,
+          child: const NovaApp(),
+        ),
       );
       await settle(tester);
       await tester.tap(find.text('Profile'));
@@ -225,7 +237,11 @@ void main() {
       phoneSize(tester);
       final h = await TestHarness.create();
       await tester.pumpWidget(
-        ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: h.overrides,
+          child: const NovaApp(),
+        ),
       );
       await settle(tester);
       expect(find.text('Short videos worth your time'), findsOneWidget);
@@ -246,7 +262,11 @@ void main() {
       phoneSize(tester);
       final h = await TestHarness.create();
       await tester.pumpWidget(
-        ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: h.overrides,
+          child: const NovaApp(),
+        ),
       );
       await settle(tester);
       await tester.tap(find.text('Skip'));

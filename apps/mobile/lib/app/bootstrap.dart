@@ -1,8 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:nova_app/app/nova_app.dart';
 import 'package:nova_app/core/errors/crash_reporter.dart';
 import 'package:nova_app/core/storage/app_preferences.dart';
@@ -31,7 +33,8 @@ Future<void> bootstrap({
       final preferences = await SharedPreferences.getInstance();
 
       runApp(
-        ProviderScope(retry: (_, _) => null, 
+        ProviderScope(
+          retry: (_, _) => null,
           overrides: [
             sharedPreferencesProvider.overrideWithValue(preferences),
             crashReporterProvider.overrideWithValue(crashReporter),

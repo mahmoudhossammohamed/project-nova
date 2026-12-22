@@ -18,8 +18,7 @@ class CreateFormNotifier extends Notifier<CreateFormState> {
 
   /// Server limits (defaults until `GET /config` answers).
   RuntimeLimits get limits =>
-      ref.read(runtimeConfigProvider).value?.limits ??
-      const RuntimeLimits();
+      ref.read(runtimeConfigProvider).value?.limits ?? const RuntimeLimits();
 
   /// Longest allowed clip.
   Duration get maxClip => Duration(seconds: limits.maxVideoSeconds);

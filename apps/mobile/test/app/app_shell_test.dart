@@ -119,7 +119,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ProviderScope(retry: (_, _) => null, 
+      ProviderScope(
+        retry: (_, _) => null,
         overrides: [
           ...h.overrides,
           unreadInboxCountProvider.overrideWithValue(unread),

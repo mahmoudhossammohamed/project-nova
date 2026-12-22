@@ -23,6 +23,5 @@ final runtimeConfigProvider = FutureProvider<RuntimeConfig>((ref) async {
 /// Synchronous feature flags (safe defaults until the config arrives).
 final featureFlagsProvider = Provider<FeatureFlags>(
   (ref) =>
-      ref.watch(runtimeConfigProvider).value?.features ??
-      const FeatureFlags(),
+      ref.watch(runtimeConfigProvider).value?.features ?? const FeatureFlags(),
 );

@@ -176,9 +176,8 @@ class _Body extends ConsumerWidget {
                     Flexible(
                       child: Text(
                         l10n.projectCompletedOn(
-                          MaterialLocalizations.of(
-                            context,
-                          ).formatMediumDate(completed.toLocal()),
+                          MaterialLocalizations.of(context)
+                              .formatMediumDate(completed.toLocal()),
                         ),
                         style: context.text.bodySmall?.copyWith(
                           color: context.colors.onSurfaceVariant,

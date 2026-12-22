@@ -70,9 +70,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         .read(conversationsProvider.notifier)
         .delete(conversation.id);
     if (!done && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.inboxDeleteFailed)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.inboxDeleteFailed)));
     }
   }
 

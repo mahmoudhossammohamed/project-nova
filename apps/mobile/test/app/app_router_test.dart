@@ -42,7 +42,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: h.overrides,
+        child: const NovaApp(),
+      ),
     );
     await settle(tester);
     return ProviderScope.containerOf(tester.element(find.byType(NovaApp)));
