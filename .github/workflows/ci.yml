@@ -47,7 +47,18 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Install FFmpeg (worker tests use the real binaries)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        # apt mirrors occasionally hang without failing; bound each attempt and retry instead of
+        # letting a stalled download consume the whole job timeout.
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 240 sudo apt-get -o Acquire::Retries=3 update \
+              && timeout 240 sudo apt-get install -y --no-install-recommends ffmpeg; then
+              exit 0
+            fi
+            echo "apt attempt ${attempt} failed or timed out" >&2
+            sleep 10
+          done
+          exit 1
       - run: npm ci
       - run: npm run format:check
       # Build first: the type-aware lint (`tsc --noEmit`) resolves @nova/* workspace packages through their
@@ -164,7 +175,7 @@ jobs:
       # performs the same base-vs-head check for newly introduced vulnerable dependencies.
       - name: Dependency review (new vulnerable dependencies introduced by the PR)
         if: github.event_name == 'pull_request' && vars.GHAS_ENABLED == 'true'
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
 
