@@ -4,15 +4,17 @@ import 'package:nova_app/features/projects/data/projects_repository.dart';
 import 'package:nova_app/shared/models/project_models.dart';
 
 /// One project with an optimistic like toggle.
-class ProjectDetailNotifier
-    extends AutoDisposeFamilyAsyncNotifier<ProjectView, String> {
+class ProjectDetailNotifier extends AsyncNotifier<ProjectView> {
+  ProjectDetailNotifier(this.arg);
+  final String arg;
+
   @override
-  Future<ProjectView> build(String arg) =>
+  Future<ProjectView> build() =>
       ref.watch(projectsRepositoryProvider).project(arg);
 
   /// Toggles the like; reverts and rethrows [AppFailure] on error.
   Future<void> toggleLike() async {
-    final before = state.valueOrNull;
+    final before = state.value;
     if (before == null) return;
     final liked = !before.viewer.liked;
     state = AsyncData(
@@ -25,7 +27,7 @@ class ProjectDetailNotifier
       final result = await ref
           .read(projectsRepositoryProvider)
           .setLiked(arg, liked: liked);
-      final current = state.valueOrNull ?? before;
+      final current = state.value ?? before;
       state = AsyncData(
         current.copyWith(
           viewer: current.viewer.copyWith(liked: result.liked),
@@ -46,8 +48,7 @@ final projectDetailProvider = AsyncNotifierProvider.autoDispose
     );
 
 /// Own portfolio links with optimistic delete.
-class PortfolioLinksNotifier
-    extends AutoDisposeAsyncNotifier<List<PortfolioLink>> {
+class PortfolioLinksNotifier extends AsyncNotifier<List<PortfolioLink>> {
   @override
   Future<List<PortfolioLink>> build() =>
       ref.watch(projectsRepositoryProvider).links();
@@ -64,7 +65,7 @@ class PortfolioLinksNotifier
     final saved = existing == null
         ? await repo.addLink(body)
         : await repo.updateLink(existing.id, body);
-    final list = [...state.valueOrNull ?? const <PortfolioLink>[]];
+    final list = [...state.value ?? const <PortfolioLink>[]];
     final index = list.indexWhere((l) => l.id == saved.id);
     if (index >= 0) {
       list[index] = saved;
@@ -76,7 +77,7 @@ class PortfolioLinksNotifier
 
   /// Deletes [link]; restores the list on failure.
   Future<void> remove(PortfolioLink link) async {
-    final before = state.valueOrNull ?? const <PortfolioLink>[];
+    final before = state.value ?? const <PortfolioLink>[];
     state = AsyncData([
       for (final l in before)
         if (l.id != link.id) l,

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/pagination/cursor_page.dart';
 import 'package:nova_app/features/comments/data/comments_repository.dart';

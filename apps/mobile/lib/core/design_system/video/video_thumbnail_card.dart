@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/nova_network_image.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
@@ -120,9 +120,8 @@ class VideoThumbnailCard extends StatelessWidget {
                                 child: Text(
                                   formatCompactCount(
                                     views,
-                                    locale: Localizations.localeOf(
-                                      context,
-                                    ).toLanguageTag(),
+                                    locale: Localizations.localeOf(context)
+                                        .toLanguageTag(),
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

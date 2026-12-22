@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/app/nova_app.dart';
 import 'package:nova_app/app/router/app_router.dart';
 import 'package:nova_app/core/network/network_providers.dart';
@@ -42,7 +42,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ProviderScope(overrides: h.overrides, child: const NovaApp()),
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: h.overrides,
+        child: const NovaApp(),
+      ),
     );
     await settle(tester);
     return ProviderScope.containerOf(tester.element(find.byType(NovaApp)));

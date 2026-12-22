@@ -168,12 +168,10 @@ class PooledPlayer extends ChangeNotifier
 class VideoControllerPool {
   /// Creates a pool that builds handles with [factory].
   VideoControllerPool({
-    required PlayerHandleFactory factory,
+    required this._factory,
     this.maxPlayers = 3,
-    bool muted = false,
-  }) : assert(maxPlayers >= 1, 'maxPlayers must be positive'),
-       _factory = factory,
-       _muted = muted;
+    this._muted = false,
+  }) : assert(maxPlayers >= 1, 'maxPlayers must be positive');
 
   /// Hard cap of simultaneously held players.
   final int maxPlayers;

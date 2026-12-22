@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/nova_button.dart';
 import 'package:nova_app/core/design_system/responsive.dart';
 import 'package:nova_app/core/errors/app_failure.dart';

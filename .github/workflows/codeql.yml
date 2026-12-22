@@ -25,11 +25,31 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      # Code scanning (SARIF upload) needs a public repository or GitHub Advanced Security. Without it the
+      # analysis still runs and the gate below fails the job on the findings code scanning would block on.
+      - name: Is code scanning available?
+        id: scanning
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GHAS_ENABLED: ${{ vars.GHAS_ENABLED }}
+        run: |
+          private=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private)
+          if [ "$private" = "false" ] || [ "$GHAS_ENABLED" = "true" ]; then upload=always; else upload=never; fi
+          echo "upload=$upload" >> "$GITHUB_OUTPUT"
+          echo "SARIF upload: $upload (private=$private)"
+      - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           build-mode: none
           queries: security-and-quality
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
         with:
           category: /language:javascript-typescript
+          upload: ${{ steps.scanning.outputs.upload }}
+          upload-database: ${{ steps.scanning.outputs.upload == 'always' }}
+          output: ${{ runner.temp }}/codeql-results
+      - name: Fail on high/critical security or error-level findings (when results are not uploaded)
+        if: steps.scanning.outputs.upload == 'never'
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql-results
+        run: node scripts/codeql-gate.mjs "$SARIF_DIR"

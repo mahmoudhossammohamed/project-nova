@@ -84,13 +84,15 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
 const localCommentPrefix = 'local-';
 
 /// Top-level comments of one video in one sort order.
-class CommentsNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<CommentView>, CommentsKey>
+class CommentsNotifier extends Notifier<PagedState<CommentView>>
     with PagedLoaderMixin<CommentView>, CommentActions {
+  CommentsNotifier(this.arg);
+  final CommentsKey arg;
+
   int _localSeq = 0;
 
   @override
-  PagedState<CommentView> build(CommentsKey arg) => initPaging(ref);
+  PagedState<CommentView> build() => initPaging(ref);
 
   @override
   CommentsRepository get repository => ref.read(commentsRepositoryProvider);
@@ -147,11 +149,13 @@ class CommentsNotifier
 }
 
 /// Replies of one top-level comment (oldest first, loaded on demand).
-class RepliesNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<CommentView>, String>
+class RepliesNotifier extends Notifier<PagedState<CommentView>>
     with PagedLoaderMixin<CommentView>, CommentActions {
+  RepliesNotifier(this.arg);
+  final String arg;
+
   @override
-  PagedState<CommentView> build(String arg) => initPaging(ref);
+  PagedState<CommentView> build() => initPaging(ref);
 
   @override
   CommentsRepository get repository => ref.read(commentsRepositoryProvider);
@@ -196,7 +200,7 @@ Future<AppFailure?> postReply(
         .read(commentsRepositoryProvider)
         .post(key.videoId, body, parentId: target.id);
     ref.read(commentsProvider(key).notifier).bumpReplies(topLevelId, 1);
-    if (ref.exists(repliesProvider(topLevelId))) {
+    if (ref.read(repliesProvider(topLevelId).exists)) {
       ref.read(repliesProvider(topLevelId).notifier).append(created);
     }
     return null;
