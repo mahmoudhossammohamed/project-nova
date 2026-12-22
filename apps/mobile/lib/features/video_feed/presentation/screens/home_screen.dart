@@ -30,7 +30,7 @@ class HomeScreen extends ConsumerWidget {
     // The stories row (flag-gated, self-hiding) sits between tabs and video.
     final showStories =
         ref.watch(storiesEnabledProvider) &&
-        ref.watch(storiesFeedProvider).value != null;
+        ref.watch(storiesFeedProvider.select((s) => s.value != null));
     final tabsBottom = topPadding + tabsHeight;
     final inset = tabsBottom + (showStories ? StoriesTray.height : 0);
     final foreground = onDark ? context.nova.onVideo : context.colors.onSurface;

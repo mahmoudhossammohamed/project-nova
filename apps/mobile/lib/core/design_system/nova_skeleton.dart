@@ -65,23 +65,26 @@ class _NovaShimmerState extends State<NovaShimmer>
       container: true,
       label: context.l10n.commonLoading,
       excludeSemantics: true,
-      child: AnimatedBuilder(
-        animation: _controller,
-        child: widget.child,
-        builder: (context, child) => ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) => LinearGradient(
-            begin: AlignmentDirectional.centerStart,
-            end: AlignmentDirectional.centerEnd,
-            colors: [
-              nova.skeletonBase,
-              nova.skeletonHighlight,
-              nova.skeletonBase,
-            ],
-            stops: const [0.25, 0.5, 0.75],
-            transform: _SlideGradient(-1 + 2 * _controller.value),
-          ).createShader(bounds, textDirection: direction),
-          child: child,
+      // The sweep repaints every frame; keep the rest of the screen still.
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _controller,
+          child: widget.child,
+          builder: (context, child) => ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (bounds) => LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: [
+                nova.skeletonBase,
+                nova.skeletonHighlight,
+                nova.skeletonBase,
+              ],
+              stops: const [0.25, 0.5, 0.75],
+              transform: _SlideGradient(-1 + 2 * _controller.value),
+            ).createShader(bounds, textDirection: direction),
+            child: child,
+          ),
         ),
       ),
     );

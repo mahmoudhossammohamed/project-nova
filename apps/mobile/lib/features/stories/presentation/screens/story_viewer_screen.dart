@@ -38,6 +38,9 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
   Timer? _timer;
   VideoPlayerController? _video;
 
+  /// Bumped on every tick, so that only the progress bars redraw.
+  final _progress = ValueNotifier<int>(0);
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +51,7 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
   void dispose() {
     _timer?.cancel();
     _video?.dispose();
+    _progress.dispose();
     super.dispose();
   }
 
@@ -132,7 +136,7 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
     if (timeline.tick(_tick)) {
       _advance();
     } else {
-      setState(() {});
+      _progress.value++;
     }
   }
 
@@ -287,23 +291,28 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(NovaSpacing.sm),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < stories.length; i++)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 2,
+                    child: RepaintBoundary(
+                      child: ListenableBuilder(
+                        listenable: _progress,
+                        builder: (context, _) => Row(
+                          children: [
+                            for (var i = 0; i < stories.length; i++)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                  ),
+                                  child: LinearProgressIndicator(
+                                    value: timeline.segmentProgress(i),
+                                    minHeight: 3,
+                                    color: Colors.white,
+                                    backgroundColor: Colors.white30,
+                                  ),
+                                ),
                               ),
-                              child: LinearProgressIndicator(
-                                value: timeline.segmentProgress(i),
-                                minHeight: 3,
-                                color: Colors.white,
-                                backgroundColor: Colors.white30,
-                              ),
-                            ),
-                          ),
-                      ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   Row(

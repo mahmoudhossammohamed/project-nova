@@ -87,10 +87,13 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final state = ref.watch(conversationsProvider);
     final notifier = ref.read(conversationsProvider.notifier);
     final query = ref.watch(inboxQueryProvider);
-    final me = ref.watch(currentUserProvider)?.id;
-    final typing = ref.watch(typingConversationsProvider);
-    final presence = ref.watch(presenceProvider);
+    final me = ref.watch(currentUserProvider.select((user) => user?.id));
     final unreadNotifications = ref.watch(unreadNotificationsProvider);
+    // Kept alive here; each row selects its own entry, so a presence or
+    // typing change redraws one row instead of the whole screen.
+    ref
+      ..listen(typingConversationsProvider, (_, _) {})
+      ..listen(presenceProvider, (_, _) {});
 
     ref.listen(conversationsProvider.select((s) => s.items), (_, items) {
       final ids = {for (final c in items.take(100)) c.participant.id};
@@ -170,15 +173,25 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   },
                   background: _swipeBackground(context, start: true),
                   secondaryBackground: _swipeBackground(context, start: false),
-                  child: ConversationTile(
-                    conversation: c,
-                    currentUserId: me,
-                    isOnline:
-                        presence[c.participant.id]?.online ??
-                        c.participant.isOnline,
-                    isTyping: typing.contains(c.id),
-                    onTap: () => context.push(AppRoutes.chat(c.id)),
-                    onDelete: () => _confirmDelete(c),
+                  child: Consumer(
+                    builder: (context, ref, _) => ConversationTile(
+                      conversation: c,
+                      currentUserId: me,
+                      isOnline:
+                          ref.watch(
+                            presenceProvider.select(
+                              (p) => p[c.participant.id]?.online,
+                            ),
+                          ) ??
+                          c.participant.isOnline,
+                      isTyping: ref.watch(
+                        typingConversationsProvider.select(
+                          (ids) => ids.contains(c.id),
+                        ),
+                      ),
+                      onTap: () => context.push(AppRoutes.chat(c.id)),
+                      onDelete: () => _confirmDelete(c),
+                    ),
                   ),
                 ),
               ),

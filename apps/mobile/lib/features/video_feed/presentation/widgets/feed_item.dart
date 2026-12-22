@@ -228,19 +228,22 @@ class _FeedItemState extends State<FeedItem> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: ListenableBuilder(
-                listenable: p,
-                builder: (context, _) {
-                  final s = p.value;
-                  return VideoProgressBar(
-                    position: s.position,
-                    duration: s.duration,
-                    buffered: s.buffered,
-                    onSeekStart: actions.onSeekStart,
-                    onSeekEnd: actions.onSeekEnd,
-                    onSeekUpdate: (_) {},
-                  );
-                },
+              // Ticks several times a second; repaint only the bar.
+              child: RepaintBoundary(
+                child: ListenableBuilder(
+                  listenable: p,
+                  builder: (context, _) {
+                    final s = p.value;
+                    return VideoProgressBar(
+                      position: s.position,
+                      duration: s.duration,
+                      buffered: s.buffered,
+                      onSeekStart: actions.onSeekStart,
+                      onSeekEnd: actions.onSeekEnd,
+                      onSeekUpdate: (_) {},
+                    );
+                  },
+                ),
               ),
             ),
           for (final burst in _bursts)
