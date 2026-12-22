@@ -24,7 +24,7 @@ jobs:
       security-events: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Code scanning (SARIF upload) needs a public repository or GitHub Advanced Security. Without it the
       # analysis still runs and the gate below fails the job on the findings code scanning would block on.
       - name: Is code scanning available?
