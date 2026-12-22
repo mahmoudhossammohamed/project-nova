@@ -22,7 +22,7 @@ SliverGridDelegate videoGridDelegate(BuildContext context) =>
 /// Sliver that renders the states of a paged video list: skeleton grid,
 /// blocking error, empty placeholder, thumbnails and a footer (spinner or
 /// inline retry). Pair it with [LoadMoreOnScroll].
-class VideoGridSliver extends StatelessWidget {
+class VideoGridSliver extends StatefulWidget {
   /// Creates the sliver.
   const VideoGridSliver({
     required this.state,
@@ -30,6 +30,7 @@ class VideoGridSliver extends StatelessWidget {
     required this.empty,
     super.key,
     this.onVideoTap,
+    this.heroList,
     this.padding = const EdgeInsetsDirectional.fromSTEB(
       NovaSpacing.sm,
       NovaSpacing.sm,
@@ -50,11 +51,49 @@ class VideoGridSliver extends StatelessWidget {
   /// Overrides "open the video".
   final void Function(VideoView video)? onVideoTap;
 
+  /// The list these videos come from, when [onVideoTap] opens the viewer on
+  /// it: the tapped cover then flies there and back.
+  final Object? heroList;
+
   /// Space around the grid.
   final EdgeInsetsGeometry padding;
 
   @override
+  State<VideoGridSliver> createState() => _VideoGridSliverState();
+}
+
+class _VideoGridSliverState extends State<VideoGridSliver> {
+  /// The last tile tapped: the only one that flies, so that navigating
+  /// between grids sharing a video never does.
+  String? _opened;
+
+  void _open(VideoView video) {
+    if (widget.heroList != null) setState(() => _opened = video.id);
+    final onVideoTap = widget.onVideoTap;
+    if (onVideoTap != null) {
+      onVideoTap(video);
+    } else {
+      context.push(AppRoutes.video(video.id));
+    }
+  }
+
+  Widget _tile(BuildContext context, VideoView video) {
+    final list = widget.heroList;
+    final card = VideoThumbnailCard(
+      thumbnailUrl: video.playback.thumbnailUrl,
+      duration: video.duration,
+      viewCount: video.stats.views,
+      caption: video.caption,
+      heroTag: list == null ? null : videoHeroTag(list, video.id),
+      onTap: () => _open(video),
+    );
+    return HeroMode(enabled: video.id == _opened, child: card);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final padding = widget.padding;
     if (state.isLoadingFirst || (!state.hasLoaded && state.error == null)) {
       return SliverPadding(
         padding: padding,
@@ -68,11 +107,11 @@ class VideoGridSliver extends StatelessWidget {
     }
     if (state.hasBlockingError) {
       return SliverFillRemaining(
-        child: ErrorState(failure: state.error!, onRetry: onRetry),
+        child: ErrorState(failure: state.error!, onRetry: widget.onRetry),
       );
     }
     if (state.isEmpty) {
-      return SliverFillRemaining(child: empty);
+      return SliverFillRemaining(child: widget.empty);
     }
     return SliverMainAxisGroup(
       slivers: [
@@ -81,18 +120,7 @@ class VideoGridSliver extends StatelessWidget {
           sliver: SliverGrid.builder(
             gridDelegate: videoGridDelegate(context),
             itemCount: state.items.length,
-            itemBuilder: (context, index) {
-              final video = state.items[index];
-              return VideoThumbnailCard(
-                thumbnailUrl: video.playback.thumbnailUrl,
-                duration: video.duration,
-                viewCount: video.stats.views,
-                caption: video.caption,
-                onTap: () => onVideoTap != null
-                    ? onVideoTap!(video)
-                    : context.push(AppRoutes.video(video.id)),
-              );
-            },
+            itemBuilder: (context, index) => _tile(context, state.items[index]),
           ),
         ),
         if (state.isLoadingMore || state.hasInlineError)
@@ -112,7 +140,7 @@ class VideoGridSliver extends StatelessWidget {
                         const SizedBox(height: NovaSpacing.sm),
                         NovaButton(
                           label: context.l10n.commonRetry,
-                          onPressed: onRetry,
+                          onPressed: widget.onRetry,
                           variant: NovaButtonVariant.secondary,
                           size: NovaButtonSize.small,
                           expand: false,
@@ -191,6 +219,7 @@ class PagedVideoGrid extends StatelessWidget {
     required this.empty,
     super.key,
     this.onVideoTap,
+    this.heroList,
   });
 
   /// Paging state.
@@ -211,6 +240,9 @@ class PagedVideoGrid extends StatelessWidget {
   /// Overrides "open the video".
   final void Function(VideoView video)? onVideoTap;
 
+  /// See [VideoGridSliver.heroList].
+  final Object? heroList;
+
   @override
   Widget build(BuildContext context) => RefreshIndicator(
     onRefresh: onRefresh,
@@ -225,6 +257,7 @@ class PagedVideoGrid extends StatelessWidget {
             onRetry: onRetry,
             empty: empty,
             onVideoTap: onVideoTap,
+            heroList: heroList,
           ),
         ],
       ),

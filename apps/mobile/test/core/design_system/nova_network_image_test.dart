@@ -1,6 +1,3 @@
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -8,25 +5,13 @@ import 'package:nova_app/core/media/image_disk_cache.dart';
 import 'package:nova_app/core/media/nova_image_provider.dart';
 
 import '../../support/harness.dart';
-
-Future<Uint8List> _png(int width, int height) async {
-  final recorder = ui.PictureRecorder();
-  Canvas(recorder).drawColor(Colors.teal, BlendMode.src);
-  final image = await recorder.endRecording().toImage(width, height);
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  return data!.buffer.asUint8List();
-}
+import '../../support/images.dart';
 
 /// Shows a 400 × 200 picture in a 100 × 100 box and waits for it.
 Future<void> _loadImage(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final bytes = (await tester.runAsync(() => _png(400, 200)))!;
-  ImageDiskCache.instance = ImageDiskCache(
-    directory: () => Future.error(UnsupportedError('No disk in tests')),
-    fetch: (_) async => FetchedImage(bytes),
-  );
+  await serveImages(tester, width: 400, height: 200);
   await pumpWrapped(
     tester,
     const SizedBox.square(
@@ -36,14 +21,7 @@ Future<void> _loadImage(WidgetTester tester) async {
   );
   expect(find.byType(NovaSkeleton), findsOneWidget);
 
-  // Decoding happens outside the test's fake clock.
-  for (var i = 0; i < 50; i++) {
-    if (find.byType(NovaSkeleton).evaluate().isEmpty) break;
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-  }
+  await pumpUntil(tester, () => find.byType(NovaSkeleton).evaluate().isEmpty);
   expect(find.byType(NovaSkeleton), findsNothing);
 }
 
@@ -89,6 +67,25 @@ void main() {
     await _loadImage(tester);
     final decoded = tester.widget<RawImage>(find.byType(RawImage)).image!;
     expect((decoded.width, decoded.height), (256, 128));
+  });
+
+  testWidgets('shows an earlier decode while a new size loads', (tester) async {
+    await _loadImage(tester);
+    await pumpWrapped(
+      tester,
+      const Padding(
+        padding: EdgeInsets.zero,
+        child: SizedBox.square(
+          dimension: 200,
+          child: NovaNetworkImage(url: 'https://cdn.test/a.png'),
+        ),
+      ),
+    );
+    expect(find.byType(NovaSkeleton), findsNothing);
+    final widths = tester
+        .widgetList<RawImage>(find.byType(RawImage))
+        .map((raw) => raw.image?.width);
+    expect(widths, contains(256)); // the 100 px box's decode
   });
 
   testWidgets('with reduce motion the picture appears without a fade', (

@@ -24,5 +24,6 @@ export 'video/full_screen_video_frame.dart';
 export 'video/like_burst.dart';
 export 'video/video_action_rail.dart';
 export 'video/video_creator_overlay.dart';
+export 'video/video_hero.dart';
 export 'video/video_progress_bar.dart';
 export 'video/video_thumbnail_card.dart';

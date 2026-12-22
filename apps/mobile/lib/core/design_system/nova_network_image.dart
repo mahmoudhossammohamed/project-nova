@@ -77,30 +77,36 @@ class NovaNetworkImage extends StatelessWidget {
   static int? _pixels(double logical, double dpr) =>
       logical.isFinite && logical > 0 ? (logical * dpr / 32).ceil() * 32 : null;
 
-  Widget _image(int? targetWidth, int? targetHeight) => Image(
-    image: NovaImageProvider(
-      url,
-      cache: ImageDiskCache.instance,
-      targetWidth: targetWidth,
-      targetHeight: targetHeight,
-      cover: fit != BoxFit.contain && fit != BoxFit.scaleDown,
-    ),
-    fit: fit,
-    width: width,
-    height: height,
-    excludeFromSemantics: true,
-    gaplessPlayback: true,
-    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) => _FadeIn(
-      loaded: wasSynchronouslyLoaded || frame != null,
-      placeholder: SizedBox(
-        width: width,
-        height: height,
-        child: placeholder?.call(context) ?? const NovaSkeleton.expand(),
+  Widget _image(int? targetWidth, int? targetHeight) {
+    // A copy already decoded at another size covers the wait for this one.
+    final preview = NovaImageProvider.inMemory(url);
+    return Image(
+      image: NovaImageProvider(
+        url,
+        cache: ImageDiskCache.instance,
+        targetWidth: targetWidth,
+        targetHeight: targetHeight,
+        cover: fit != BoxFit.contain && fit != BoxFit.scaleDown,
       ),
-      child: child,
-    ),
-    errorBuilder: (context, error, stackTrace) => _fallback(context),
-  );
+      fit: fit,
+      width: width,
+      height: height,
+      excludeFromSemantics: true,
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) => _FadeIn(
+        loaded: wasSynchronouslyLoaded || frame != null,
+        placeholder: SizedBox(
+          width: width,
+          height: height,
+          child: preview != null
+              ? Image(image: preview, fit: fit, excludeFromSemantics: true)
+              : placeholder?.call(context) ?? const NovaSkeleton.expand(),
+        ),
+        child: child,
+      ),
+      errorBuilder: (context, error, stackTrace) => _fallback(context),
+    );
+  }
 
   Widget _fallback(BuildContext context) {
     final custom = fallback;

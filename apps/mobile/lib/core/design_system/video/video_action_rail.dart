@@ -201,7 +201,7 @@ class VideoRailButton extends StatelessWidget {
                   children: [
                     AnimatedSwitcher(
                       duration: animate ? NovaMotion.normal : Duration.zero,
-                      switchInCurve: Curves.elasticOut,
+                      switchInCurve: NovaMotion.pop,
                       transitionBuilder: (child, animation) =>
                           ScaleTransition(scale: animation, child: child),
                       child: Icon(

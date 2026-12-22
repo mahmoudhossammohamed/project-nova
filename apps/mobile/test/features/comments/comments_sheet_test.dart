@@ -174,6 +174,29 @@ void main() {
     expect(find.text('My take'), findsOneWidget);
   });
 
+  testWidgets('with reduce motion, posting jumps to the top', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    repo.items = [for (var i = 0; i < 40; i++) comment('$i', body: 'c$i')];
+    await pumpSheet(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    final list = find.byType(Scrollable).first;
+    // The first drag only grows the sheet; the second scrolls its list.
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    final position = tester.state<ScrollableState>(list).position;
+    expect(position.pixels, greaterThan(0));
+
+    await tester.enterText(find.byType(TextField).last, 'Top please');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    expect(position.pixels, 0);
+  });
+
   testWidgets('comments turned off hides the composer', (tester) async {
     await pumpSheet(tester, allowComments: false);
     await tester.pump(const Duration(milliseconds: 100));

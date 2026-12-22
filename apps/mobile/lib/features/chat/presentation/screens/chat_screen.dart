@@ -230,6 +230,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: NovaMotion.sheet,
       builder: (sheet) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -446,6 +447,7 @@ class _ComposerState extends ConsumerState<_Composer> {
     final choice = await showModalBottomSheet<(bool, LocalMediaSource)>(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: NovaMotion.sheet,
       builder: (sheet) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

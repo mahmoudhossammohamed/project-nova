@@ -64,7 +64,7 @@ class _LikeBurstState extends State<LikeBurst>
         builder: (context, child) {
           final t = _controller.value;
           // First half pops in, second half rises and fades.
-          final pop = Curves.easeOutBack.transform((t * 2).clamp(0.0, 1.0));
+          final pop = NovaMotion.pop.transform((t * 2).clamp(0.0, 1.0));
           final leave = (t * 2 - 1).clamp(0.0, 1.0);
           return Opacity(
             opacity: 1 - leave,

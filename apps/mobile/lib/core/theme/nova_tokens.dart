@@ -87,18 +87,19 @@ abstract final class NovaElevation {
   static const double high = 6;
 }
 
-/// Animation timings and curves.
+/// Animation timings and curves: the one set every animation uses. All
+/// transitions take 150–300 ms.
 abstract final class NovaMotion {
-  /// 100 ms – micro feedback (press, toggle).
-  static const Duration fast = Duration(milliseconds: 100);
+  /// 150 ms – press feedback and toggles.
+  static const Duration fast = Duration(milliseconds: 150);
 
-  /// 200 ms – most transitions.
+  /// 200 ms – fades and most transitions.
   static const Duration normal = Duration(milliseconds: 200);
 
-  /// 320 ms – larger layout changes.
-  static const Duration slow = Duration(milliseconds: 320);
+  /// 300 ms – pages, sheets and larger changes.
+  static const Duration slow = Duration(milliseconds: 300);
 
-  /// Skeleton shimmer period.
+  /// Skeleton shimmer period (a loop, not a transition).
   static const Duration shimmer = Duration(milliseconds: 1400);
 
   /// Default easing.
@@ -106,6 +107,15 @@ abstract final class NovaMotion {
 
   /// Emphasised entrance.
   static const Curve emphasized = Curves.easeInOutCubicEmphasized;
+
+  /// A small overshoot for toggles and the like heart.
+  static const Curve pop = Curves.easeOutBack;
+
+  /// Bottom sheets (`sheetAnimationStyle`).
+  static const AnimationStyle sheet = AnimationStyle(
+    duration: slow,
+    reverseDuration: normal,
+  );
 }
 
 /// Component sizes shared by several widgets.

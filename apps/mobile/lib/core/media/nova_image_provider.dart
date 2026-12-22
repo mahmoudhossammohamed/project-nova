@@ -35,6 +35,25 @@ class NovaImageProvider extends ImageProvider<NovaImageProvider> {
   /// inside it.
   final bool cover;
 
+  /// The latest decode of each URL (oldest first, bounded), so that another
+  /// size of a picture can show it while its own decodes.
+  static final Map<String, NovaImageProvider> _decoded = {};
+
+  /// A copy of [url] still decoded in memory, which paints at once.
+  static NovaImageProvider? inMemory(String url) {
+    final key = _decoded[url];
+    if (key == null) return null;
+    final status = PaintingBinding.instance.imageCache.statusForKey(key);
+    return !status.pending && (status.keepAlive || status.live) ? key : null;
+  }
+
+  static void _remember(NovaImageProvider key) {
+    _decoded
+      ..remove(key.url)
+      ..[key.url] = key;
+    if (_decoded.length > 200) _decoded.remove(_decoded.keys.first);
+  }
+
   /// Decode size of a [width] × [height] picture: aspect ratio kept and never
   /// upscaled.
   ui.TargetImageSize targetSize(int width, int height) {
@@ -75,7 +94,9 @@ class NovaImageProvider extends ImageProvider<NovaImageProvider> {
       final bytes = await key.cache.load(key.url);
       if (bytes.isEmpty) throw StateError('Empty image: ${key.url}');
       final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-      return await decode(buffer, getTargetSize: key.targetSize);
+      final codec = await decode(buffer, getTargetSize: key.targetSize);
+      _remember(key);
+      return codec;
     } on Object {
       // As NetworkImage does, so that a later build retries the download.
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));

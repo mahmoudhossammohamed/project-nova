@@ -131,12 +131,23 @@ class _FeedItemState extends State<FeedItem> {
     final actions = widget.actions;
     final userPaused = widget.userPaused;
     final p = widget.player;
+    final heroList = VideoHeroScope.listOf(context);
+    Widget surface = _Surface(video: video, player: p);
+    if (heroList != null) {
+      surface = VideoCoverHero(
+        list: heroList,
+        videoId: video.id,
+        thumbnailUrl: video.playback.thumbnailUrl,
+        aspectRatio: video.playback.resolvedAspectRatio ?? 9 / 16,
+        child: surface,
+      );
+    }
     return ColoredBox(
       color: Colors.black,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _Surface(video: video, player: p),
+          surface,
           Positioned.fill(
             child: Semantics(
               button: true,

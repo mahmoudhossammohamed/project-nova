@@ -92,6 +92,7 @@ Future<bool> showShareToChatSheet(
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
+    sheetAnimationStyle: NovaMotion.sheet,
     builder: (_) => _ShareSheet(entity: entity),
   );
   return sent ?? false;

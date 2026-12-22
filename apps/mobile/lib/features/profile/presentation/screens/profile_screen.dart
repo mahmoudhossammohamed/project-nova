@@ -380,6 +380,7 @@ class _ProfileBodyState extends ConsumerState<ProfileBody>
         return VideoGridSliver(
           state: ref.watch(pagedVideosProvider(_videos)),
           onRetry: notifier.retry,
+          heroList: _videos,
           onVideoTap: (video) => context.push(
             AppRoutes.video(video.id),
             extra: VideoListSource(_videos, startVideoId: video.id),

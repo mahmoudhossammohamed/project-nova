@@ -142,6 +142,12 @@ other family is the fallback so mixed text renders correctly.
 **Theme mode / locale** persist through `AppPreferences` (`nova.pref.themeMode`, `nova.pref.locale`,
 `nova.pref.onboardingSeen`).
 
+**Motion**: animations take their timing from `NovaMotion` (150 / 200 / 300 ms). Pages keep the platform transition
+at 300 ms (`nova_page_transitions.dart`); sheets pass `sheetAnimationStyle: NovaMotion.sheet`. The cover tapped in a
+video grid flies into the full-screen viewer and back (`video/video_hero.dart`). Under "reduce motion", implicit and
+route animations run at 5 % of their length, but scroll animations don't: check `MediaQuery.disableAnimationsOf` and
+jump instead.
+
 **Components** (barrel `core/design_system/design_system.dart`; each has dartdoc and widget tests):
 
 | Widget                                                                                                 | Notes                                                                                                                                                                        |
@@ -157,10 +163,10 @@ other family is the fallback so mixed text renders correctly.
 | `OfflineBanner`, `OfflineBannerView`, `OfflineBannerScope`                                             | driven by `isOnlineProvider`                                                                                                                                                 |
 | `NovaBanner`                                                                                           | inline status; `NovaBanner.failure(context, failure, onRetry:)`                                                                                                              |
 | `NovaSnack`, `showNovaDialog`, `showNovaConfirmDialog`, `showNovaMessageDialog`, `showNovaBottomSheet` | feedback helpers (`context:` is a named parameter)                                                                                                                           |
-| `NovaNetworkImage`                                                                                     | disk-cached (100 MB LRU, cleared on sign-out), decoded at display size, soft fade; `fullResolution` for zoomable viewers                                                     |
+| `NovaNetworkImage`                                                                                     | disk-cached (100 MB LRU, cleared on sign-out), decoded at display size, soft fade over any earlier decode; `fullResolution` for zoomable viewers                             |
 | `MaxContentWidth`, `WindowSize`                                                                        | breakpoints and centred max-width column for tablets                                                                                                                         |
 | `PagedListView<T>`                                                                                     | list for `PagedState<T>` (skeleton, refresh, footer spinner/retry, end-of-list)                                                                                              |
-| `VideoThumbnailCard`                                                                                   | aspect-ratio-safe cover, duration badge, view count                                                                                                                          |
+| `VideoThumbnailCard`                                                                                   | aspect-ratio-safe cover, duration badge, view count, optional `heroTag` to fly into the viewer                                                                               |
 | `VideoActionRail`                                                                                      | like/comment/save/share with counts; pass `isLiked`/`likeCount` from optimistic state; semantics labels use compact counts                                                   |
 | `VideoCreatorOverlay`                                                                                  | avatar, @username, follow button, caption with `#hashtag`/`@mention` tap callbacks, sound line, expand/collapse                                                              |
 | `VideoProgressBar`                                                                                     | seek bar (drag + accessibility increase/decrease), no player dependency                                                                                                      |

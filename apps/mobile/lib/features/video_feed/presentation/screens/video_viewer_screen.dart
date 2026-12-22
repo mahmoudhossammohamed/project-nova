@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/video/video_hero.dart';
 import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_first_load.dart';
@@ -26,17 +27,23 @@ class VideoViewerScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final source = list ?? SingleVideoSource(videoId);
     final topPadding = MediaQuery.paddingOf(context).top;
+    final endpoint = list?.endpoint;
+    Widget pager = FeedPager(
+      source: source,
+      topInset: topPadding + NovaSizes.minTapTarget,
+      activePath: AppRoutes.video(videoId),
+      initialVideoId: videoId,
+    );
+    // Opened from a grid: the covers fly back to its tiles.
+    if (endpoint != null) {
+      pager = VideoHeroScope(list: endpoint, child: pager);
+    }
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          FeedPager(
-            source: source,
-            topInset: topPadding + NovaSizes.minTapTarget,
-            activePath: AppRoutes.video(videoId),
-            initialVideoId: videoId,
-          ),
+          pager,
           FeedFirstLoad(source: source),
           PositionedDirectional(
             top: topPadding,

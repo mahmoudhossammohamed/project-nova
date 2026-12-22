@@ -26,6 +26,7 @@ class VideoThumbnailCard extends StatelessWidget {
     this.caption,
     this.aspectRatio = 3 / 4,
     this.onTap,
+    this.heroTag,
   });
 
   /// Cover image; a tonal placeholder is shown when `null` or on error.
@@ -45,6 +46,10 @@ class VideoThumbnailCard extends StatelessWidget {
 
   /// Tap handler (adds button semantics).
   final VoidCallback? onTap;
+
+  /// Makes the cover fly to the full-screen page with the same tag
+  /// (`videoHeroTag`).
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -79,9 +84,11 @@ class VideoThumbnailCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   if (url != null && url.isNotEmpty)
-                    NovaNetworkImage(
-                      url: url,
-                      fallback: (_) => const _CoverPlaceholder(),
+                    _flying(
+                      NovaNetworkImage(
+                        url: url,
+                        fallback: (_) => const _CoverPlaceholder(),
+                      ),
                     )
                   else
                     const _CoverPlaceholder(),
@@ -177,6 +184,11 @@ class VideoThumbnailCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _flying(Widget cover) {
+    final tag = heroTag;
+    return tag == null ? cover : Hero(tag: tag, child: cover);
   }
 }
 

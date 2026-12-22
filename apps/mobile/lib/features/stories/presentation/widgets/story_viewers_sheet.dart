@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
+import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/utils/relative_time.dart';
 import 'package:nova_app/features/stories/stories_providers.dart';
 import 'package:nova_app/shared/models/story_view.dart';
@@ -18,6 +19,7 @@ Future<void> showStoryViewersSheet(BuildContext context, StoryView story) =>
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      sheetAnimationStyle: NovaMotion.sheet,
       builder: (_) => _ViewersSheet(storyId: story.id),
     );
 

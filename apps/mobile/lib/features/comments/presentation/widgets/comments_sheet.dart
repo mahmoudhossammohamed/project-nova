@@ -30,6 +30,7 @@ Future<void> showCommentsSheet(
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
+  sheetAnimationStyle: NovaMotion.sheet,
   builder: (_) => DraggableScrollableSheet(
     expand: false,
     initialChildSize: 0.75,
@@ -141,9 +142,14 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
   }
 
   void _scrollToTop() {
-    if (widget.scrollController.hasClients) {
+    final scroll = widget.scrollController;
+    if (!scroll.hasClients) return;
+    // Scroll animations ignore "reduce motion", so honour it here.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(0);
+    } else {
       unawaited(
-        widget.scrollController.animateTo(
+        scroll.animateTo(
           0,
           duration: NovaMotion.normal,
           curve: NovaMotion.standard,
