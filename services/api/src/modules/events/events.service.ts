@@ -13,11 +13,15 @@ import {
 import { ApiException } from '../../common/errors';
 import { QueuesService } from '../../common/queues';
 import { TelemetryService } from '../../common/telemetry';
-import { PrismaService } from '../../database';
+import { PrismaService, type PrismaExecutor } from '../../database';
 import type { Prisma } from '../../generated/prisma/client';
 import { normalizeClientEvent } from './event-normalizer';
 
 export const ANALYTICS_EVENT_RETENTION_DAYS = 90;
+
+/** Properties holding another account's id (the purge strips the same ones). */
+const USER_ID_PROPERTIES = ['targetUserId', 'profileUserId'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ServerEventInput {
   type: AnalyticsEventType;
@@ -101,10 +105,26 @@ export class EventsService {
     );
   }
 
-  /** Idempotent batch insert (primary key = `eventId`). Used by the queue consumer and fallbacks. */
+  /**
+   * Idempotent batch insert (primary key = `eventId`). Used by the queue consumer and fallbacks.
+   *
+   * An event can wait in the queue while its account is purged, so account ids are checked as it is stored
+   * and unlinked the same way the purge unlinks stored events. `FOR KEY SHARE` makes a concurrent purge
+   * (which locks the row `FOR UPDATE`) wait for this insert and then anonymise it with the rest.
+   */
   async persist(events: StoredAnalyticsEvent[]): Promise<number> {
     if (events.length === 0) return 0;
-    const { count } = await this.prisma.analyticsEvent.createMany({
+    const userIds = referencedUserIds(events);
+    if (userIds.length === 0) return this.insert(this.prisma, events);
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM users WHERE id = ANY(${userIds}::uuid[]) AND status <> 'DELETED' FOR KEY SHARE`;
+      return this.insert(tx, unlinkMissingUsers(events, new Set(rows.map((row) => row.id))));
+    });
+  }
+
+  private async insert(db: PrismaExecutor, events: StoredAnalyticsEvent[]): Promise<number> {
+    const { count } = await db.analyticsEvent.createMany({
       data: events.map((event) => ({
         id: event.eventId,
         type: event.type,
@@ -151,6 +171,36 @@ export class EventsService {
       );
     }
   }
+}
+
+/** Every account id the events mention, lower-cased like PostgreSQL returns them. */
+function referencedUserIds(events: StoredAnalyticsEvent[]): string[] {
+  const ids = events.flatMap((event) => [
+    event.userId,
+    ...USER_ID_PROPERTIES.map((key) => event.properties[key]),
+  ]);
+  return [
+    ...new Set(
+      ids
+        .filter((id): id is string => typeof id === 'string' && UUID.test(id))
+        .map((id) => id.toLowerCase()),
+    ),
+  ];
+}
+
+/** Drops ids of accounts outside `live`; the actor's session id goes with their user id. */
+function unlinkMissingUsers(
+  events: StoredAnalyticsEvent[],
+  live: Set<string>,
+): StoredAnalyticsEvent[] {
+  const missing = (id: unknown) =>
+    typeof id === 'string' && UUID.test(id) && !live.has(id.toLowerCase());
+  return events.map((event) => {
+    const properties = { ...event.properties };
+    for (const key of USER_ID_PROPERTIES) if (missing(properties[key])) delete properties[key];
+    const actor = missing(event.userId) ? { userId: null, sessionId: null } : {};
+    return { ...event, ...actor, properties };
+  });
 }
 
 function sanitizeServerProperties(

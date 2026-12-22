@@ -23,6 +23,8 @@ the way it does, and how it evolves. Contract: `packages/shared-contracts/src/an
    allow-listed per type (unknown keys are dropped, strings ≤ 64 chars, numbers bounded), so free text and PII cannot
    be smuggled in. `search_performed` stores only `queryLength`, never the query. Account purge sets `userId` and
    `sessionId` to `NULL` and strips the purged user's id from other users' `follow_*` / `profile_opened` events.
+   Events still queued at purge time get the same treatment when they are stored: ids of accounts that no longer
+   exist are removed, under a row lock that a concurrent purge waits for.
 
 ## 2. Envelope (schema version 1)
 

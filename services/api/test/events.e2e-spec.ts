@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { createLoggedInUser } from './helpers/factories';
+import { QUEUES } from '@nova/shared-contracts';
+import { QueuesService } from '../src/common/queues';
+import { EventsService } from '../src/modules/events/events.service';
+import { AccountPurgeService } from '../src/modules/users/account-purge.service';
+import { createLoggedInUser, createUser } from './helpers/factories';
 import { as, createVideo } from './helpers/b4';
 import { createTestApp, resetDb, type TestApp } from './helpers/test-app';
 
@@ -115,6 +119,85 @@ describe('behavioural events and negative feedback', () => {
       .post('/api/v1/auth/login')
       .send({ identifier: 'a@example.test', password: oversized })
       .expect(400);
+  });
+
+  it('stores events still queued at an account purge without the purged account', async () => {
+    const leaving = await createLoggedInUser(ctx);
+    const other = await createLoggedInUser(ctx);
+    const event = (properties: Record<string, unknown>) => ({
+      eventId: randomUUID(),
+      type: 'profile_opened',
+      schemaVersion: 1,
+      occurredAt: new Date().toISOString(),
+      sessionId: 'sess-queued',
+      properties,
+    });
+    const mine = event({ surface: 'search' });
+    const aboutThem = event({ profileUserId: leaving.user.id });
+    const queue = ctx.get<QueuesService>(QueuesService).queue(QUEUES.ANALYTICS_EVENTS);
+
+    await queue.pause();
+    try {
+      await as(ctx, leaving)
+        .post('/events', { platform: 'ios', events: [mine] })
+        .expect(202);
+      await as(ctx, other)
+        .post('/events', { platform: 'ios', events: [aboutThem] })
+        .expect(202);
+      await ctx
+        .get<AccountPurgeService>(AccountPurgeService)
+        .purge(leaving.user.id, { force: true });
+    } finally {
+      await queue.resume();
+    }
+
+    const stored = (id: string) =>
+      waitFor(() => ctx.prisma.analyticsEvent.findUnique({ where: { id } }));
+    expect(await stored(mine.eventId)).toMatchObject({ userId: null, sessionId: null });
+    expect(await stored(aboutThem.eventId)).toMatchObject({
+      userId: other.user.id,
+      properties: {},
+    });
+  });
+
+  it('waits for a purge that is still committing before storing the account id', async () => {
+    const { user } = await createUser(ctx);
+    let commit!: () => void;
+    let locked!: () => void;
+    const held = new Promise<void>((resolve) => (commit = resolve));
+    const rowLocked = new Promise<void>((resolve) => (locked = resolve));
+    const purge = ctx.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+      await tx.user.delete({ where: { id: user.id } });
+      locked();
+      await held;
+    });
+    await rowLocked;
+
+    const eventId = randomUUID();
+    const now = new Date().toISOString();
+    const insert = ctx.get<EventsService>(EventsService).persist([
+      {
+        eventId,
+        type: 'video_impression',
+        schemaVersion: 1,
+        userId: user.id,
+        sessionId: 'sess-race',
+        videoId: null,
+        platform: 'ios',
+        appVersion: null,
+        occurredAt: now,
+        receivedAt: now,
+        properties: {},
+      },
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    commit();
+    await Promise.all([purge, insert]);
+
+    expect(
+      await ctx.prisma.analyticsEvent.findUniqueOrThrow({ where: { id: eventId } }),
+    ).toMatchObject({ userId: null, sessionId: null });
   });
 
   it('records server-side engagement events after the write commits', async () => {
