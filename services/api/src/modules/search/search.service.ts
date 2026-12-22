@@ -146,14 +146,15 @@ export class SearchService {
     candidates: Ranked<Row>[],
     query: Pick<SearchQueryDto, 'cursor' | 'limit' | 'sort'>,
   ): { rows: Row[]; nextCursor: string | null } {
-    const compare: Record<SearchSort, (a: Ranked<Row>, b: Ranked<Row>) => number> = {
-      relevance: (a, b) => b.score - a.score,
-      popular: (a, b) => b.popularity - a.popularity || b.score - a.score,
-      recent: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-    };
+    const relevance = (a: Ranked<Row>, b: Ranked<Row>) => b.score - a.score;
+    const compare = new Map<SearchSort, (a: Ranked<Row>, b: Ranked<Row>) => number>([
+      ['relevance', relevance],
+      ['popular', (a, b) => b.popularity - a.popularity || b.score - a.score],
+      ['recent', (a, b) => b.createdAt.getTime() - a.createdAt.getTime()],
+    ]);
+    const byKey = compare.get(query.sort ?? 'relevance') ?? relevance;
     const sorted = [...candidates].sort(
-      (a, b) =>
-        compare[query.sort ?? 'relevance'](a, b) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+      (a, b) => byKey(a, b) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
     );
     const offset = decodeOffset(query.cursor);
     const limit = query.limit;

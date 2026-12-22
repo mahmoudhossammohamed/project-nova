@@ -17,13 +17,14 @@ import type {
 } from './dto/admin-users.dto';
 import type { UserRole } from '../../generated/prisma/client';
 
-const USER_SORTS: Record<string, (dir: 'asc' | 'desc') => Prisma.UserOrderByWithRelationInput> = {
-  createdAt: (d) => ({ createdAt: d }),
-  lastActiveAt: (d) => ({ lastActiveAt: { sort: d, nulls: 'last' } }),
-  followersCount: (d) => ({ profile: { followersCount: d } }),
-  videosCount: (d) => ({ profile: { videosCount: d } }),
-  username: (d) => ({ username: d }),
-};
+const USER_SORTS = new Map<string, (dir: 'asc' | 'desc') => Prisma.UserOrderByWithRelationInput>([
+  ['createdAt', (d) => ({ createdAt: d })],
+  ['lastActiveAt', (d) => ({ lastActiveAt: { sort: d, nulls: 'last' } })],
+  ['followersCount', (d) => ({ profile: { followersCount: d } })],
+  ['videosCount', (d) => ({ profile: { videosCount: d } })],
+  ['username', (d) => ({ username: d })],
+]);
+const byCreatedAt = (d: 'asc' | 'desc'): Prisma.UserOrderByWithRelationInput => ({ createdAt: d });
 
 const rowSelect = {
   id: true,
@@ -90,7 +91,7 @@ export class AdminUsersService {
     };
     const { skip, take, page, pageSize } = adminPageArgs(query);
     const dir = query.order ?? 'desc';
-    const sort = USER_SORTS[query.sort ?? 'createdAt'] ?? USER_SORTS.createdAt;
+    const sort = USER_SORTS.get(query.sort ?? 'createdAt') ?? byCreatedAt;
     const [rows, total] = await Promise.all([
       this.prisma.user.findMany({
         where,

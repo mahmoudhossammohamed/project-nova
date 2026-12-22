@@ -4,7 +4,9 @@
 // Used by .github/workflows/codeql.yml when SARIF cannot be uploaded (private repository without GHAS).
 // Reviewed false positives are listed in .github/codeql/dismissed-alerts.json (the equivalent of
 // dismissing an alert in the code scanning UI): each entry needs a rule, an exact path and a reason.
-// Dismissed results are still printed, and a dismissal that no longer matches anything fails the gate.
+// Dismissed results are still printed, and a dismissal that no longer matches anything fails the gate
+// on full analyses (push / schedule). Pull-request analyses are diff-informed and only report alerts in
+// changed code, so there an unmatched dismissal is only a warning.
 // Usage: node scripts/codeql-gate.mjs <directory-with-sarif-files> [dismissals-json]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +30,9 @@ for (const d of dismissals) {
 
 const files = readdirSync(dir).filter((f) => f.endsWith('.sarif'));
 if (files.length === 0) {
-  console.error(`::error::No SARIF files found in ${dir}; the CodeQL analysis did not produce results.`);
+  console.error(
+    `::error::No SARIF files found in ${dir}; the CodeQL analysis did not produce results.`,
+  );
   process.exit(1);
 }
 
@@ -58,7 +62,9 @@ for (const file of files) {
           line: loc?.region?.startLine,
           message: result.message?.text,
         };
-        const dismissal = dismissals.find((d) => d.rule === finding.rule && d.path === finding.file);
+        const dismissal = dismissals.find(
+          (d) => d.rule === finding.rule && d.path === finding.file,
+        );
         if (dismissal) {
           dismissal.used = true;
           dismissed.push({ ...finding, reason: dismissal.reason });
@@ -71,6 +77,7 @@ for (const file of files) {
 }
 
 const stale = dismissals.filter((d) => !d.used);
+const partialAnalysis = process.env.GITHUB_EVENT_NAME === 'pull_request';
 console.log(
   `CodeQL results: ${total} total, ${blocking.length} blocking, ${dismissed.length} dismissed as reviewed false positives.`,
 );
@@ -79,11 +86,11 @@ for (const d of dismissed) {
 }
 for (const d of stale) {
   console.log(
-    `::error file=${dismissalsFile}::Dismissal for [${d.rule}] in ${d.path} matches no finding; remove it.`,
+    `::${partialAnalysis ? 'warning' : 'error'} file=${dismissalsFile}::Dismissal for [${d.rule}] in ${d.path} matches no finding${partialAnalysis ? ' in this diff-informed pull request analysis' : '; remove it'}.`,
   );
 }
 for (const b of blocking) {
   const sev = b.severity === null ? b.level : `security-severity ${b.severity}`;
   console.log(`::error file=${b.file},line=${b.line ?? 1}::[${b.rule}] (${sev}) ${b.message}`);
 }
-process.exit(blocking.length > 0 || stale.length > 0 ? 1 : 0);
+process.exit(blocking.length > 0 || (stale.length > 0 && !partialAnalysis) ? 1 : 0);
