@@ -170,10 +170,9 @@ export class MeService {
   /** Partial update; `notificationPrefs` is merged per group / channel over the stored values. */
   async updateSettings(userId: string, dto: UpdateSettingsDto): Promise<SettingsViewDto> {
     const { notificationPrefs, ...scalars } = dto;
-    const data: Prisma.UserSettingsUncheckedUpdateInput = {};
-    for (const [key, value] of Object.entries(scalars)) {
-      if (value !== undefined) (data as Record<string, unknown>)[key] = value;
-    }
+    const data: Prisma.UserSettingsUncheckedUpdateInput = Object.fromEntries(
+      Object.entries(scalars).filter(([, value]) => value !== undefined),
+    );
     const existing = await this.prisma.userSettings.findUnique({
       where: { userId },
       select: { notificationPrefs: true },

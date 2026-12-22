@@ -1,6 +1,6 @@
 # PROJECT_NOVA – mobile app (`apps/mobile`)
 
-Flutter (Dart 3.11 / Flutter 3.41) client for Android and iOS: networking, auth, design system, theming, i18n/RTL,
+Flutter (Dart 3.14 / Flutter 3.50) client for Android and iOS: networking, auth, design system, theming, i18n/RTL,
 routing and test tooling, plus the feature modules under `lib/features/` (video feed, create/upload, discovery,
 search, profiles, comments, chat, stories, projects, notifications, push, settings, onboarding, analytics).
 

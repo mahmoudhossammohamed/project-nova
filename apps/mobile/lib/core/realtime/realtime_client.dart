@@ -196,19 +196,16 @@ class SocketRealtimeClient implements RealtimeClient {
   /// Creates the client.
   SocketRealtimeClient({
     required this.url,
-    required RealtimeSocketFactory socketFactory,
-    required AccessTokenReader readToken,
-    required AccessTokenRefresher refreshToken,
+    required this._socketFactory,
+    required this._readToken,
+    required this._refreshToken,
     this.backoff = const BackoffPolicy(jitter: 0.2),
     this.ackTimeout = const Duration(seconds: 10),
     this.refreshMargin = const Duration(seconds: 30),
     this.maxAuthRetries = 2,
     DateTime Function()? now,
     Random? random,
-  }) : _socketFactory = socketFactory,
-       _readToken = readToken,
-       _refreshToken = refreshToken,
-       _now = now ?? DateTime.now,
+  }) : _now = now ?? DateTime.now,
        _random = random ?? Random();
 
   /// Server root (the `/realtime` namespace is appended).

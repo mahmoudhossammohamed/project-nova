@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:nova_app/core/network/api_client.dart';
 import 'package:nova_app/core/network/network_providers.dart';
 

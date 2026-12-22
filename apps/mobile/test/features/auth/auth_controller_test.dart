@@ -161,6 +161,7 @@ void main() {
           ..onJson('DELETE', '/me/devices/tok%2F1', 204)
           ..onJson('POST', '/auth/logout', 204);
         final container = ProviderContainer(
+          retry: (_, _) => null,
           overrides: [
             ...h.overrides,
             pushServiceProvider.overrideWithValue(_FakePush('tok/1')),

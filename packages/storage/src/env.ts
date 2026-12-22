@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { StorageConfigError } from './errors';
+import { trimTrailingSlash } from './keys';
 import type { StorageConfig } from './types';
 
 /** Dev-only default signing secret; `storageConfigFromEnv` refuses it when `NODE_ENV=production`. */
@@ -37,7 +38,7 @@ function validateUrl(raw: string | undefined, name: string, issues: string[]): s
   try {
     const url = new URL(raw.trim());
     if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('protocol');
-    return raw.trim().replace(/\/+$/, '');
+    return trimTrailingSlash(raw.trim());
   } catch {
     issues.push(`${name} must be an absolute http(s) URL (got "${raw}")`);
     return undefined;

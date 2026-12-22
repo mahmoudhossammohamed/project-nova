@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nova_app/core/config/app_config.dart';
 import 'package:nova_app/core/errors/api_error_codes.dart';
@@ -67,6 +68,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     container = ProviderContainer(
+      retry: (_, _) => null,
       overrides: [
         sharedPreferencesProvider.overrideWithValue(
           await SharedPreferences.getInstance(),
@@ -476,6 +478,7 @@ class _Session {
   static Future<_Session> start(String stamp, String tag) async {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(
+      retry: (_, _) => null,
       overrides: [
         sharedPreferencesProvider.overrideWithValue(
           await SharedPreferences.getInstance(),

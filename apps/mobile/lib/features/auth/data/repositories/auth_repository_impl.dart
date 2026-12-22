@@ -10,11 +10,7 @@ import 'package:nova_app/shared/models/reauth.dart';
 /// [AuthRepository] over the REST API; persists tokens through [TokenManager].
 class AuthRepositoryImpl implements AuthRepository {
   /// Creates the repository.
-  AuthRepositoryImpl({
-    required AuthRemoteDataSource remote,
-    required TokenManager tokens,
-  }) : _remote = remote,
-       _tokens = tokens;
+  AuthRepositoryImpl({required this._remote, required this._tokens});
 
   final AuthRemoteDataSource _remote;
   final TokenManager _tokens;
