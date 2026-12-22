@@ -23,6 +23,7 @@ VideoView videoFixture(
   bool allowComments = true,
   bool published = true,
   String? processingStatus,
+  String? thumbnailUrl,
 }) => VideoView(
   id: id,
   author: UserSummary(
@@ -33,9 +34,10 @@ VideoView videoFixture(
   caption: caption,
   hashtags: const ['nova'],
   allowComments: allowComments,
-  playback: const VideoPlayback(
+  playback: VideoPlayback(
     hlsUrl: 'https://cdn.test/v.m3u8',
     mp4Url: 'https://cdn.test/v.mp4',
+    thumbnailUrl: thumbnailUrl,
     durationMs: 12000,
     aspectRatio: 0.5625,
   ),

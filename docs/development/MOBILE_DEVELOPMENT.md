@@ -382,7 +382,9 @@ current video initialises right away (neighbours wait until it is ready/failed) 
 first, MP4 is the fallback on the same `PooledPlayer`. The pager pauses on app background, when `TickerMode` is off
 (inactive shell branch) and when `/` is not the top route; mute is persisted (`AppPreferences.feedMuted`). Views are
 reported once per viewing (`ViewTracker`: ≥ 1 s, `completed` at 90 % or after a loop). Portrait video fills, landscape
-is letterboxed (`FullScreenVideoFrame`); no stretching. Like/save/follow are optimistic with rollback; a repeated tap
+is letterboxed (`FullScreenVideoFrame`); no stretching. The poster stays until the player paints its first frame
+(position past zero), then the video crossfades in; the spinner appears only after 400 ms of buffering. Like/save/follow
+are optimistic with rollback; a repeated tap
 while a request is in flight is ignored; follow flips every loaded video of that creator. Share uses `share_plus` with
 the `shareUrl` from `POST /videos/:id/share` (sent with `channel: 'system'`).
 

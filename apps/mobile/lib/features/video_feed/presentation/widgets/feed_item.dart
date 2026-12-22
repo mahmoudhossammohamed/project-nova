@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
@@ -109,14 +111,7 @@ class FeedItem extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (p == null)
-            _Surface(video: video, snapshot: PlayerSnapshot.idle, player: null)
-          else
-            ListenableBuilder(
-              listenable: p,
-              builder: (context, _) =>
-                  _Surface(video: video, snapshot: p.value, player: p),
-            ),
+          _Surface(video: video, player: p),
           Positioned.fill(
             child: Semantics(
               button: true,
@@ -154,12 +149,7 @@ class FeedItem extends StatelessWidget {
                 ),
               ),
             ),
-          if (p != null)
-            ListenableBuilder(
-              listenable: p,
-              builder: (context, _) =>
-                  _StatusLayer(snapshot: p.value, onRetry: actions.onRetry),
-            ),
+          if (p != null) _StatusLayer(player: p, onRetry: actions.onRetry),
           PositionedDirectional(
             top: topInset,
             end: NovaSpacing.sm,
@@ -217,44 +207,186 @@ class FeedItem extends StatelessWidget {
   }
 }
 
-class _Surface extends StatelessWidget {
-  const _Surface({
-    required this.video,
-    required this.snapshot,
-    required this.player,
-  });
+/// What the picture needs from a player: whether the video can be built,
+/// whether its first frame is painted, and its aspect ratio.
+typedef _Frame = ({bool ready, bool painted, double? aspect});
+
+/// Poster underneath, video on top. The poster stays until the player has
+/// painted its first frame, then the video crossfades in over it, so there is
+/// never a black flash, and the poster never resizes.
+class _Surface extends StatefulWidget {
+  const _Surface({required this.video, required this.player});
 
   final VideoView video;
-  final PlayerSnapshot snapshot;
   final PooledPlayer? player;
 
   @override
+  State<_Surface> createState() => _SurfaceState();
+}
+
+class _SurfaceState extends State<_Surface> {
+  late _Frame _frame = _read(painted: false);
+
+  /// The crossfade is over, so the hidden poster can go.
+  bool _revealed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.player?.addListener(_onPlayer);
+  }
+
+  @override
+  void didUpdateWidget(_Surface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.player, widget.player)) return;
+    oldWidget.player?.removeListener(_onPlayer);
+    widget.player?.addListener(_onPlayer);
+    _frame = _read(painted: false);
+    _revealed = false;
+  }
+
+  @override
+  void dispose() {
+    widget.player?.removeListener(_onPlayer);
+    super.dispose();
+  }
+
+  /// A frame is painted once playback moves past the start; it stays painted
+  /// (loops, seeks) until the player is reset or fails.
+  _Frame _read({required bool painted}) {
+    final value = widget.player?.value ?? PlayerSnapshot.idle;
+    final ready = value.isInitialized && !value.hasError;
+    return (
+      ready: ready,
+      painted: ready && (painted || value.position > Duration.zero),
+      aspect: value.aspectRatio,
+    );
+  }
+
+  /// Rebuilds only when the picture changes, not on every position tick.
+  void _onPlayer() {
+    final next = _read(painted: _frame.painted);
+    if (next == _frame) return;
+    setState(() {
+      _frame = next;
+      if (!next.painted) _revealed = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final aspect =
-        snapshot.aspectRatio ?? video.playback.resolvedAspectRatio ?? 9 / 16;
-    final thumb = video.playback.thumbnailUrl;
-    return FullScreenVideoFrame(
-      aspectRatio: aspect,
-      video: snapshot.isInitialized && player != null
-          ? player!.buildSurface()
-          : thumb == null
-          ? const SizedBox.shrink()
-          : NovaNetworkImage(url: thumb),
+    final player = widget.player;
+    final playback = widget.video.playback;
+    final posterAspect = playback.resolvedAspectRatio ?? 9 / 16;
+    final thumb = playback.thumbnailUrl;
+    // See NovaNetworkImage: a zero-length animation must not use onEnd.
+    final instant = MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_revealed || (instant && _frame.painted) || thumb == null)
+          const SizedBox.shrink()
+        else
+          FullScreenVideoFrame(
+            aspectRatio: posterAspect,
+            // Loading or missing: the black frame is calmer than a skeleton.
+            video: NovaNetworkImage(
+              url: thumb,
+              placeholder: (_) => const SizedBox.shrink(),
+              fallback: (_) => const SizedBox.shrink(),
+            ),
+          ),
+        if (player != null && _frame.ready)
+          TweenAnimationBuilder<double>(
+            key: const ValueKey('feed-video'),
+            tween: Tween(begin: 0, end: _frame.painted ? 1 : 0),
+            duration: instant ? Duration.zero : NovaMotion.normal,
+            curve: NovaMotion.standard,
+            onEnd: instant
+                ? null
+                : () => setState(() => _revealed = _frame.painted),
+            builder: (context, opacity, child) =>
+                Opacity(opacity: opacity, child: child),
+            child: FullScreenVideoFrame(
+              aspectRatio: _frame.aspect ?? posterAspect,
+              video: player.buildSurface(),
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _StatusLayer extends StatelessWidget {
-  const _StatusLayer({required this.snapshot, required this.onRetry});
+/// Playback errors, and a spinner once buffering lasts long enough to notice.
+class _StatusLayer extends StatefulWidget {
+  const _StatusLayer({required this.player, required this.onRetry});
 
-  final PlayerSnapshot snapshot;
+  final PooledPlayer player;
   final VoidCallback? onRetry;
+
+  @override
+  State<_StatusLayer> createState() => _StatusLayerState();
+}
+
+class _StatusLayerState extends State<_StatusLayer> {
+  /// Short stalls and quick swipes never flash a spinner.
+  static const _spinnerDelay = Duration(milliseconds: 400);
+
+  Timer? _delay;
+  bool _spinner = false;
+  late bool _error = widget.player.value.hasError;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.player.addListener(_onPlayer);
+    _onPlayer();
+  }
+
+  @override
+  void didUpdateWidget(_StatusLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.player, widget.player)) return;
+    oldWidget.player.removeListener(_onPlayer);
+    widget.player.addListener(_onPlayer);
+    _delay?.cancel();
+    _delay = null;
+    _spinner = false;
+    _error = widget.player.value.hasError;
+    _onPlayer();
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    widget.player.removeListener(_onPlayer);
+    super.dispose();
+  }
+
+  void _onPlayer() {
+    final value = widget.player.value;
+    final loading =
+        !value.hasError && (!value.isInitialized || value.isBuffering);
+    if (loading) {
+      _delay ??= Timer(_spinnerDelay, () => setState(() => _spinner = true));
+    } else {
+      _delay?.cancel();
+      _delay = null;
+    }
+    if (value.hasError != _error || (_spinner && !loading)) {
+      setState(() {
+        _error = value.hasError;
+        _spinner = _spinner && loading;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final nova = context.nova;
-    if (snapshot.hasError) {
+    if (_error) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -266,7 +398,7 @@ class _StatusLayer extends StatelessWidget {
             const SizedBox(height: NovaSpacing.sm),
             NovaButton(
               label: l10n.commonRetry,
-              onPressed: onRetry,
+              onPressed: widget.onRetry,
               variant: NovaButtonVariant.secondary,
               size: NovaButtonSize.small,
               expand: false,
@@ -275,8 +407,7 @@ class _StatusLayer extends StatelessWidget {
         ),
       );
     }
-    final loading = !snapshot.isInitialized || snapshot.isBuffering;
-    if (!loading) return const SizedBox.shrink();
+    if (!_spinner) return const SizedBox.shrink();
     return Center(
       child: IgnorePointer(
         child: Semantics(
