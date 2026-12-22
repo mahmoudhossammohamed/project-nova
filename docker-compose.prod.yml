@@ -123,7 +123,7 @@ services:
 
   redis:
     <<: *hardening
-    image: ${REDIS_IMAGE:-redis:7.4-alpine}
+    image: ${REDIS_IMAGE:-redis:8.12-alpine}
     read_only: true
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
