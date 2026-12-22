@@ -18,6 +18,7 @@ class MfaSettingsScreen extends ConsumerWidget {
 
   Future<void> _open(BuildContext context, WidgetRef ref, String route) async {
     await context.push<void>(route);
+    if (!context.mounted) return;
     ref.invalidate(mfaStatusProvider);
   }
 
