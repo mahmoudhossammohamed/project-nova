@@ -60,3 +60,5 @@
 ## 5. Further reading
 
 [`API.md`](API.md) · [`DATABASE.md`](DATABASE.md) · [`DEPLOYMENT.md`](DEPLOYMENT.md) · [`ENVIRONMENT_SETUP.md`](ENVIRONMENT_SETUP.md) · [`TESTING.md`](TESTING.md) · [`STORE_RELEASE.md`](STORE_RELEASE.md) · [`development/DEVELOPMENT_WORKFLOW.md`](development/DEVELOPMENT_WORKFLOW.md)
+
+Scalability and data engineering: [`architecture/DATA_ARCHITECTURE.md`](architecture/DATA_ARCHITECTURE.md) (sources of truth, per-entity retention and deletion) · [`architecture/CACHING.md`](architecture/CACHING.md) · [`architecture/RELIABILITY.md`](architecture/RELIABILITY.md) (failure modes, SLOs) · [`architecture/BENCHMARKS.md`](architecture/BENCHMARKS.md) (load, profiling, failure injection) · [`architecture/CAPACITY_AND_COST.md`](architecture/CAPACITY_AND_COST.md) (unit costs, scenarios, scale-out triggers) · [`architecture/ROADMAP.md`](architecture/ROADMAP.md) · [`architecture/EVENTS.md`](architecture/EVENTS.md) · [`architecture/FEED_RANKING.md`](architecture/FEED_RANKING.md) · [`decisions/`](decisions/README.md)

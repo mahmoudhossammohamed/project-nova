@@ -22,7 +22,7 @@ _Last updated: after Phase 4 (final audit). Detailed, evidence-based status: [`R
 
 | Check                           | Result                                                                                            |
 | ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| API unit tests                  | 182 pass                                                                                          |
+| API unit tests                  | 234 pass (after the scalability programme; was 182)                                               |
 | API e2e (real Postgres + Redis) | 352 pass (3 consecutive full runs green after integration fixes)                                  |
 | Worker (real FFmpeg + Redis)    | 107 pass                                                                                          |
 | Storage                         | 48 pass + S3 integration against SeaweedFS                                                        |
@@ -33,6 +33,19 @@ _Last updated: after Phase 4 (final audit). Detailed, evidence-based status: [`R
 | Dependencies                    | `npm audit --omit=dev`: 0 vulnerabilities                                                         |
 | Secrets                         | `scripts/check-secrets.sh` clean; none in git history                                             |
 | Docker                          | api/worker/admin images build; dev and prod compose boot healthy; restore drill passed            |
+
+## Scalability and data-engineering programme
+
+Follow-up to Phase 4: data architecture, caching, events, feed resilience, analytics, load testing, reliability and
+cost. Start at [`architecture/ROADMAP.md`](architecture/ROADMAP.md), which lists findings, what was done and the
+prioritised next work.
+
+| Area                                                       | Evidence                                                                                                                                                                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Load (mixed, hot-video, spike; 25–40 concurrent users)     | 0 server errors; p50/p95/p99 per operation in [`architecture/BENCHMARKS.md`](architecture/BENCHMARKS.md)                                                                                                               |
+| Redis outage (failure injection)                           | Bootstrap, feeds, detail, likes, comments, views and events keep working; sign-in fails closed with 503 ([ADR 0008](decisions/0008-redis-degradation-policy.md))                                                       |
+| Architecture docs                                          | [`DATA_ARCHITECTURE`](architecture/DATA_ARCHITECTURE.md), [`CACHING`](architecture/CACHING.md), [`RELIABILITY`](architecture/RELIABILITY.md), [`CAPACITY_AND_COST`](architecture/CAPACITY_AND_COST.md), ADRs 0008–0012 |
+| Mobile (adaptive prefetch, batched events, not-interested) | Written with unit tests; **not run locally** because the build machine used for this programme had no Flutter SDK. The CI `mobile` job (`flutter analyze`, `flutter test`) validates it                                |
 
 ## What still needs humans or credentials
 
