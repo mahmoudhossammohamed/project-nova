@@ -5,6 +5,7 @@ import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/features/stories/presentation/widgets/stories_tray.dart';
 import 'package:nova_app/features/stories/stories_providers.dart';
 import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
+import 'package:nova_app/features/video_feed/presentation/widgets/feed_first_load.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_pager.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_tabs.dart';
 import 'package:nova_app/shared/widgets/upload_progress_chip.dart';
@@ -19,8 +20,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kind = ref.watch(selectedFeedProvider);
-    final hasVideo = ref.watch(
-      feedProvider(kind).select((s) => s.items.isNotEmpty),
+    // The pager is dark once videos show, and while its skeleton loads.
+    final onDark = ref.watch(
+      feedProvider(kind)
+          .select((s) => s.items.isNotEmpty || isFeedFirstLoad(s)),
     );
     final topPadding = MediaQuery.paddingOf(context).top;
     const tabsHeight = NovaSizes.minTapTarget;
@@ -30,15 +33,14 @@ class HomeScreen extends ConsumerWidget {
         ref.watch(storiesFeedProvider).value != null;
     final tabsBottom = topPadding + tabsHeight;
     final inset = tabsBottom + (showStories ? StoriesTray.height : 0);
-    final foreground = hasVideo
-        ? context.nova.onVideo
-        : context.colors.onSurface;
+    final foreground = onDark ? context.nova.onVideo : context.colors.onSurface;
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
           FeedPager(key: ValueKey(kind), source: kind, topInset: inset),
+          FeedFirstLoad(source: kind),
           PositionedDirectional(
             top: topPadding,
             start: 0,

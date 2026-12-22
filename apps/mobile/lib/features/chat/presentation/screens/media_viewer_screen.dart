@@ -97,7 +97,7 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
                 ),
               ),
             )
-          : const Center(child: CircularProgressIndicator());
+          : const NovaMediaSkeleton();
     } else {
       body = InteractiveViewer(
         maxScale: 5,

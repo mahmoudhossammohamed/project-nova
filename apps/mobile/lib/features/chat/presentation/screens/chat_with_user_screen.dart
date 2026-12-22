@@ -54,7 +54,7 @@ class _ChatWithUserState extends ConsumerState<ChatWithUserScreen> {
     return Scaffold(
       appBar: AppBar(),
       body: failure == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const NovaChatSkeleton()
           : failure is ForbiddenFailure
           ? EmptyState(
               icon: Icons.block,

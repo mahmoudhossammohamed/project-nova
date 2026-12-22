@@ -206,8 +206,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
                                   ),
                               ],
                             ),
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
+                      loading: () => const NovaSkeletonList(itemCount: 5),
                       error: (e, _) => Center(child: Text(l10n.shareFailed)),
                     )
                   : ListView(

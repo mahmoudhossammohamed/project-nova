@@ -61,7 +61,7 @@ class AnalyticsScreen extends ConsumerWidget {
                 const SizedBox(height: NovaSpacing.lg),
                 AsyncValueView<AnalyticsOverview>(
                   value: overview,
-                  skeleton: const _Loading(),
+                  skeleton: const NovaStatsSkeleton(),
                   onRetry: () => ref.invalidate(analyticsOverviewProvider),
                   data: (o) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,7 +138,10 @@ class AnalyticsScreen extends ConsumerWidget {
                 ),
                 AsyncValueView<List<VideoAnalytics>>(
                   value: videos,
-                  skeleton: const _Loading(),
+                  skeleton: const NovaMediaRowsSkeleton(
+                    rows: 3,
+                    padding: EdgeInsets.zero,
+                  ),
                   onRetry: () => ref.invalidate(analyticsVideosProvider),
                   data: (items) => items.isEmpty
                       ? Padding(
@@ -183,16 +186,6 @@ class AnalyticsScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    height: 120,
-    child: Center(child: CircularProgressIndicator()),
-  );
 }
 
 class _StatCard extends StatelessWidget {

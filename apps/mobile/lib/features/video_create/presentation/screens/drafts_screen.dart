@@ -30,7 +30,7 @@ class DraftsScreen extends ConsumerWidget {
           onRefresh: notifier.refresh,
           onLoadMore: notifier.loadMore,
           onRetry: notifier.retry,
-          skeleton: const NovaSkeletonList(),
+          skeleton: const NovaMediaRowsSkeleton(),
           empty: EmptyState(
             icon: Icons.drafts_outlined,
             title: l10n.draftsEmptyTitle,

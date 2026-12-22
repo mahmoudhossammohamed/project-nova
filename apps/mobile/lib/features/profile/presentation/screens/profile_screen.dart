@@ -50,7 +50,9 @@ class ProfileScreen extends ConsumerWidget {
     if (target == null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.bottomBarProfile)),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const SafeArea(
+          child: MaxContentWidth(child: NovaProfileSkeleton()),
+        ),
       );
     }
     final profile = ref.watch(profileProvider(target));
@@ -82,7 +84,7 @@ class ProfileScreen extends ConsumerWidget {
           child: AsyncValueView<ProfileView>(
             value: profile,
             onRetry: () => ref.invalidate(profileProvider(target)),
-            skeleton: const _ProfileSkeleton(),
+            skeleton: const NovaProfileSkeleton(),
             errorBuilder: (failure) => failure is NotFoundFailure
                 ? EmptyState(
                     icon: Icons.person_off_outlined,
@@ -206,24 +208,6 @@ class _MoreMenu extends ConsumerWidget {
       if (context.mounted) NovaSnack.failure(context, failure);
     }
   }
-}
-
-class _ProfileSkeleton extends StatelessWidget {
-  const _ProfileSkeleton();
-
-  @override
-  Widget build(BuildContext context) => const NovaShimmer(
-    child: Column(
-      children: [
-        NovaSkeleton(height: 150),
-        SizedBox(height: NovaSpacing.xl),
-        Padding(
-          padding: EdgeInsets.all(NovaSpacing.lg),
-          child: NovaSkeletonLines(lines: 4),
-        ),
-      ],
-    ),
-  );
 }
 
 enum _ProfileTab { videos, projects, portfolio, about }

@@ -42,6 +42,7 @@ class ProjectDetailScreen extends ConsumerWidget {
           child: AsyncValueView<ProjectView>(
             value: project,
             onRetry: () => ref.invalidate(projectDetailProvider(projectId)),
+            skeleton: const NovaDetailSkeleton(),
             errorBuilder: (failure) => failure is NotFoundFailure
                 ? EmptyState(
                     icon: Icons.work_off_outlined,

@@ -106,7 +106,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     }
     if (!chat.hasLoaded) {
-      return const Center(child: CircularProgressIndicator());
+      return const NovaChatSkeleton();
     }
     if (chat.messages.isEmpty) {
       return EmptyState(

@@ -256,7 +256,7 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
     if (timeline == null || stories == null) {
       return const Scaffold(
         backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator()),
+        body: NovaStorySkeleton(),
       );
     }
     final story = stories[timeline.index];
@@ -387,7 +387,7 @@ class _StoryViewerState extends ConsumerState<StoryViewerScreen> {
     final video = _video;
     if (story.mediaType == StoryMediaType.video) {
       if (video == null || !video.value.isInitialized) {
-        return const Center(child: CircularProgressIndicator());
+        return const NovaMediaSkeleton();
       }
       return Center(
         child: AspectRatio(

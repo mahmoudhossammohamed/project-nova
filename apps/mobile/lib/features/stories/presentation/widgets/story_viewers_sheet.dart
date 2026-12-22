@@ -33,7 +33,7 @@ class _ViewersSheet extends ConsumerWidget {
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.6,
       child: viewers.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const NovaSkeletonList(itemCount: 4),
         error: (e, _) => Center(child: Text(l10n.storyViewersFailed)),
         data: (list) => list.isEmpty
             ? Center(child: Text(l10n.storyNoViewers))

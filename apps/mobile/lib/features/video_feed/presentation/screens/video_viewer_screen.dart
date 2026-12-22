@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
+import 'package:nova_app/features/video_feed/presentation/widgets/feed_first_load.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_pager.dart';
 import 'package:nova_app/shared/video/feed_source.dart';
 
@@ -36,6 +37,7 @@ class VideoViewerScreen extends ConsumerWidget {
             activePath: AppRoutes.video(videoId),
             initialVideoId: videoId,
           ),
+          FeedFirstLoad(source: source),
           PositionedDirectional(
             top: topPadding,
             start: NovaSpacing.xs,

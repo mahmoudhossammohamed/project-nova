@@ -8,6 +8,7 @@ export 'nova_bottom_bar.dart';
 export 'nova_button.dart';
 export 'nova_card.dart';
 export 'nova_chip.dart';
+export 'nova_content_skeletons.dart';
 export 'nova_feedback.dart';
 export 'nova_logo.dart';
 export 'nova_network_image.dart';

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/features/profile/presentation/screens/profile_screen.dart';
 
 import '../../support/fake_http_adapter.dart';
@@ -54,6 +57,26 @@ Future<TestHarness> open(
 }
 
 void main() {
+  testWidgets('loads with a skeleton shaped like the profile, not a spinner', (
+    tester,
+  ) async {
+    final h = await TestHarness.create(tokens: seededTokens);
+    signedInRoutes(h);
+    final page = Completer<FakeResponse>();
+    h.http.on('GET', '/users/grace', (_) => page.future);
+    await tester.pumpWidget(
+      h.app(child: const ProfileScreen(username: 'grace')),
+    );
+    await tester.pump();
+    expect(find.byType(NovaProfileSkeleton), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    page.complete(FakeResponse.json(200, other(canView: false)));
+    await tester.pumpAndSettle();
+    expect(find.byType(NovaProfileSkeleton), findsNothing);
+    expect(find.text('Grace Hopper'), findsOneWidget);
+  });
+
   testWidgets('own profile shows edit, settings and all four tabs', (
     tester,
   ) async {
