@@ -26,6 +26,7 @@ import type {
   SessionDto,
   UsernameAvailabilityDto,
 } from './dto/auth.dto';
+import { claimUnverifiedAccount } from './claim-unverified-account';
 import { LoginRiskService } from './login-risk.service';
 import { LoginThrottleService } from './login-throttle.service';
 import { MfaService } from './mfa/mfa.service';
@@ -450,19 +451,14 @@ export class AuthService {
 
     const revoked = await this.prisma.$transaction(async (tx) => {
       const consumed = await this.tokens.consume(token, AuthTokenType.PASSWORD_RESET, tx);
-      await tx.user.update({
-        where: { id: consumed.userId },
-        data: { passwordHash },
-      });
-      // Receiving the link proves control of the inbox.
-      await tx.user.updateMany({
-        where: { id: consumed.userId, emailVerifiedAt: null },
-        data: { emailVerifiedAt: new Date() },
-      });
-      await tx.user.updateMany({
-        where: { id: consumed.userId, status: UserStatus.PENDING_VERIFICATION },
-        data: { status: UserStatus.ACTIVE },
-      });
+      if (!(await claimUnverifiedAccount(tx, consumed.userId, user.email, passwordHash))) {
+        const updated = await tx.user.updateMany({
+          where: { id: consumed.userId, email: user.email, status: { not: UserStatus.DELETED } },
+          data: { passwordHash },
+        });
+        if (!updated.count)
+          throw ApiException.badRequest('Invalid reset link', ErrorCode.TOKEN_INVALID);
+      }
       await tx.authToken.deleteMany({
         where: { userId: consumed.userId, type: AuthTokenType.PASSWORD_RESET, usedAt: null },
       });

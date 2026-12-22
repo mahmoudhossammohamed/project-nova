@@ -18,7 +18,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ClientMeta, type RequestMetadata } from '../../common/audit';
-import { CurrentUser, Public, type AuthUser } from '../../common/auth';
+import { CurrentUser, Public, RequireVerifiedEmail, type AuthUser } from '../../common/auth';
 import { ApiException } from '../../common/errors';
 import { RequestLocale, type Locale } from '../../common/http/locale';
 import { ApiErrorResponse } from '../../common/swagger';
@@ -65,6 +65,7 @@ export class AccountSecurityController {
 
   @ThrottlePreset('sensitive')
   @Post('mfa/setup')
+  @RequireVerifiedEmail()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', NO_STORE)
   @ApiOperation({
@@ -80,6 +81,7 @@ export class AccountSecurityController {
   }
 
   @Post('mfa/enable')
+  @RequireVerifiedEmail()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', NO_STORE)
   @ApiOperation({
@@ -136,6 +138,7 @@ export class AccountSecurityController {
 
   @ThrottlePreset('sensitive')
   @Post('phone/request')
+  @RequireVerifiedEmail()
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: 'Send a verification code to a phone number',
@@ -154,6 +157,7 @@ export class AccountSecurityController {
   }
 
   @Post('phone/verify')
+  @RequireVerifiedEmail()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Confirm the phone number with the code from the SMS' })
   @ApiNoContentResponse({ description: 'Phone number verified' })

@@ -39,6 +39,15 @@ describe('Two-factor authentication (e2e)', () => {
   }
 
   describe('enrolment', () => {
+    it.each(['setup', 'enable'])('requires verified email for %s', async (step) => {
+      const me = await createLoggedInUser(ctx, { emailVerified: false });
+      const res = await auth(ctx.http.post(`${API}/auth/mfa/${step}`), me.accessToken)
+        .send(step === 'setup' ? {} : { code: '123456' })
+        .expect(403);
+      expect(res.body.code).toBe(ErrorCode.EMAIL_NOT_VERIFIED);
+      expect(await ctx.prisma.userMfa.count()).toBe(0);
+    });
+
     it('returns an otpauth URI, encrypts the secret at rest and only enforces MFA after confirmation', async () => {
       const me = await createLoggedInUser(ctx, { email: 'ada@example.com' });
       const setup = await auth(ctx.http.post(`${API}/auth/mfa/setup`), me.accessToken).expect(200);

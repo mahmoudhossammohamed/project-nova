@@ -4,7 +4,15 @@ import { timeStep, totpAt } from '../src/common/crypto';
 import { AppConfigService } from '../src/config';
 import { OidcTokenVerifier } from '../src/modules/auth/oauth/oidc-token.verifier';
 import { UserStatus } from '../src/generated/prisma/client';
-import { auth, createLoggedInUser, createUser, DEFAULT_PASSWORD, login } from './helpers/factories';
+import {
+  auth,
+  createLoggedInUser,
+  createUser,
+  DEFAULT_PASSWORD,
+  expectFactorsCleared,
+  login,
+  seedLegacyFactors,
+} from './helpers/factories';
 import { createTestApp, resetDb, type TestApp } from './helpers/test-app';
 
 const API = '/api/v1';
@@ -128,11 +136,13 @@ describe('Social sign-in with OpenID Connect (e2e)', () => {
       });
       const attackerSession = await login(ctx, 'ada@example.com', 'Attacker-pass-1');
       await auth(ctx.http.get(`${API}/me`), attackerSession.accessToken).expect(200);
+      await seedLegacyFactors(ctx, attacker.user.id);
 
       // the real owner signs in with Google
       const res = await google({ idToken: await idToken() }).expect(200);
       expect(res.body.user.id).toBe(attacker.user.id);
       expect(res.body.user.emailVerified).toBe(true);
+      await expectFactorsCleared(ctx, attacker.user.id);
 
       // everything the attacker had stops working
       await ctx.http
