@@ -66,7 +66,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    container = ProviderContainer(
+    container = ProviderContainer(retry: (_, _) => null, 
       overrides: [
         sharedPreferencesProvider.overrideWithValue(
           await SharedPreferences.getInstance(),
@@ -475,7 +475,7 @@ class _Session {
 
   static Future<_Session> start(String stamp, String tag) async {
     SharedPreferences.setMockInitialValues({});
-    final container = ProviderContainer(
+    final container = ProviderContainer(retry: (_, _) => null, 
       overrides: [
         sharedPreferencesProvider.overrideWithValue(
           await SharedPreferences.getInstance(),

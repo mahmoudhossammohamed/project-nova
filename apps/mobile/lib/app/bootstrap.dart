@@ -31,7 +31,7 @@ Future<void> bootstrap({
       final preferences = await SharedPreferences.getInstance();
 
       runApp(
-        ProviderScope(
+        ProviderScope(retry: (_, _) => null, 
           overrides: [
             sharedPreferencesProvider.overrideWithValue(preferences),
             crashReporterProvider.overrideWithValue(crashReporter),

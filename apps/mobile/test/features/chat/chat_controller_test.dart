@@ -44,7 +44,7 @@ void main() {
   late int idCounter;
 
   ProviderContainer make() {
-    final c = ProviderContainer(
+    final c = ProviderContainer(retry: (_, _) => null, 
       overrides: [
         ...h.overrides,
         realtimeClientProvider.overrideWithValue(rt),

@@ -62,7 +62,7 @@ class ProfileScreen extends ConsumerWidget {
             IconButton(
               tooltip: l10n.profileShare,
               icon: const Icon(Icons.ios_share_rounded),
-              onPressed: profile.valueOrNull == null
+              onPressed: profile.value == null
                   ? null
                   : () => _share(context, ref, profile.requireValue),
             ),
@@ -72,7 +72,7 @@ class ProfileScreen extends ConsumerWidget {
               onPressed: () => context.push(AppRoutes.settings),
             ),
           ] else
-            ?profile.valueOrNull == null
+            ?profile.value == null
                 ? null
                 : _MoreMenu(profile: profile.requireValue),
         ],

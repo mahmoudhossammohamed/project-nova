@@ -97,7 +97,7 @@ class CategoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final categories = ref.watch(categoriesProvider).valueOrNull;
+    final categories = ref.watch(categoriesProvider).value;
     final name = categories
         ?.where((c) => c.slug == slug)
         .map((c) => c.name)
@@ -122,7 +122,7 @@ class HashtagScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final info = ref.watch(hashtagProvider(tag)).valueOrNull;
+    final info = ref.watch(hashtagProvider(tag)).value;
     return VideoGridScreen(
       title: '#$tag',
       endpoint: DiscoverEndpoints.hashtag(tag),

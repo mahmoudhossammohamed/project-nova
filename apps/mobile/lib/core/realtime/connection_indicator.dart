@@ -16,8 +16,8 @@ class RealtimeConnectionIndicator extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
-    final state = ref.watch(realtimeConnectionProvider).valueOrNull;
+    final online = ref.watch(isOnlineProvider).value ?? true;
+    final state = ref.watch(realtimeConnectionProvider).value;
     return RealtimeConnectionIndicatorView(
       visible: online && (state?.isConnecting ?? false),
     );
@@ -68,5 +68,5 @@ class RealtimeConnectionIndicatorView extends StatelessWidget {
 
 /// Convenience: the status of the realtime client as a plain value.
 RealtimeStatus realtimeStatusOf(WidgetRef ref) =>
-    ref.watch(realtimeConnectionProvider).valueOrNull?.status ??
+    ref.watch(realtimeConnectionProvider).value?.status ??
     RealtimeStatus.disconnected;

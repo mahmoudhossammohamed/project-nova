@@ -63,7 +63,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final detail = ref.watch(conversationDetailProvider(id));
     final chat = ref.watch(chatControllerProvider(id));
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
-    final partner = detail.valueOrNull?.participant;
+    final partner = detail.value?.participant;
     final blocked =
         chat.sendBlocked ??
         (detail.error is ForbiddenFailure
@@ -490,11 +490,11 @@ class _ComposerState extends ConsumerState<_Composer> {
     final partnerName =
         ref
             .watch(conversationDetailProvider(widget.conversationId))
-            .valueOrNull
+            .value
             ?.participant
             .displayName ??
         '';
-    final offline = !(ref.watch(isOnlineProvider).valueOrNull ?? true);
+    final offline = !(ref.watch(isOnlineProvider).value ?? true);
     return Material(
       color: context.colors.surface,
       elevation: 2,

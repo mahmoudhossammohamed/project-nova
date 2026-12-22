@@ -57,7 +57,7 @@ void main() {
         useSize(tester);
         final h = await TestHarness.create(preferences: preferences);
         await tester.pumpWidget(
-          ProviderScope(overrides: h.overrides, child: const NovaApp()),
+          ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
         );
         await settle(tester);
         expect(find.byType(LoginScreen), findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
         );
         signedInRoutes(h);
         await tester.pumpWidget(
-          ProviderScope(overrides: h.overrides, child: const NovaApp()),
+          ProviderScope(retry: (_, _) => null, overrides: h.overrides, child: const NovaApp()),
         );
         await settle(tester);
         await expectAccessible(tester, checkContrast: locale == 'en');

@@ -95,7 +95,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.41.x
+          flutter-version: 3.50.x
           cache: true
       - name: Dependencies and code generation (freezed, riverpod, l10n)
         run: tool/bootstrap.sh

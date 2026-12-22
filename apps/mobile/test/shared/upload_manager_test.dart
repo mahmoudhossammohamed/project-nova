@@ -39,7 +39,7 @@ void main() {
     );
     storage = StorageAdapter([const PutOutcome.ok()]);
     final h = await TestHarness.create();
-    container = ProviderContainer(
+    container = ProviderContainer(retry: (_, _) => null, 
       overrides: [
         ...h.overrides,
         videoRepositoryProvider.overrideWithValue(repo),

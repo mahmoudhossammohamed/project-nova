@@ -27,7 +27,7 @@ class HomeScreen extends ConsumerWidget {
     // The stories row (flag-gated, self-hiding) sits between tabs and video.
     final showStories =
         ref.watch(storiesEnabledProvider) &&
-        ref.watch(storiesFeedProvider).valueOrNull != null;
+        ref.watch(storiesFeedProvider).value != null;
     final tabsBottom = topPadding + tabsHeight;
     final inset = tabsBottom + (showStories ? StoriesTray.height : 0);
     final foreground = hasVideo

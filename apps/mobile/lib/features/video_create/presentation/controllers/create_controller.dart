@@ -12,13 +12,13 @@ import 'package:nova_app/shared/models/video_view.dart';
 import 'package:nova_app/shared/video/video_repository.dart';
 
 /// Editing state of the create flow.
-class CreateFormNotifier extends AutoDisposeNotifier<CreateFormState> {
+class CreateFormNotifier extends Notifier<CreateFormState> {
   @override
   CreateFormState build() => const CreateFormState();
 
   /// Server limits (defaults until `GET /config` answers).
   RuntimeLimits get limits =>
-      ref.read(runtimeConfigProvider).valueOrNull?.limits ??
+      ref.read(runtimeConfigProvider).value?.limits ??
       const RuntimeLimits();
 
   /// Longest allowed clip.
@@ -89,7 +89,7 @@ final draftVideoProvider = FutureProvider.autoDispose.family<VideoView, String>(
 );
 
 /// `GET /me/drafts` pager.
-class DraftsNotifier extends AutoDisposeNotifier<PagedState<VideoView>>
+class DraftsNotifier extends Notifier<PagedState<VideoView>>
     with PagedLoaderMixin<VideoView> {
   @override
   PagedState<VideoView> build() => initPaging(ref);

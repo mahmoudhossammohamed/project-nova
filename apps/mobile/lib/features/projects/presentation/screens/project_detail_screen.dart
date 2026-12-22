@@ -31,7 +31,7 @@ class ProjectDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final project = ref.watch(projectDetailProvider(projectId));
-    final data = project.valueOrNull;
+    final data = project.value;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.projectTitle),

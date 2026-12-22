@@ -110,7 +110,7 @@ class SearchState {
 /// Drives the search field: debounced autocomplete, submit, tabs, filters.
 ///
 /// Out-of-order autocomplete responses are ignored (a later keystroke wins).
-class SearchController extends AutoDisposeNotifier<SearchState> {
+class SearchController extends Notifier<SearchState> {
   Timer? _debounce;
   int _generation = 0;
 
@@ -196,10 +196,13 @@ final searchOverviewProvider = FutureProvider.autoDispose
 
 /// Paginated results of one specific type.
 class SearchResultsNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<Object>, SearchRequest>
+    extends Notifier<PagedState<Object>>
     with PagedLoaderMixin<Object> {
+  SearchResultsNotifier(this.arg);
+  final SearchRequest arg;
+
   @override
-  PagedState<Object> build(SearchRequest arg) => initPaging(ref);
+  PagedState<Object> build() => initPaging(ref);
 
   @override
   Future<CursorPage<Object>> fetchPage(String? cursor) => ref
@@ -230,7 +233,7 @@ final trendingSearchesProvider = FutureProvider.autoDispose<TrendingSearches>(
 
 /// The signed-in user's search history (empty for guests).
 class SearchHistoryNotifier
-    extends AutoDisposeAsyncNotifier<List<SearchHistoryEntry>> {
+    extends AsyncNotifier<List<SearchHistoryEntry>> {
   @override
   Future<List<SearchHistoryEntry>> build() async {
     if (ref.watch(currentUserProvider) == null) return const [];
@@ -239,7 +242,7 @@ class SearchHistoryNotifier
 
   /// Removes one entry; restores the list when the request fails.
   Future<void> remove(String id) async {
-    final before = state.valueOrNull ?? const [];
+    final before = state.value ?? const [];
     state = AsyncData([
       for (final entry in before)
         if (entry.id != id) entry,
@@ -254,7 +257,7 @@ class SearchHistoryNotifier
 
   /// Removes everything; restores the list when the request fails.
   Future<void> clear() async {
-    final before = state.valueOrNull ?? const [];
+    final before = state.value ?? const [];
     state = const AsyncData([]);
     try {
       await ref.read(searchRepositoryProvider).clearHistory();

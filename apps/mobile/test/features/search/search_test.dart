@@ -19,7 +19,7 @@ void main() {
         'users': <Object?>[],
         'hashtags': <Object?>[],
       });
-      final c = ProviderContainer(
+      final c = ProviderContainer(retry: (_, _) => null, 
         overrides: [
           ...h.overrides,
           searchDebounceProvider.overrideWithValue(

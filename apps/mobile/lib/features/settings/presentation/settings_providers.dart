@@ -61,14 +61,14 @@ final settingsProvider = NotifierProvider<SettingsNotifier, SettingsView>(
 
 /// Notification preferences with optimistic toggles.
 class NotificationPrefsNotifier
-    extends AutoDisposeAsyncNotifier<NotificationPrefs> {
+    extends AsyncNotifier<NotificationPrefs> {
   @override
   Future<NotificationPrefs> build() =>
       ref.watch(settingsRepositoryProvider).notificationPrefs();
 
   /// Sets one channel of [group]; reverts and rethrows on failure.
   Future<void> setChannel(String group, {bool? inApp, bool? push}) async {
-    final before = state.valueOrNull;
+    final before = state.value;
     if (before == null) return;
     final next = before.withGroup(
       group,
@@ -96,14 +96,14 @@ final notificationPrefsProvider =
     >(NotificationPrefsNotifier.new);
 
 /// Active sessions with optimistic revoke.
-class SessionsNotifier extends AutoDisposeAsyncNotifier<List<SessionView>> {
+class SessionsNotifier extends AsyncNotifier<List<SessionView>> {
   @override
   Future<List<SessionView>> build() =>
       ref.watch(settingsRepositoryProvider).sessions();
 
   /// Revokes [session]; restores the list on failure.
   Future<void> revoke(SessionView session) async {
-    final before = state.valueOrNull ?? const <SessionView>[];
+    final before = state.value ?? const <SessionView>[];
     state = AsyncData([
       for (final s in before)
         if (s.id != session.id) s,

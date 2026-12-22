@@ -52,10 +52,13 @@ Future<CursorPage<VideoView>> fetchVideoPage(
 /// Paged list of `VideoView`s behind any [PagedEndpoint]
 /// (category/hashtag/trending/profile/saved/liked/drafts grids).
 class PagedVideosNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<VideoView>, PagedEndpoint>
+    extends Notifier<PagedState<VideoView>>
     with PagedLoaderMixin<VideoView> {
+  PagedVideosNotifier(this.arg);
+  final PagedEndpoint arg;
+
   @override
-  PagedState<VideoView> build(PagedEndpoint arg) => initPaging(ref);
+  PagedState<VideoView> build() => initPaging(ref);
 
   @override
   Future<CursorPage<VideoView>> fetchPage(String? cursor) =>
@@ -74,10 +77,13 @@ final pagedVideosProvider = NotifierProvider.autoDispose
 /// Paged list of `UserSummary`s behind any [PagedEndpoint]
 /// (followers, following, popular creators, suggested users, blocks).
 class PagedUsersNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<UserSummary>, PagedEndpoint>
+    extends Notifier<PagedState<UserSummary>>
     with PagedLoaderMixin<UserSummary> {
+  PagedUsersNotifier(this.arg);
+  final PagedEndpoint arg;
+
   @override
-  PagedState<UserSummary> build(PagedEndpoint arg) => initPaging(ref);
+  PagedState<UserSummary> build() => initPaging(ref);
 
   @override
   Future<CursorPage<UserSummary>> fetchPage(String? cursor) async {
@@ -106,10 +112,13 @@ final pagedUsersProvider = NotifierProvider.autoDispose
 
 /// Paged list of `ProjectView`s behind any [PagedEndpoint].
 class PagedProjectsNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<ProjectView>, PagedEndpoint>
+    extends Notifier<PagedState<ProjectView>>
     with PagedLoaderMixin<ProjectView> {
+  PagedProjectsNotifier(this.arg);
+  final PagedEndpoint arg;
+
   @override
-  PagedState<ProjectView> build(PagedEndpoint arg) => initPaging(ref);
+  PagedState<ProjectView> build() => initPaging(ref);
 
   @override
   Future<CursorPage<ProjectView>> fetchPage(String? cursor) async {

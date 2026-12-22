@@ -16,7 +16,7 @@ class PushPermissionBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final permission = ref.watch(_pushPermissionProvider).valueOrNull;
+    final permission = ref.watch(_pushPermissionProvider).value;
     if (permission != PushPermission.notDetermined) {
       return const SizedBox.shrink();
     }

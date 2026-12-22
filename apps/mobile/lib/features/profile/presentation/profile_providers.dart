@@ -55,7 +55,7 @@ abstract final class ProfileEndpoints {
 
 /// Incoming follow requests with optimistic accept/reject.
 class FollowRequestsNotifier
-    extends AutoDisposeNotifier<PagedState<FollowRequestView>>
+    extends Notifier<PagedState<FollowRequestView>>
     with PagedLoaderMixin<FollowRequestView> {
   @override
   PagedState<FollowRequestView> build() => initPaging(ref);

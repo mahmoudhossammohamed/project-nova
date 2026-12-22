@@ -63,7 +63,7 @@ class SettingsScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeControllerProvider);
     final locale = ref.watch(localeControllerProvider);
     final verificationEnabled = ref.watch(featureFlagsProvider).verification;
-    final packageInfo = ref.watch(packageInfoProvider).valueOrNull;
+    final packageInfo = ref.watch(packageInfoProvider).value;
 
     final themeLabels = {
       ThemeMode.system: l10n.themeSystem,

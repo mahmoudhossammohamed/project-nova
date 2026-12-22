@@ -173,7 +173,7 @@ void main() {
   testWidgets('both themes render', (tester) async {
     for (final brightness in Brightness.values) {
       await tester.pumpWidget(
-        ProviderScope(
+        ProviderScope(retry: (_, _) => null, 
           child: wrap(
             const Scaffold(body: Text('hello')),
             brightness: brightness,

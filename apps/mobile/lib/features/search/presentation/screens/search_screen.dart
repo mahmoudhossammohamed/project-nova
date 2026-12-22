@@ -199,8 +199,8 @@ class _EmptyQueryView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final history = ref.watch(searchHistoryProvider).valueOrNull ?? const [];
-    final trending = ref.watch(trendingSearchesProvider).valueOrNull;
+    final history = ref.watch(searchHistoryProvider).value ?? const [];
+    final trending = ref.watch(trendingSearchesProvider).value;
     final suggested = ref.watch(
       pagedUsersProvider(DiscoverEndpoints.suggestedUsers),
     );
@@ -562,7 +562,7 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final categories = ref.watch(categoriesProvider).value ?? const [];
     final sortLabels = {
       SearchSort.relevance: l10n.searchSortRelevance,
       SearchSort.recent: l10n.searchSortRecent,

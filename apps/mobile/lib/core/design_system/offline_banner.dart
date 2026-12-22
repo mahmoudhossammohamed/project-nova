@@ -68,7 +68,7 @@ class OfflineBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
+    final online = ref.watch(isOnlineProvider).value ?? true;
     return OfflineBannerView(visible: !online);
   }
 }
@@ -88,7 +88,7 @@ class OfflineBannerScope extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(isOnlineProvider).valueOrNull ?? true;
+    final online = ref.watch(isOnlineProvider).value ?? true;
     return Column(
       children: [
         OfflineBannerView(visible: !online),

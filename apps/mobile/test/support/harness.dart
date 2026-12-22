@@ -104,7 +104,7 @@ class TestHarness {
 
   /// A container with the fakes, disposed with the test.
   ProviderContainer container() {
-    final container = ProviderContainer(overrides: overrides);
+    final container = ProviderContainer(retry: (_, _) => null, overrides: overrides);
     addTearDown(container.dispose);
     return container;
   }
@@ -115,7 +115,7 @@ class TestHarness {
     Locale locale = const Locale('en'),
     Brightness brightness = Brightness.light,
     List<Override> extraOverrides = const [],
-  }) => ProviderScope(
+  }) => ProviderScope(retry: (_, _) => null, 
     overrides: [...overrides, ...extraOverrides],
     child: wrap(child, locale: locale, brightness: brightness),
   );
@@ -155,7 +155,7 @@ Future<void> pumpWrapped(
     addTearDown(tester.view.reset);
   }
   await tester.pumpWidget(
-    ProviderScope(
+    ProviderScope(retry: (_, _) => null, 
       child: wrap(
         Scaffold(body: Center(child: widget)),
         locale: locale,
