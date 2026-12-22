@@ -245,6 +245,11 @@ abstract interface class VideoRepository {
   /// Reports the video to moderators.
   Future<void> report(String id, ReportReason reason, {String? details});
 
+  /// Marks (`notInterested == true`) or unmarks the video as "not
+  /// interested": it is hidden from this viewer's ranked feed and its creator
+  /// is demoted.
+  Future<void> setNotInterested(String id, {required bool notInterested});
+
   /// Follows (`follow == true`) or unfollows the creator.
   Future<void> setFollowing(String userId, {required bool follow});
 
@@ -375,6 +380,19 @@ class ApiVideoRepository implements VideoRepository {
           'details': details.trim(),
       },
     );
+  }
+
+  @override
+  Future<void> setNotInterested(
+    String id, {
+    required bool notInterested,
+  }) async {
+    final path = '/videos/${_id(id)}/not-interested';
+    if (notInterested) {
+      await _api.post(path);
+    } else {
+      await _api.delete(path);
+    }
   }
 
   @override

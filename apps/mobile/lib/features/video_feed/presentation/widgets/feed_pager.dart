@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nova_app/core/analytics/event_tracker.dart';
+import 'package:nova_app/core/connectivity/connectivity_service.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
@@ -12,6 +14,7 @@ import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/features/chat/presentation/share/share_to_chat_sheet.dart';
 import 'package:nova_app/features/comments/presentation/widgets/comments_sheet.dart';
+import 'package:nova_app/features/video_feed/playback/prefetch_policy.dart';
 import 'package:nova_app/features/video_feed/playback/video_controller_pool.dart';
 import 'package:nova_app/features/video_feed/playback/view_tracker.dart';
 import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
@@ -60,11 +63,19 @@ class FeedPager extends ConsumerStatefulWidget {
 
 class _FeedPagerState extends ConsumerState<FeedPager>
     with WidgetsBindingObserver {
-  /// Videos left before the end that trigger the next page.
-  static const int _prefetchDistance = 3;
+  static const PrefetchPolicy _policy = PrefetchPolicy();
+
+  /// How long neighbours stay released after an OS memory warning.
+  static const Duration _memoryPressureHold = Duration(seconds: 30);
+
+  /// Buffer-health hysteresis: below [_lowBuffer] ahead the current video is
+  /// "starving" until it is again [_recoveredBuffer] ahead.
+  static const Duration _lowBuffer = Duration(seconds: 2);
+  static const Duration _recoveredBuffer = Duration(seconds: 4);
 
   late final VideoControllerPool _pool = ref.read(videoPoolProvider);
   late final ViewReporter _reporter = ref.read(viewReporterProvider);
+  late final EventTracker _events = ref.read(eventTrackerProvider);
   late final PageController _controller;
   late int _index;
   bool _userPaused = false;
@@ -76,6 +87,22 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   ViewTracker? _tracker;
   PooledPlayer? _watched;
   PlayerSnapshot _lastSnapshot = PlayerSnapshot.idle;
+
+  // Adaptive prefetch inputs.
+  int? _previousIndex;
+  DateTime? _lastPageChangeAt;
+  Duration? _pageInterval;
+  DateTime? _memoryPressureAt;
+  bool _starving = false;
+
+  // Playback-quality events of the current video.
+  final Stopwatch _sinceShown = Stopwatch();
+  String? _impressionFor;
+  bool _startSent = false;
+  bool _errorSent = false;
+  int _loops = 0;
+  Duration _carriedWatch = Duration.zero;
+  bool _carriedCompleted = false;
 
   FeedSource get _kind => widget.source;
   List<VideoView> get _items => ref.read(feedProvider(_kind)).items;
@@ -137,6 +164,13 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     if (resumed == _appResumed) return;
     _appResumed = resumed;
     _applyActive();
+    if (!resumed) unawaited(_events.flush());
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    _memoryPressureAt = DateTime.now();
+    _syncWindow();
   }
 
   @override
@@ -145,12 +179,36 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     _router?.routerDelegate.removeListener(_onRoute);
     _watched?.removeListener(_onPlayerTick);
     final tracker = _tracker;
-    if (tracker != null) unawaited(_reporter.report(tracker));
+    if (tracker != null) {
+      _emitExit(tracker);
+      unawaited(_reporter.report(tracker));
+    }
     _controller.dispose();
     super.dispose();
   }
 
   // ---- playback window -------------------------------------------------------
+
+  bool get _memoryPressure {
+    final at = _memoryPressureAt;
+    return at != null && DateTime.now().difference(at) < _memoryPressureHold;
+  }
+
+  PrefetchPlan _plan() {
+    final state = ref.read(feedProvider(_kind));
+    return _policy.plan(
+      PrefetchInputs(
+        index: _index,
+        itemCount: state.items.length,
+        previousIndex: _previousIndex,
+        sinceLastPageChange: _pageInterval,
+        online: ref.read(isOnlineProvider).valueOrNull ?? true,
+        memoryPressure: _memoryPressure,
+        currentBuffering: _starving,
+        reachedEnd: state.hasReachedEnd,
+      ),
+    );
+  }
 
   void _syncWindow() {
     final items = _items;
@@ -160,8 +218,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
       return;
     }
     _index = _index.clamp(0, items.length - 1);
-    final order = <int>[_index, _index + 1, _index - 1]
-        .where((i) => i >= 0 && i < items.length)
+    final order = _plan().playerOrder
         .map((i) => items[i])
         .where((v) => v.playback.isPlayable)
         .map(_requestFor)
@@ -171,6 +228,14 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     _ensureTracker();
     _applyActive();
     if (mounted) setState(() {});
+  }
+
+  void _maybeLoadMore() {
+    final state = ref.read(feedProvider(_kind));
+    if (state.isLoadingMore || state.hasInlineError) return;
+    if (_plan().loadMore) {
+      unawaited(ref.read(feedProvider(_kind).notifier).loadMore());
+    }
   }
 
   PoolRequest _requestFor(VideoView video) {
@@ -204,6 +269,12 @@ class _FeedPagerState extends ConsumerState<FeedPager>
         _lastSnapshot.position > length * 0.8 &&
         snap.position < _lastSnapshot.position - length * 0.5) {
       tracker.looped();
+      _loops++;
+      _events.track(
+        ClientEventType.videoReplay,
+        videoId: tracker.videoId,
+        properties: {'loop': _loops, 'surface': _surface},
+      );
     }
     _lastSnapshot = snap;
     if (snap.isPlaying && _active) {
@@ -211,6 +282,100 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     } else {
       tracker.pause();
     }
+    _trackPlaybackQuality(tracker.videoId, snap);
+    final starving = _isStarving(snap);
+    if (starving != _starving) {
+      _starving = starving;
+      // Buffer health changed: widen or narrow the prefetch window.
+      _syncWindow();
+    }
+  }
+
+  /// Hysteresis on buffer health so the window does not flap.
+  bool _isStarving(PlayerSnapshot snap) {
+    if (!snap.isInitialized || snap.hasError) return false;
+    if (snap.isBuffering) return true;
+    if (snap.duration > Duration.zero && snap.buffered >= snap.duration) {
+      return false;
+    }
+    final ahead = snap.buffered - snap.position;
+    return _starving ? ahead < _recoveredBuffer : ahead < _lowBuffer;
+  }
+
+  String get _surface => switch (_kind) {
+    FeedKind.forYou => 'for_you',
+    FeedKind.following => 'following',
+    FeedKind.latest => 'latest',
+    SingleVideoSource() => 'deep_link',
+    _ => 'list',
+  };
+
+  /// Impression once the video is actually on screen and active.
+  void _maybeImpression() {
+    final id = _tracker?.videoId;
+    if (id == null || !_active || _impressionFor == id) return;
+    _impressionFor = id;
+    _startSent = false;
+    _errorSent = false;
+    _loops = 0;
+    _sinceShown
+      ..reset()
+      ..start();
+    _events.track(
+      ClientEventType.videoImpression,
+      videoId: id,
+      properties: {'surface': _surface, 'position': _index},
+    );
+  }
+
+  void _trackPlaybackQuality(String id, PlayerSnapshot snap) {
+    if (_impressionFor != id) return;
+    if (!_startSent && snap.isPlaying) {
+      _startSent = true;
+      _events.track(
+        ClientEventType.videoViewStart,
+        videoId: id,
+        properties: {
+          'startupMs': _sinceShown.elapsedMilliseconds,
+          'surface': _surface,
+        },
+      );
+    }
+    if (!_errorSent && snap.hasError) {
+      _errorSent = true;
+      _events.track(
+        ClientEventType.playbackError,
+        videoId: id,
+        properties: {
+          'code': _startSent ? 'playback_failed' : 'startup_failed',
+          'fatal': true,
+          if (!_startSent) 'startupMs': _sinceShown.elapsedMilliseconds,
+          'surface': _surface,
+        },
+      );
+    }
+  }
+
+  /// Completion or skip of the video being left.
+  void _emitExit(ViewTracker tracker) {
+    final watched = _carriedWatch + tracker.watched;
+    final completed = _carriedCompleted || tracker.completed;
+    _carriedWatch = Duration.zero;
+    _carriedCompleted = false;
+    if (_impressionFor != tracker.videoId) return;
+    _impressionFor = null;
+    if (!_startSent) return;
+    final length = tracker.videoLength;
+    _events.track(
+      completed ? ClientEventType.videoCompleted : ClientEventType.videoSkipped,
+      videoId: tracker.videoId,
+      properties: {
+        'watchedMs': watched.inMilliseconds,
+        if (length != null && length > Duration.zero)
+          'durationMs': length.inMilliseconds,
+        'surface': _surface,
+      },
+    );
   }
 
   void _ensureTracker() {
@@ -220,13 +385,23 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     _flushTracker(startNew: false);
     final video = _items[_index];
     _tracker = ViewTracker(id, videoLength: video.duration);
+    _maybeImpression();
     _onPlayerTick();
   }
 
   void _flushTracker({required bool startNew}) {
     final tracker = _tracker;
     _tracker = null;
-    if (tracker != null) unawaited(_reporter.report(tracker));
+    if (tracker != null) {
+      if (startNew) {
+        // Same video continues (app paused): carry its watch time over.
+        _carriedWatch += tracker.watched;
+        _carriedCompleted = _carriedCompleted || tracker.completed;
+      } else {
+        _emitExit(tracker);
+      }
+      unawaited(_reporter.report(tracker));
+    }
     if (startNew) {
       final id = _currentId;
       if (id != null) {
@@ -244,6 +419,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
         _syncWindow();
         return;
       }
+      _maybeImpression();
       _pool.playOnly(_userPaused ? null : _currentId);
     } else {
       _wasActive = false;
@@ -257,6 +433,11 @@ class _FeedPagerState extends ConsumerState<FeedPager>
 
   void _onPageChanged(int page) {
     if (page >= _items.length) return;
+    final now = DateTime.now();
+    final last = _lastPageChangeAt;
+    _pageInterval = last == null ? null : now.difference(last);
+    _lastPageChangeAt = now;
+    _previousIndex = _index;
     _flushTracker(startNew: false);
     setState(() {
       _index = page;
@@ -264,9 +445,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     });
     ref.read(feedPositionProvider(_kind).notifier).state = page;
     _syncWindow();
-    if (page >= _items.length - _prefetchDistance) {
-      unawaited(ref.read(feedProvider(_kind).notifier).loadMore());
-    }
+    _maybeLoadMore();
   }
 
   void _onFeedChanged(PagedState<VideoView>? prev, PagedState<VideoView> next) {
@@ -304,18 +483,48 @@ class _FeedPagerState extends ConsumerState<FeedPager>
 
   Future<void> _more(VideoView video) async {
     final l10n = context.l10n;
-    final reportRequested = await showNovaBottomSheet<bool>(
+    final choice = await showNovaBottomSheet<_MoreAction>(
       context: context,
       builder: (sheetContext) => SafeArea(
-        child: ListTile(
-          leading: const Icon(Icons.flag_outlined),
-          title: Text(l10n.feedReportVideo),
-          minTileHeight: NovaSizes.minTapTarget,
-          onTap: () => Navigator.of(sheetContext).pop(true),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.not_interested_rounded),
+              title: Text(l10n.feedNotInterested),
+              minTileHeight: NovaSizes.minTapTarget,
+              onTap: () =>
+                  Navigator.of(sheetContext).pop(_MoreAction.notInterested),
+            ),
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: Text(l10n.feedReportVideo),
+              minTileHeight: NovaSizes.minTapTarget,
+              onTap: () => Navigator.of(sheetContext).pop(_MoreAction.report),
+            ),
+          ],
         ),
       ),
     );
-    if (reportRequested != true || !mounted) return;
+    if (!mounted) return;
+    switch (choice) {
+      case _MoreAction.notInterested:
+        final failure = await _notifier.notInterested(video.id);
+        if (!mounted) return;
+        if (failure != null) {
+          NovaSnack.failure(context, failure);
+        } else {
+          NovaSnack.success(context, l10n.feedNotInterestedDone);
+        }
+      case _MoreAction.report:
+        await _report(video);
+      case null:
+        return;
+    }
+  }
+
+  Future<void> _report(VideoView video) async {
+    final l10n = context.l10n;
     final sent = await showReportSheet(
       context,
       title: l10n.reportVideoTitle,
@@ -372,7 +581,14 @@ class _FeedPagerState extends ConsumerState<FeedPager>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(feedProvider(_kind), _onFeedChanged);
+    ref
+      ..listen(feedProvider(_kind), _onFeedChanged)
+      ..listen(isOnlineProvider, (previous, next) {
+        // Back online: top the window up again.
+        if (previous?.valueOrNull == false && next.valueOrNull == true) {
+          _maybeLoadMore();
+        }
+      });
     final state = ref.watch(feedProvider(_kind));
     final muted = ref.watch(feedMutedProvider);
     final notifier = ref.read(feedProvider(_kind).notifier);
@@ -435,6 +651,8 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     );
   }
 }
+
+enum _MoreAction { notInterested, report }
 
 class _StateBackdrop extends StatelessWidget {
   const _StateBackdrop({

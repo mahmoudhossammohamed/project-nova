@@ -554,6 +554,8 @@
   "feedPlay": "تشغيل الفيديو",
   "feedMoreOptions": "خيارات أخرى",
   "feedReportVideo": "الإبلاغ عن الفيديو",
+  "feedNotInterested": "غير مهتم",
+  "feedNotInterestedDone": "تم. ستشاهد عددًا أقل من الفيديوهات المشابهة.",
   "feedVideoError": "تعذّر تشغيل هذا الفيديو.",
   "feedLoadingVideo": "جارٍ تحميل الفيديو",
   "feedLoadingMore": "جارٍ تحميل المزيد من الفيديوهات",
