@@ -67,5 +67,6 @@ indexed count).
 ## 5. Behaviour during a Redis outage
 
 See [RELIABILITY.md §3](RELIABILITY.md#3-dependency-failure-modes). In short: reads fall through to PostgreSQL, rate
-limiting becomes per-replica and in-memory, view counting pauses, sign-in fails closed with 503, and `/health/ready`
+limiting becomes per-replica and in-memory, view counting pauses, sign-in, MFA and e-mail codes fail closed with 503,
+and `/health/ready`
 reports 503 so the load balancer prefers healthy instances.

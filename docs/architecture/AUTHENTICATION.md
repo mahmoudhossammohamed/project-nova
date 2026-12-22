@@ -66,7 +66,8 @@ refresh(R1) again──► REUSE DETECTED: all tokens of family F revoked → 40
   Failed attempts are counted per `identifier+IP` (`LOGIN_MAX_FAILED_ATTEMPTS`, default 5 per
   `LOGIN_FAILURE_WINDOW_SECONDS`, default 15 min) and per account across all IPs (4× the limit); a lockout
   answers `429 RATE_LIMITED` + `Retry-After`. The route is additionally covered by the per-IP `auth` throttle.
-  Successful login resets the counters.
+  Successful login resets the counters. Without Redis (down, or full and refusing writes) sign-in, MFA and
+  e-mail-code checks answer `503`.
 - **PENDING_DELETION accounts** that log in **cancel the deletion** (status back to ACTIVE, an
   `account-deletion-cancelled` mail is sent, audit `account.deletion_cancelled`).
 - **Email verification** – `POST /auth/verify-email {token}`; `POST /auth/resend-verification` invalidates the
