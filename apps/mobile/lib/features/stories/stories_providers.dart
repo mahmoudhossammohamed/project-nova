@@ -41,7 +41,7 @@ class StoriesFeedNotifier extends AsyncNotifier<List<StoryGroup>> {
 
   /// Marks [storyId] viewed locally and on the server (best effort).
   Future<void> markViewed(String userId, String storyId) async {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current == null) return;
     state = AsyncData([
       for (final g in current)
@@ -71,7 +71,7 @@ class StoriesFeedNotifier extends AsyncNotifier<List<StoryGroup>> {
 
   /// Removes a deleted story locally.
   void removeStory(String userId, String storyId) {
-    final current = state.valueOrNull;
+    final current = state.value;
     if (current == null) return;
     state = AsyncData([
       for (final g in current)

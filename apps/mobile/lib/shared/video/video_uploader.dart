@@ -135,16 +135,14 @@ class VideoUploader {
   /// signed URL is a third-party endpoint and never receives the bearer token.
   VideoUploader({
     required VideoRepository repository,
-    required Dio storage,
-    required Future<String> Function(PickedImage image) uploadCover,
+    required this._storage,
+    required this._uploadCover,
     Future<void> Function(Duration)? delay,
     DateTime Function()? now,
     this.maxAttempts = 4,
     this.pollInterval = const Duration(seconds: 2),
     this.processingTimeout = const Duration(minutes: 15),
   }) : _repo = repository,
-       _storage = storage,
-       _uploadCover = uploadCover,
        _delay = delay ?? Future<void>.delayed,
        _now = now ?? DateTime.now;
 

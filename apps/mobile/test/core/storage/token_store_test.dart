@@ -87,16 +87,14 @@ void main() {
     });
 
     test('reads what was stored', () async {
-      when(
-        () => storage.read(key: any(named: 'key')),
-      ).thenAnswer((_) async => pair.encode());
+      when(() => storage.read(key: any(named: 'key')))
+          .thenAnswer((_) async => pair.encode());
       expect(await store.read(), pair);
     });
 
     test('a corrupted entry is treated as signed out and wiped', () async {
-      when(
-        () => storage.read(key: any(named: 'key')),
-      ).thenThrow(Exception('keystore error'));
+      when(() => storage.read(key: any(named: 'key')))
+          .thenThrow(Exception('keystore error'));
       when(() => storage.deleteAll()).thenAnswer((_) async {});
       expect(await store.read(), isNull);
       verify(() => storage.deleteAll()).called(1);

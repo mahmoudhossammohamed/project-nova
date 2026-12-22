@@ -28,9 +28,8 @@ abstract final class UploadPurposes {
 class FileUploadService {
   /// Creates the service. [storageDio] performs the pre-signed `PUT` and
   /// must not add the API's bearer token.
-  FileUploadService({required ApiClient api, required Dio storageDio})
-    : _api = api,
-      _storage = storageDio;
+  FileUploadService({required this._api, required Dio storageDio})
+    : _storage = storageDio;
 
   final ApiClient _api;
   final Dio _storage;
