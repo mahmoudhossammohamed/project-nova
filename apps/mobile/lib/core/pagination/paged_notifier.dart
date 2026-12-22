@@ -19,10 +19,13 @@ enum _FailedOperation { first, more, refresh }
 /// `initPaging(ref)` from `build`:
 ///
 /// ```dart
-/// class UserVideos extends FamilyNotifier<PagedState<VideoView>, String>
+/// class UserVideos extends Notifier<PagedState<VideoView>>
 ///     with PagedLoaderMixin<VideoView> {
+///   UserVideos(this.userId);
+///   final String userId;
+///
 ///   @override
-///   PagedState<VideoView> build(String userId) => initPaging(ref);
+///   PagedState<VideoView> build() => initPaging(ref);
 ///   ...
 /// }
 /// ```
@@ -44,7 +47,7 @@ mixin PagedLoaderMixin<T> {
 
   /// Resets bookkeeping and (optionally) schedules the first page load.
   /// Call from `build` (passing the notifier's `ref`) and return the result.
-  PagedState<T> initPaging(Ref<Object?> ref, {bool autoLoad = true}) {
+  PagedState<T> initPaging(Ref ref, {bool autoLoad = true}) {
     _disposed = false;
     _failed = null;
     _epoch++;

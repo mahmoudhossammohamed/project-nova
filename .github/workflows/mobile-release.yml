@@ -96,7 +96,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.41.x
+          flutter-version: 3.50.x
           cache: true
       - run: tool/bootstrap.sh
       - name: Verify before building
@@ -151,7 +151,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.41.x
+          flutter-version: 3.50.x
           cache: true
       - run: tool/bootstrap.sh
       - name: Verify before building

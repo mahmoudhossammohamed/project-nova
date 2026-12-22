@@ -10,6 +10,8 @@ analyzer:
     - '**/*.freezed.dart'
     - lib/core/l10n/generated/**
     - build/**
+    - android/**
+    - ios/**
   errors:
     missing_required_param: error
     missing_return: error
@@ -35,6 +37,5 @@ linter:
     - prefer_single_quotes
     - sort_constructors_first
     - unawaited_futures
-    - unnecessary_await_in_return
     - unnecessary_lambdas
     - use_super_parameters

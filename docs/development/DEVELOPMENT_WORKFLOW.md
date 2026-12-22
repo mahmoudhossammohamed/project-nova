@@ -8,7 +8,7 @@ guides: [`API_DEVELOPMENT.md`](API_DEVELOPMENT.md), [`ADMIN_DASHBOARD.md`](ADMIN
 ## First-time setup
 
 Prerequisites: Node.js ≥ 22 and npm ≥ 10, Docker with Compose v2, Git; FFmpeg (with ffprobe) for the worker and its tests;
-Flutter 3.41 (stable) only if you work on the mobile app.
+Flutter 3.50 (stable) only if you work on the mobile app.
 
 ```bash
 git clone <repo> project-nova && cd project-nova
