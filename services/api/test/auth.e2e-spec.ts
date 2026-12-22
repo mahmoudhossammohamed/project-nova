@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto';
 import { ErrorCode } from '@nova/shared-contracts';
 import { AuthTokenType } from '../src/generated/prisma/client';
-import { auth, createUser, DEFAULT_PASSWORD, login, type Tokens } from './helpers/factories';
+import {
+  auth,
+  createUser,
+  DEFAULT_PASSWORD,
+  expectFactorsCleared,
+  login,
+  seedLegacyFactors,
+  type Tokens,
+} from './helpers/factories';
 import { mailToken, waitForMail } from './helpers/mail';
 import { createTestApp, resetDb, type TestApp } from './helpers/test-app';
 
@@ -376,6 +384,30 @@ describe('auth', () => {
       await waitForMail(ctx, 'reset-password', 'grace@example.com');
       expect(ctx.outbox.find({ to: 'nobody@example.com' })).toHaveLength(0);
     });
+
+    it.each([false, true])(
+      'reset clears only untrusted factors (verified: %s)',
+      async (emailVerified) => {
+        const { user } = await createUser(ctx, { emailVerified });
+        await seedLegacyFactors(ctx, user.id);
+        await ctx.http.post('/api/v1/auth/forgot-password').send({ email: user.email }).expect(202);
+        const token = await mailToken(ctx, 'reset-password', user.email);
+        await ctx.http
+          .post('/api/v1/auth/reset-password')
+          .send({ token, newPassword: 'Brand-new-pass-2' })
+          .expect(204);
+        if (!emailVerified) return expectFactorsCleared(ctx, user.id);
+        const row = await ctx.prisma.user.findUniqueOrThrow({
+          where: { id: user.id },
+          include: { mfa: true, mfaRecoveryCodes: true, phoneVerifications: true },
+        });
+        expect(row.mfaEnabled).toBe(true);
+        expect(row.mfa?.secretEncrypted).toBe('legacy');
+        expect(row.mfaRecoveryCodes).toHaveLength(1);
+        expect(row.phoneEncrypted).toBe('legacy');
+        expect(row.phoneVerifications).toHaveLength(1);
+      },
+    );
 
     it('resets the password once, revokes every session and verifies the e-mail', async () => {
       const { user } = await createUser(ctx, {

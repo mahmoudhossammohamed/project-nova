@@ -37,6 +37,15 @@ describe('Phone verification with one-time codes (e2e)', () => {
       data: { lastSentAt: new Date(Date.now() - 60_000) },
     });
 
+  it.each(['request', 'verify'])('requires verified email for %s', async (step) => {
+    const me = await createLoggedInUser(ctx, { emailVerified: false });
+    const call = step === 'request' ? request(me.accessToken) : verify(me.accessToken, '123456');
+    const res = await call.expect(403);
+    expect(res.body.code).toBe(ErrorCode.EMAIL_NOT_VERIFIED);
+    expect(sms.all()).toHaveLength(0);
+    expect(await ctx.prisma.phoneVerification.count()).toBe(0);
+  });
+
   it('sends a code by SMS, verifies it, stores the number encrypted and shows it masked', async () => {
     const me = await createLoggedInUser(ctx, { email: 'ada@example.com' });
     const sent = await request(me.accessToken, '+20 100-123-4567').expect(202);

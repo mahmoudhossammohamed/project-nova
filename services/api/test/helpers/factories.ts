@@ -65,6 +65,45 @@ export interface Tokens {
   refreshToken: string;
 }
 
+/** Existing factors from before enrollment required a verified e-mail. */
+export async function seedLegacyFactors(ctx: TestApp, userId: string) {
+  await ctx.prisma.user.update({
+    where: { id: userId },
+    data: {
+      mfaEnabled: true,
+      mfa: { create: { secretEncrypted: 'legacy', enabledAt: new Date() } },
+      mfaRecoveryCodes: { create: { codeHash: randomUUID() } },
+      phoneEncrypted: 'legacy',
+      phoneHash: randomUUID(),
+      phoneVerifiedAt: new Date(),
+      phoneVerifications: {
+        create: {
+          phoneEncrypted: 'pending',
+          phoneHash: randomUUID(),
+          codeHash: randomUUID(),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      },
+    },
+  });
+}
+
+export async function expectFactorsCleared(ctx: TestApp, userId: string) {
+  const row = await ctx.prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    include: { mfa: true, mfaRecoveryCodes: true, phoneVerifications: true },
+  });
+  expect(row).toMatchObject({
+    mfaEnabled: false,
+    mfa: null,
+    mfaRecoveryCodes: [],
+    phoneEncrypted: null,
+    phoneHash: null,
+    phoneVerifiedAt: null,
+    phoneVerifications: [],
+  });
+}
+
 /** Logs in through the real endpoint and returns the token pair. */
 export async function login(
   ctx: TestApp,

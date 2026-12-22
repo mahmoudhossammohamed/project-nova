@@ -1176,6 +1176,7 @@
         "tags": [
           "Auth"
         ],
+        "x-requires-verified-email": true,
         "security": [
           {
             "bearer": []
@@ -1264,6 +1265,7 @@
         "tags": [
           "Auth"
         ],
+        "x-requires-verified-email": true,
         "security": [
           {
             "bearer": []
@@ -1531,6 +1533,7 @@
         "tags": [
           "Auth"
         ],
+        "x-requires-verified-email": true,
         "security": [
           {
             "bearer": []
@@ -1611,6 +1614,7 @@
         "tags": [
           "Auth"
         ],
+        "x-requires-verified-email": true,
         "security": [
           {
             "bearer": []

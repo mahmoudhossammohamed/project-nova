@@ -13,6 +13,7 @@ import { AppSettingsService } from '../../../common/settings';
 import { normalizeUsername, checkUsername } from '../../../common/validation';
 import { AppConfigService } from '../../../config';
 import { AuthService } from '../auth.service';
+import { claimUnverifiedAccount } from '../claim-unverified-account';
 import type { AuthResponseDto } from '../dto/auth.dto';
 import { MfaService, type SecondFactorInput } from '../mfa/mfa.service';
 import { PasswordService } from '../password.service';
@@ -135,19 +136,16 @@ export class OAuthService {
     }
 
     if (existing.emailVerifiedAt === null) {
-      // Pre-hijacking defence: whoever registered this address first never proved to own it.
-      await this.prisma.user.update({
-        where: { id: existing.id },
-        data: {
-          passwordHash: this.passwords.unusablePasswordHash(),
-          emailVerifiedAt: new Date(),
-          status:
-            existing.status === UserStatus.PENDING_VERIFICATION
-              ? UserStatus.ACTIVE
-              : existing.status,
-        },
+      await this.prisma.$transaction(async (tx) => {
+        const claimed = await claimUnverifiedAccount(
+          tx,
+          existing.id,
+          existing.email,
+          this.passwords.unusablePasswordHash(),
+        );
+        if (!claimed) throw ApiException.conflict('Account changed, please sign in again');
+        await this.sessions.revokeAllForUser(existing.id, { executor: tx });
       });
-      await this.sessions.revokeAllForUser(existing.id);
       await this.accountState.invalidate(existing.id);
     }
     await this.link(existing.id, identity, meta);
