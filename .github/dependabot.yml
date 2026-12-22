@@ -1,33 +1,67 @@
 version: 2
+# Every ecosystem: weekly, at most 5 open PRs, minor + patch updates grouped into one PR.
+# Major updates still arrive as individual PRs so each can be migrated and reviewed on its own.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
     groups:
-      nest: { patterns: ['@nestjs/*'] }
-      prisma: { patterns: ['prisma', '@prisma/*'] }
+      npm-minor-patch:
+        update-types: [minor, patch]
+        patterns: ['*']
+      # Majors of packages that must move together.
+      nest:
+        update-types: [major]
+        patterns: ['@nestjs/*']
+      prisma:
+        update-types: [major]
+        patterns: ['prisma', '@prisma/*']
       next-react:
-        { patterns: ['next', 'react', 'react-dom', 'eslint-config-next', '@types/react*'] }
-      lint-format: { patterns: ['eslint*', '@eslint/*', 'typescript-eslint', 'prettier'] }
-      testing:
-        {
-          patterns: ['jest*', '@types/jest', 'ts-jest', 'vitest*', 'supertest', '@types/supertest'],
-        }
+        update-types: [major]
+        patterns: ['next', 'react', 'react-dom', 'eslint-config-next', '@types/react*']
     ignore:
       # typescript-eslint and ts-jest do not support TypeScript >= 6.1 yet; TypeScript is pinned to ~5.9.x.
       - dependency-name: typescript
         update-types: [version-update:semver-major, version-update:semver-minor]
+      # Node type definitions must match the Node.js major we run (22: Dockerfiles, CI, engines).
+      # Bump them together with the runtime, not on their own.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
   - package-ecosystem: pub
     directory: /apps/mobile
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
+    groups:
+      pub-minor-patch:
+        update-types: [minor, patch]
+        patterns: ['*']
   - package-ecosystem: docker
     directories: [/services/api, /services/video-worker, /apps/admin]
     schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+        patterns: ['*']
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      docker-compose-minor-patch:
+        update-types: [minor, patch]
+        patterns: ['*']
+    ignore:
+      # A PostgreSQL major cannot read the existing data directory; it needs a planned dump/restore
+      # (or pg_upgrade) migration, see docs/PROJECT_STATUS.md.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      github-actions-minor-patch:
+        update-types: [minor, patch]
+        patterns: ['*']
