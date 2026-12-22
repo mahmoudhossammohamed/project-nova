@@ -18,6 +18,35 @@ Future<Uint8List> _png(int width, int height) async {
   return data!.buffer.asUint8List();
 }
 
+/// Shows a 400 × 200 picture in a 100 × 100 box and waits for it.
+Future<void> _loadImage(WidgetTester tester) async {
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final bytes = (await tester.runAsync(() => _png(400, 200)))!;
+  ImageDiskCache.instance = ImageDiskCache(
+    directory: () => Future.error(UnsupportedError('No disk in tests')),
+    fetch: (_) async => FetchedImage(bytes),
+  );
+  await pumpWrapped(
+    tester,
+    const SizedBox.square(
+      dimension: 100,
+      child: NovaNetworkImage(url: 'https://cdn.test/a.png'),
+    ),
+  );
+  expect(find.byType(NovaSkeleton), findsOneWidget);
+
+  // Decoding happens outside the test's fake clock.
+  for (var i = 0; i < 50; i++) {
+    if (find.byType(NovaSkeleton).evaluate().isEmpty) break;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(find.byType(NovaSkeleton), findsNothing);
+}
+
 void main() {
   testWidgets('decodes for the size of its box, not of the file', (
     tester,
@@ -57,33 +86,21 @@ void main() {
   });
 
   testWidgets('fades in over the skeleton once loaded', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final bytes = (await tester.runAsync(() => _png(400, 200)))!;
-    ImageDiskCache.instance = ImageDiskCache(
-      directory: () => Future.error(UnsupportedError('No disk in tests')),
-      fetch: (_) async => FetchedImage(bytes),
-    );
-    await pumpWrapped(
-      tester,
-      const SizedBox.square(
-        dimension: 100,
-        child: NovaNetworkImage(url: 'https://cdn.test/a.png'),
-      ),
-    );
-    expect(find.byType(NovaSkeleton), findsOneWidget);
-
-    // Decoding happens outside the test's fake clock.
-    for (var i = 0; i < 50; i++) {
-      if (find.byType(NovaSkeleton).evaluate().isEmpty) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.byType(NovaSkeleton), findsNothing);
+    await _loadImage(tester);
     final decoded = tester.widget<RawImage>(find.byType(RawImage)).image!;
     expect((decoded.width, decoded.height), (256, 128));
+  });
+
+  testWidgets('with reduce motion the picture appears without a fade', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _loadImage(tester);
+    expect(tester.takeException(), isNull);
+    final fade = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+    expect((fade.opacity, fade.duration), (1, Duration.zero));
   });
 
   testWidgets('shows the fallback for a missing URL without loading', (

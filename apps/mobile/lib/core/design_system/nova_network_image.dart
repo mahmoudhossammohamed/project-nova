@@ -152,20 +152,26 @@ class _FadeInState extends State<_FadeIn> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    alignment: Alignment.center,
-    fit: StackFit.passthrough,
-    children: [
-      if (_settled) const SizedBox.shrink() else widget.placeholder,
-      AnimatedOpacity(
-        opacity: _shown ? 1 : 0,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : NovaMotion.normal,
-        curve: NovaMotion.standard,
-        onEnd: () => setState(() => _settled = true),
-        child: widget.child,
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    // With reduce motion the picture swaps in at once: a zero-length animation
+    // would call onEnd (and so setState) in the middle of this build.
+    final instant = MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      alignment: Alignment.center,
+      fit: StackFit.passthrough,
+      children: [
+        if (_settled || (instant && _shown))
+          const SizedBox.shrink()
+        else
+          widget.placeholder,
+        AnimatedOpacity(
+          opacity: _shown ? 1 : 0,
+          duration: instant ? Duration.zero : NovaMotion.normal,
+          curve: NovaMotion.standard,
+          onEnd: instant ? null : () => setState(() => _settled = true),
+          child: widget.child,
+        ),
+      ],
+    );
+  }
 }
