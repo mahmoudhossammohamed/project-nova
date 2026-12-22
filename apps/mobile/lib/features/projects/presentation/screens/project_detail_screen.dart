@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
@@ -31,7 +31,7 @@ class ProjectDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final project = ref.watch(projectDetailProvider(projectId));
-    final data = project.valueOrNull;
+    final data = project.value;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.projectTitle),
@@ -176,9 +176,8 @@ class _Body extends ConsumerWidget {
                     Flexible(
                       child: Text(
                         l10n.projectCompletedOn(
-                          MaterialLocalizations.of(
-                            context,
-                          ).formatMediumDate(completed.toLocal()),
+                          MaterialLocalizations.of(context)
+                              .formatMediumDate(completed.toLocal()),
                         ),
                         style: context.text.bodySmall?.copyWith(
                           color: context.colors.onSurfaceVariant,

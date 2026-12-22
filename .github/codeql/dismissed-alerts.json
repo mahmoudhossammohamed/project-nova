@@ -1,0 +1,17 @@
+[
+  {
+    "rule": "js/regex/missing-regexp-anchor",
+    "path": "apps/admin/src/lib/helpers.test.ts",
+    "reason": "Test data: the 'bad.com' literals exercise the LINK_DOMAIN rule preview, which compares hosts exactly (host === domain or endsWith '.' + domain) and never builds a RegExp. CodeQL follows the shared pattern argument into the REGEX branch of previewRuleMatch."
+  },
+  {
+    "rule": "js/regex-injection",
+    "path": "services/api/src/modules/moderation/rules/safe-regex.ts",
+    "reason": "By design: checkRegexSafety is the validator for admin-authored moderation regexes (admin-only endpoint). It compiles the pattern only to reject invalid syntax, after a length cap, and then rejects back-references, look-behind and nested or overlapping repeats. Matching runs with a vm timeout and an input length cap in rules-engine.ts."
+  },
+  {
+    "rule": "js/insufficient-password-hash",
+    "path": "services/api/src/modules/internal/internal-token.guard.ts",
+    "reason": "Not password storage: INTERNAL_API_TOKEN is a random service-to-service secret, and SHA-256 is only used to bring both values to equal length so timingSafeEqual can compare them in constant time. Nothing is persisted, so a slow password hash would add no protection."
+  }
+]

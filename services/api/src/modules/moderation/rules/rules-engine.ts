@@ -56,13 +56,14 @@ export function parseList(pattern: string): string[] {
 }
 
 export function normalizeDomain(raw: string): string {
-  return raw
+  const host = raw
     .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/^[a-z]+:\/\//, '')
-    .replace(/^www\./, '')
-    .replace(/[/?#:].*$/, '');
+    .replace(/^www\./, '');
+  const end = host.search(/[/?#:]/);
+  return end === -1 ? host : host.slice(0, end);
 }
 
 const cache = new Map<string, RegExp | null>();

@@ -188,20 +188,18 @@ export function verifyLocalRequest(input: LocalRequestToVerify): LocalVerifyResu
     } catch {
       return fail('malformed-token');
     }
-    if (!verifyLocalToken({ method: 'GET', prefix, exp }, sig, input.secret)) {
-      return fail('bad-signature');
-    }
-    if (isExpired) return fail('expired');
-    // `key` has been validated, so no `..`/empty segments can escape the prefix after startsWith
-    if (!input.key.startsWith(prefix)) return fail('prefix-mismatch');
-    return { ok: true, kind: 'prefix', expiresAt, prefix };
   }
 
-  if (!verifyLocalToken({ method: 'GET', key: input.key, exp }, sig, input.secret)) {
-    return fail('bad-signature');
-  }
+  // The signed scope (prefix or key) is part of the claims, so the signature is always verified
+  // before the request is classified as a prefix or object read.
+  const readClaims: LocalTokenClaims =
+    prefix === undefined ? { method: 'GET', key: input.key, exp } : { method: 'GET', prefix, exp };
+  if (!verifyLocalToken(readClaims, sig, input.secret)) return fail('bad-signature');
   if (isExpired) return fail('expired');
-  return { ok: true, kind: 'object', expiresAt };
+  if ('key' in readClaims) return { ok: true, kind: 'object', expiresAt };
+  // `key` has been validated, so no `..`/empty segments can escape the prefix after startsWith
+  if (!input.key.startsWith(readClaims.prefix)) return fail('prefix-mismatch');
+  return { ok: true, kind: 'prefix', expiresAt, prefix: readClaims.prefix };
 }
 
 const URI_ATTRIBUTE = /URI="([^"]*)"/g;

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:nova_app/core/errors/crash_reporter.dart';
 import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/core/network/token_manager.dart';
@@ -35,7 +36,7 @@ class AuthController extends AsyncNotifier<AuthState> {
   }
 
   /// The signed-in user, if any.
-  MeView? get currentUser => switch (state.valueOrNull) {
+  MeView? get currentUser => switch (state.value) {
     AuthAuthenticated(:final user) => user,
     _ => null,
   };
@@ -88,7 +89,7 @@ class AuthController extends AsyncNotifier<AuthState> {
   /// Re-fetches `GET /me` (pull-to-refresh, after verifying the email, …).
   Future<void> refreshMe() async {
     final user = await _repository.fetchMe();
-    if (state.valueOrNull is AuthAuthenticated) _setUser(user);
+    if (state.value is AuthAuthenticated) _setUser(user);
   }
 
   /// Schedules account deletion, then signs out locally. Returns the date
@@ -147,7 +148,7 @@ final authControllerProvider = AsyncNotifierProvider<AuthController, AuthState>(
 /// Synchronous view of the auth state: `AuthUnknown` while restoring or when
 /// restoring failed (the splash shows the error).
 final authStateProvider = Provider<AuthState>(
-  (ref) => ref.watch(authControllerProvider).valueOrNull ?? const AuthUnknown(),
+  (ref) => ref.watch(authControllerProvider).value ?? const AuthUnknown(),
 );
 
 /// The signed-in user or `null`.

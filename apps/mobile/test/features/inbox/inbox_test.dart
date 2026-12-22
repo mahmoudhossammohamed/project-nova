@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/realtime/realtime_event.dart';
 import 'package:nova_app/core/realtime/realtime_providers.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
@@ -77,6 +77,7 @@ void main() {
         ..onJson('GET', '/conversations/unread-count', 200, {'count': 2})
         ..onJson('GET', '/notifications/unread-count', 200, {'count': 1});
       final container = ProviderContainer(
+        retry: (_, _) => null,
         overrides: [
           ...h.overrides,
           realtimeClientProvider.overrideWithValue(rt),

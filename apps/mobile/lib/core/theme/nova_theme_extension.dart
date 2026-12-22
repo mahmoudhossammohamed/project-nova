@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/theme/nova_colors.dart';
 
 /// Brand-specific colours that do not exist in Material's [ColorScheme].

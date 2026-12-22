@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/features/video_feed/playback/video_controller_pool.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_item.dart';
 import 'package:nova_app/shared/models/video_view.dart';

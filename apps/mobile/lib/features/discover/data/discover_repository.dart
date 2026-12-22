@@ -17,9 +17,10 @@ class DiscoverRepository {
   );
 
   /// `GET /categories`.
-  Future<List<CategoryView>> categories() async => asJsonList(
-    await _api.get('/categories', authenticated: false),
-  ).map(CategoryView.fromJson).toList(growable: false);
+  Future<List<CategoryView>> categories() async =>
+      asJsonList(await _api.get('/categories', authenticated: false))
+          .map(CategoryView.fromJson)
+          .toList(growable: false);
 
   /// `GET /hashtags/:tag`.
   Future<HashtagView> hashtag(String tag) async => HashtagView.fromJson(
