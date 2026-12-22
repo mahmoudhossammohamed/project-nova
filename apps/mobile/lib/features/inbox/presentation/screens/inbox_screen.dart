@@ -44,6 +44,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     });
   }
 
+  void _clearSearch() {
+    _debounce?.cancel();
+    _search.clear();
+    ref.read(inboxQueryProvider.notifier).setQuery('');
+  }
+
   Future<void> _confirmDelete(ConversationView conversation) async {
     final l10n = context.l10n;
     final ok = await showDialog<bool>(
@@ -149,6 +155,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   message: query.isEmpty
                       ? l10n.inboxEmptyBody
                       : l10n.inboxNoResultsBody,
+                  actionLabel: query.isEmpty
+                      ? l10n.emptyFindPeople
+                      : l10n.searchClearField,
+                  onAction: query.isEmpty
+                      ? () => context.push(AppRoutes.search)
+                      : _clearSearch,
                 ),
                 itemBuilder: (context, c, index) => Dismissible(
                   key: ValueKey('conv-${c.id}'),

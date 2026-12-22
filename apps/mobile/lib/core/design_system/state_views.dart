@@ -132,73 +132,79 @@ class _StateLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = context.text;
     final scheme = context.colors;
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        // Keeps pull-to-refresh working on top of the placeholder.
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0,
-          ),
-          child: Center(
-            child: MaxContentWidth(
-              maxWidth: NovaSizes.maxFormWidth,
-              alignment: AlignmentDirectional.center,
-              child: Padding(
-                padding: const EdgeInsets.all(NovaSpacing.xxl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(NovaSpacing.xl),
-                        child: Icon(icon, size: 36, color: iconColor),
-                      ),
-                    ),
-                    const SizedBox(height: NovaSpacing.xl),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: text.titleLarge,
-                      ),
-                    ),
-                    if (message != null) ...[
-                      const SizedBox(height: NovaSpacing.sm),
-                      Text(
-                        message!,
-                        textAlign: TextAlign.center,
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    if (footnote != null) ...[
-                      const SizedBox(height: NovaSpacing.sm),
-                      SelectableText(
-                        footnote!,
-                        textAlign: TextAlign.center,
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    if (action != null) ...[
-                      const SizedBox(height: NovaSpacing.xl),
-                      action!,
-                    ],
-                  ],
+    final content = Center(
+      child: MaxContentWidth(
+        maxWidth: NovaSizes.maxFormWidth,
+        alignment: AlignmentDirectional.center,
+        child: Padding(
+          padding: const EdgeInsets.all(NovaSpacing.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(NovaSpacing.xl),
+                  child: Icon(icon, size: 36, color: iconColor),
                 ),
               ),
-            ),
+              const SizedBox(height: NovaSpacing.xl),
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: text.titleLarge,
+                ),
+              ),
+              if (message != null) ...[
+                const SizedBox(height: NovaSpacing.sm),
+                Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (footnote != null) ...[
+                const SizedBox(height: NovaSpacing.sm),
+                // Copyable, without a one-line-high long-press target.
+                SelectionArea(
+                  child: Text(
+                    footnote!,
+                    textAlign: TextAlign.center,
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+              if (action != null) ...[
+                const SizedBox(height: NovaSpacing.xl),
+                action!,
+              ],
+            ],
           ),
         ),
       ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Inside another list, it is just part of that list's content.
+        if (!constraints.hasBoundedHeight) return content;
+        return SingleChildScrollView(
+          // Keeps pull-to-refresh working on top of the placeholder.
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: content,
+          ),
+        );
+      },
     );
   }
 }

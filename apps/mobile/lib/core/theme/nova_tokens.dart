@@ -140,6 +140,10 @@ abstract final class NovaSizes {
 
   /// Widest form column (auth, settings).
   static const double maxFormWidth = 480;
+
+  /// Largest text scale of compact navigation (bottom bar, feed tabs, story
+  /// names), as Material's `NavigationBar` does; content scales freely.
+  static const double maxChromeTextScale = 1.3;
 }
 
 /// Window-size classes (Material 3 compact / medium / expanded).

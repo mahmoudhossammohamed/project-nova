@@ -144,9 +144,11 @@ class AnalyticsScreen extends ConsumerWidget {
                   ),
                   onRetry: () => ref.invalidate(analyticsVideosProvider),
                   data: (items) => items.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.all(NovaSpacing.xl),
-                          child: Center(child: Text(l10n.analyticsNoData)),
+                      ? EmptyState(
+                          icon: Icons.video_library_outlined,
+                          title: l10n.analyticsNoData,
+                          actionLabel: l10n.emptyCreateVideo,
+                          onAction: () => context.push(AppRoutes.create),
                         )
                       : Column(
                           children: [
@@ -195,17 +197,20 @@ class _StatCard extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 104,
-    child: NovaCard(
-      semanticLabel: '$label $value',
-      padding: const EdgeInsets.all(NovaSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: context.text.titleLarge),
-          Text(label, style: context.text.bodySmall, maxLines: 1),
-        ],
+  Widget build(BuildContext context) => ConstrainedBox(
+    // Grows with large text instead of breaking "123M" across lines.
+    constraints: const BoxConstraints(minWidth: 104),
+    child: IntrinsicWidth(
+      child: NovaCard(
+        semanticLabel: '$label $value',
+        padding: const EdgeInsets.all(NovaSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: context.text.titleLarge),
+            Text(label, style: context.text.bodySmall, maxLines: 1),
+          ],
+        ),
       ),
     ),
   );

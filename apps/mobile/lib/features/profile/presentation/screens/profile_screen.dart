@@ -90,6 +90,8 @@ class ProfileScreen extends ConsumerWidget {
                     icon: Icons.person_off_outlined,
                     title: l10n.profileNotFoundTitle,
                     message: l10n.profileNotFoundBody,
+                    actionLabel: l10n.goHome,
+                    onAction: () => context.go(AppRoutes.home),
                   )
                 : null,
             data: (data) => ProfileBody(
@@ -389,6 +391,10 @@ class _ProfileBodyState extends ConsumerState<ProfileBody>
             icon: Icons.video_library_outlined,
             title: l10n.profileNoVideosTitle,
             message: widget.isOwn ? l10n.profileNoVideosOwn : null,
+            actionLabel: widget.isOwn ? l10n.emptyCreateVideo : null,
+            onAction: widget.isOwn
+                ? () => context.push(AppRoutes.create)
+                : null,
           ),
         );
       case _ProfileTab.projects:

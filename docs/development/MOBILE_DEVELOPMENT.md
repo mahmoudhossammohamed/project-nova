@@ -148,6 +148,10 @@ video grid flies into the full-screen viewer and back (`video/video_hero.dart`).
 route animations run at 5 % of their length, but scroll animations don't: check `MediaQuery.disableAnimationsOf` and
 jump instead.
 
+**Text size and states**: content scales freely with the system setting; compact navigation (bottom bar, feed tabs,
+story names) stops at `NovaSizes.maxChromeTextScale` (1.3), and avatar initials don't scale. Empty and error states
+offer one action where there is a next step (`EmptyState`, `ErrorState`).
+
 **Components** (barrel `core/design_system/design_system.dart`; each has dartdoc and widget tests):
 
 | Widget                                                                                                 | Notes                                                                                                                                                                        |

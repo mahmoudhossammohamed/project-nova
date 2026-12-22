@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/realtime/realtime_event.dart';
 import 'package:nova_app/core/realtime/realtime_providers.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
@@ -152,6 +153,23 @@ void main() {
       expect(find.byType(ListTile), findsNothing);
       expect(find.byType(InboxScreen), findsOneWidget);
       expect(find.text('Grace'), findsNothing);
+      expect(find.widgetWithText(NovaButton, 'Find people'), findsOneWidget);
+    });
+
+    testWidgets('a search without matches offers to clear it', (tester) async {
+      final h = await harness();
+      h.http.onJson('GET', '/conversations', 200, {
+        'items': <Object?>[],
+        'nextCursor': null,
+      });
+      await pumpInbox(tester, h);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NovaButton, 'Clear search'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'zzz'), findsNothing);
+      expect(find.widgetWithText(NovaButton, 'Find people'), findsOneWidget);
     });
 
     testWidgets('shows a retry action on error', (tester) async {

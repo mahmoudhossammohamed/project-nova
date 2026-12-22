@@ -6,6 +6,7 @@ import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/utils/relative_time.dart';
 import 'package:nova_app/features/stories/stories_providers.dart';
 import 'package:nova_app/shared/models/story_view.dart';
+import 'package:nova_app/shared/widgets/async_value_view.dart';
 
 final _viewersProvider = FutureProvider.autoDispose
     .family<List<StoryViewerEntry>, String>(
@@ -34,11 +35,22 @@ class _ViewersSheet extends ConsumerWidget {
     final viewers = ref.watch(_viewersProvider(storyId));
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.6,
-      child: viewers.when(
-        loading: () => const NovaSkeletonList(itemCount: 4),
-        error: (e, _) => Center(child: Text(l10n.storyViewersFailed)),
+      child: AsyncValueView<List<StoryViewerEntry>>(
+        value: viewers,
+        skeleton: const NovaSkeletonList(itemCount: 4),
+        onRetry: () => ref.invalidate(_viewersProvider(storyId)),
+        errorBuilder: (failure) => ErrorState(
+          failure: failure,
+          title: l10n.storyViewersFailed,
+          onRetry: () => ref.invalidate(_viewersProvider(storyId)),
+        ),
         data: (list) => list.isEmpty
-            ? Center(child: Text(l10n.storyNoViewers))
+            ? EmptyState(
+                icon: Icons.visibility_outlined,
+                title: l10n.storyNoViewers,
+                actionLabel: l10n.feedRefresh,
+                onAction: () => ref.invalidate(_viewersProvider(storyId)),
+              )
             : ListView(
                 children: [
                   for (final v in list)

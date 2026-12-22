@@ -186,57 +186,58 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        // The button moves under the name when there isn't room for both
+        // (small phones, large text), so the name is never squeezed away.
+        Wrap(
+          spacing: NovaSpacing.md,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: Semantics(
-                button: widget.onCreatorTap != null,
-                label: '@${widget.username}',
-                excludeSemantics: true,
+            Semantics(
+              button: widget.onCreatorTap != null,
+              label: '@${widget.username}',
+              excludeSemantics: true,
+              onTap: widget.onCreatorTap,
+              child: InkWell(
                 onTap: widget.onCreatorTap,
-                child: InkWell(
-                  onTap: widget.onCreatorTap,
-                  borderRadius: BorderRadius.circular(NovaRadii.full),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: NovaSizes.minTapTarget,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        NovaAvatar(
-                          name: widget.displayName ?? widget.username,
-                          imageUrl: widget.avatarUrl,
-                        ),
-                        const SizedBox(width: NovaSpacing.sm),
-                        Flexible(
-                          child: Text(
-                            '@${widget.username}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.titleSmall?.copyWith(
-                              color: nova.onVideo,
-                              shadows: shadows,
-                            ),
-                          ),
-                        ),
-                        if (widget.isVerified) ...[
-                          const SizedBox(width: NovaSpacing.xs),
-                          Icon(
-                            Icons.verified_rounded,
-                            size: 16,
+                borderRadius: BorderRadius.circular(NovaRadii.full),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: NovaSizes.minTapTarget,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      NovaAvatar(
+                        name: widget.displayName ?? widget.username,
+                        imageUrl: widget.avatarUrl,
+                      ),
+                      const SizedBox(width: NovaSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          '@${widget.username}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.titleSmall?.copyWith(
                             color: nova.onVideo,
-                            semanticLabel: l10n.verifiedBadge,
+                            shadows: shadows,
                           ),
-                        ],
+                        ),
+                      ),
+                      if (widget.isVerified) ...[
+                        const SizedBox(width: NovaSpacing.xs),
+                        Icon(
+                          Icons.verified_rounded,
+                          size: 16,
+                          color: nova.onVideo,
+                          semanticLabel: l10n.verifiedBadge,
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
             ),
-            if (widget.showFollowButton) ...[
-              const SizedBox(width: NovaSpacing.md),
+            if (widget.showFollowButton)
               Semantics(
                 button: true,
                 enabled: widget.onFollowTap != null,
@@ -257,7 +258,6 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
                   onPressed: follow,
                 ),
               ),
-            ],
           ],
         ),
         if (caption != null && caption.isNotEmpty) ...[

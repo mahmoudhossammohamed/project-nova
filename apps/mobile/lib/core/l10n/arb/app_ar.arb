@@ -1008,5 +1008,8 @@
   "verificationLevelPhone": "الهاتف",
   "verificationLevelCreator": "صانع محتوى",
   "verificationLevelBusiness": "نشاط تجاري",
-  "verificationLevelBadge": "شارة التوثيق"
+  "verificationLevelBadge": "شارة التوثيق",
+  "emptyCreateVideo": "أنشئ فيديو",
+  "emptyFindPeople": "ابحث عن أشخاص",
+  "emptyResetFilters": "إعادة ضبط عوامل التصفية"
 }

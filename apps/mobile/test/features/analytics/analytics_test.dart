@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/features/analytics/data/analytics_repository.dart';
 import 'package:nova_app/features/analytics/presentation/screens/analytics_screen.dart';
 
@@ -41,6 +42,22 @@ void main() {
     p(v: [1, 5, 2], rtl: true).paint(canvas, const Size(100, 50));
     expect(p(v: [1]).shouldRepaint(p(v: [1, 2])), isTrue);
     expect(p(v: [1]).shouldRepaint(p(v: [1], rtl: true)), isTrue);
+  });
+
+  testWidgets('no videos yet offers to create one', (tester) async {
+    final h = await TestHarness.create();
+    h.http
+      ..onJson('GET', '/analytics/me/overview', 200, {
+        'totals': <String, Object?>{},
+        'series': <Object?>[],
+      })
+      ..onJson('GET', '/analytics/me/videos', 200, {'items': <Object?>[]});
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(h.app(child: const AnalyticsScreen()));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(NovaButton, 'Create a video'), findsOneWidget);
   });
 
   testWidgets('screen shows totals and per-video rows; range chip reloads', (

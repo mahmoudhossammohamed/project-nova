@@ -35,6 +35,8 @@ class DraftsScreen extends ConsumerWidget {
             icon: Icons.drafts_outlined,
             title: l10n.draftsEmptyTitle,
             message: l10n.draftsEmptyBody,
+            actionLabel: l10n.emptyCreateVideo,
+            onAction: () => unawaited(context.push<void>(AppRoutes.create)),
           ),
           itemBuilder: (context, video, index) => _DraftTile(
             video: video,

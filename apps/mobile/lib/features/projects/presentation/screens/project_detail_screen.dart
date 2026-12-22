@@ -51,6 +51,8 @@ class ProjectDetailScreen extends ConsumerWidget {
                     icon: Icons.work_off_outlined,
                     title: l10n.projectNotFoundTitle,
                     message: l10n.projectNotFoundBody,
+                    actionLabel: l10n.goHome,
+                    onAction: () => context.go(AppRoutes.home),
                   )
                 : null,
             data: (p) => RefreshIndicator(
