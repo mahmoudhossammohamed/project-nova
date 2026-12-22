@@ -108,7 +108,7 @@ class DraftsNotifier extends Notifier<PagedState<VideoView>>
       await ref.read(videoRepositoryProvider).delete(id);
       return null;
     } on AppFailure catch (failure) {
-      state = before;
+      if (ref.mounted) state = before;
       return failure;
     }
   }

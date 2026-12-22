@@ -23,8 +23,10 @@ class DiscoverOverviewNotifier extends AsyncNotifier<DiscoverOverview> {
     final previous = state.value;
     state = const AsyncLoading<DiscoverOverview>();
     try {
-      state = AsyncData(await ref.read(discoverRepositoryProvider).overview());
+      final overview = await ref.read(discoverRepositoryProvider).overview();
+      if (ref.mounted) state = AsyncData(overview);
     } on Object catch (error, stack) {
+      if (!ref.mounted) rethrow;
       state = previous == null ? AsyncError(error, stack) : AsyncData(previous);
       if (previous != null) rethrow;
     }

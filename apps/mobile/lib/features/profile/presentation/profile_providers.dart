@@ -86,6 +86,7 @@ class FollowRequestsNotifier extends Notifier<PagedState<FollowRequestView>>
         await social.rejectRequest(request.id);
       }
     } on AppFailure {
+      if (!ref.mounted) rethrow;
       final items = [...state.items]
         ..insert(index.clamp(0, state.items.length), request);
       state = state.copyWith(items: items);

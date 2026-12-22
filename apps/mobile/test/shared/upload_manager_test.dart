@@ -75,6 +75,19 @@ void main() {
     expect(manager().pending?.caption, 'My clip');
   });
 
+  test(
+    'late upload progress and completion ignore a disposed manager',
+    () async {
+      final gate = storage.gateNext();
+      final running = manager().start(job());
+      await eventually(() => storage.requests.isNotEmpty);
+      container.dispose();
+      gate.complete();
+      await running;
+      expect(repo.calls, contains('publish:v1'));
+    },
+  );
+
   test('retry reuses the draft instead of creating another', () async {
     repo.onRefresh = (id) =>
         const UploadTarget(uploadId: 'u', url: 'https://storage.test/p2');

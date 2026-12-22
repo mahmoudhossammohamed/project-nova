@@ -39,6 +39,7 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
     );
     try {
       final result = await repository.setLiked(id, like: !wasLiked);
+      if (!ref.mounted) return null;
       updateItem(
         id,
         (c) => c.copyWith(
@@ -48,6 +49,7 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
       );
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       updateItem(
         id,
         (c) => c.copyWith(
@@ -72,6 +74,7 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
       await repository.delete(id);
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       final items = [...state.items]
         ..insert(index.clamp(0, state.items.length), removed);
       state = state.copyWith(items: items);
@@ -129,6 +132,7 @@ class CommentsNotifier extends Notifier<PagedState<CommentView>>
     }
     try {
       final created = await repository.post(arg.videoId, body);
+      if (!ref.mounted) return null;
       if (me != null) {
         updateItem(localId, (_) => created);
       } else {
@@ -136,7 +140,7 @@ class CommentsNotifier extends Notifier<PagedState<CommentView>>
       }
       return null;
     } on AppFailure catch (failure) {
-      removeWhere((c) => c.id == localId);
+      if (ref.mounted) removeWhere((c) => c.id == localId);
       return failure;
     }
   }
@@ -199,6 +203,7 @@ Future<AppFailure?> postReply(
     final created = await ref
         .read(commentsRepositoryProvider)
         .post(key.videoId, body, parentId: target.id);
+    if (!ref.context.mounted) return null;
     ref.read(commentsProvider(key).notifier).bumpReplies(topLevelId, 1);
     if (ref.read(repliesProvider(topLevelId).exists)) {
       ref.read(repliesProvider(topLevelId).notifier).append(created);

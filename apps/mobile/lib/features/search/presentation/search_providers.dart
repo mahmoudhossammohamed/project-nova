@@ -138,10 +138,10 @@ class SearchController extends Notifier<SearchState> {
         final suggestions = await ref
             .read(searchRepositoryProvider)
             .suggestions(trimmed);
-        if (generation != _generation) return;
+        if (!ref.mounted || generation != _generation) return;
         state = state.copyWith(suggestions: suggestions);
       } on AppFailure catch (failure) {
-        if (generation != _generation) return;
+        if (!ref.mounted || generation != _generation) return;
         state = state.copyWith(
           clearSuggestions: true,
           suggestionsFailure: failure,
@@ -248,7 +248,7 @@ class SearchHistoryNotifier extends AsyncNotifier<List<SearchHistoryEntry>> {
     try {
       await ref.read(searchRepositoryProvider).deleteHistoryEntry(id);
     } on AppFailure {
-      state = AsyncData(before);
+      if (ref.mounted) state = AsyncData(before);
       rethrow;
     }
   }
@@ -260,7 +260,7 @@ class SearchHistoryNotifier extends AsyncNotifier<List<SearchHistoryEntry>> {
     try {
       await ref.read(searchRepositoryProvider).clearHistory();
     } on AppFailure {
-      state = AsyncData(before);
+      if (ref.mounted) state = AsyncData(before);
       rethrow;
     }
   }
