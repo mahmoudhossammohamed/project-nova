@@ -38,6 +38,12 @@ module.exports = {
   process(source, filename) {
     if (!isEsm(filename)) return { code: source };
     const cjsSource = source
+      // A top-level `const require = createRequire(import.meta.url)` would redeclare the `require`
+      // parameter of the CommonJS module wrapper; that wrapper `require` already resolves from this file.
+      .replace(
+        /^(?:const|let|var)\s+require\s*=\s*createRequire\(\s*import\.meta\.url\s*\);?[ \t]*$/gm,
+        '',
+      )
       .replace(/\bimport\.meta\.url\b/g, "require('node:url').pathToFileURL(__filename).href")
       .replace(/\bimport\.meta\.filename\b/g, '__filename')
       .replace(/\bimport\.meta\.dirname\b/g, '__dirname');
