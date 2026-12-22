@@ -99,9 +99,10 @@ export function sanitizeProperties(
 ): Record<string, string | number | boolean | null> {
   const allowed = { ...COMMON_PROPERTIES, ...(CLIENT_EVENT_PROPERTIES[type] ?? {}) };
   const out: Record<string, string | number | boolean | null> = {};
-  for (const [key, value] of Object.entries(input)) {
-    const kind = allowed[key];
-    if (!kind) continue;
+  // Walk the allow-list, not the client's keys: only server-defined property names are ever written.
+  for (const [key, kind] of Object.entries(allowed)) {
+    if (!Object.hasOwn(input, key)) continue;
+    const value = input[key];
     if (value === null) {
       out[key] = null;
     } else if (kind === 'number' && typeof value === 'number' && Number.isFinite(value)) {

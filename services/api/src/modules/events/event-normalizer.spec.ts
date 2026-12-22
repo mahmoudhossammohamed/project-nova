@@ -1,4 +1,8 @@
-import { normalizeClientEvent, type NormalizeContext } from './event-normalizer';
+import {
+  normalizeClientEvent,
+  sanitizeProperties,
+  type NormalizeContext,
+} from './event-normalizer';
 
 const NOW = new Date('2026-06-01T12:00:00.000Z');
 const ctx: NormalizeContext = {
@@ -54,6 +58,15 @@ describe('normalizeClientEvent', () => {
     const future = normalizeClientEvent(raw({ occurredAt: '2030-01-01T00:00:00Z' }), ctx);
     expect(past?.occurredAt).toBe(new Date(NOW.getTime() - 7 * 86_400_000).toISOString());
     expect(future?.occurredAt).toBe(new Date(NOW.getTime() + 5 * 60_000).toISOString());
+  });
+
+  it('never copies inherited names such as __proto__, even with null values', () => {
+    const properties = sanitizeProperties(
+      'video_view_start',
+      JSON.parse('{"__proto__": null, "constructor": null, "toString": null, "startupMs": 5}'),
+    );
+    expect(Object.getPrototypeOf(properties)).toBe(Object.prototype);
+    expect(Object.keys(properties)).toEqual(['startupMs']);
   });
 
   it('drops properties outside the allow-list and bounds values', () => {
