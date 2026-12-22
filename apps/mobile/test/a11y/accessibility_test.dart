@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/app/nova_app.dart';
 import 'package:nova_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:nova_app/features/auth/presentation/screens/register_screen.dart';

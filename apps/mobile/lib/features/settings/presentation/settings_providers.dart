@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/locale_controller.dart';
 import 'package:nova_app/core/theme/theme_mode_controller.dart';
@@ -26,9 +26,10 @@ class SettingsNotifier extends Notifier<SettingsView> {
       final saved = await ref
           .read(settingsRepositoryProvider)
           .updateSettings(patch);
+      if (!ref.mounted) return;
       state = saved;
     } on AppFailure {
-      state = before;
+      if (ref.mounted) state = before;
       rethrow;
     }
   }

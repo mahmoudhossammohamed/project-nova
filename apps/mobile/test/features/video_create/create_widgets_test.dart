@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/features/video_create/domain/create_form.dart';
 import 'package:nova_app/features/video_create/presentation/widgets/cover_picker.dart';
 import 'package:nova_app/features/video_create/presentation/widgets/trim_editor.dart';
