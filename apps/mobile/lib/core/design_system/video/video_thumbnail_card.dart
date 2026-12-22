@@ -80,7 +80,6 @@ class VideoThumbnailCard extends StatelessWidget {
                   if (url != null && url.isNotEmpty)
                     NovaNetworkImage(
                       url: url,
-                      cacheWidth: 480,
                       fallback: (_) => const _CoverPlaceholder(),
                     )
                   else

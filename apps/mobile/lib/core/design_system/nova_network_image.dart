@@ -1,12 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/nova_skeleton.dart';
+import 'package:nova_app/core/media/image_disk_cache.dart';
+import 'package:nova_app/core/media/nova_image_provider.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 
-/// Network image with a skeleton while loading, a fade-in, and a neutral
+/// Network image with a skeleton while loading, a soft fade-in and a neutral
 /// fallback when the request fails. Never stretches: pick [fit] explicitly.
 ///
-/// Decodes at display size ([cacheWidth]/[cacheHeight]) to save memory – pass
-/// the *physical* pixel size for large images.
+/// Bytes are kept in [ImageDiskCache], and the picture is decoded just large
+/// enough for the box it is shown in (never upscaled). Pass [cacheWidth] /
+/// [cacheHeight] in *physical* pixels to override that, or [fullResolution]
+/// for zoomable viewers. Without a [width] and [height] it measures its box,
+/// so it can't be placed where intrinsic sizes are computed.
 class NovaNetworkImage extends StatelessWidget {
   /// Creates the image.
   const NovaNetworkImage({
@@ -18,6 +23,8 @@ class NovaNetworkImage extends StatelessWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.fallback,
+    this.placeholder,
+    this.fullResolution = false,
   });
 
   /// Image URL.
@@ -41,50 +48,124 @@ class NovaNetworkImage extends StatelessWidget {
   /// Shown when loading fails (defaults to a tonal placeholder icon).
   final WidgetBuilder? fallback;
 
+  /// Shown while loading (defaults to a skeleton).
+  final WidgetBuilder? placeholder;
+
+  /// Decode at the image's own size (zoomable viewers).
+  final bool fullResolution;
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Image.network(
-      url,
-      fit: fit,
-      width: width,
-      height: height,
-      cacheWidth: cacheWidth,
-      cacheHeight: cacheHeight,
-      excludeFromSemantics: true,
-      gaplessPlayback: true,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded) return child;
-        return AnimatedOpacity(
-          opacity: frame == null ? 0 : 1,
-          duration: NovaMotion.normal,
-          curve: NovaMotion.standard,
-          child: child,
-        );
-      },
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return SizedBox(
-          width: width,
-          height: height,
-          child: const NovaSkeleton.expand(),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) =>
-          fallback?.call(context) ??
-          ColoredBox(
-            color: scheme.surfaceContainerHighest,
-            child: SizedBox(
-              width: width,
-              height: height,
-              child: Center(
-                child: Icon(
-                  Icons.image_not_supported_outlined,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
+    if (url.isEmpty) return _fallback(context);
+    if (fullResolution || fit == BoxFit.none) return _image(null, null);
+    if (cacheWidth != null || cacheHeight != null) {
+      return _image(cacheWidth, cacheHeight);
+    }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final w = width;
+    final h = height;
+    if (w != null && h != null) return _image(_pixels(w, dpr), _pixels(h, dpr));
+    return LayoutBuilder(
+      builder: (context, constraints) => _image(
+        _pixels(w ?? constraints.maxWidth, dpr),
+        _pixels(h ?? constraints.maxHeight, dpr),
+      ),
     );
   }
+
+  /// Rounded up to 32 px steps so that small layout changes reuse one decode.
+  static int? _pixels(double logical, double dpr) =>
+      logical.isFinite && logical > 0 ? (logical * dpr / 32).ceil() * 32 : null;
+
+  Widget _image(int? targetWidth, int? targetHeight) => Image(
+    image: NovaImageProvider(
+      url,
+      cache: ImageDiskCache.instance,
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+      cover: fit != BoxFit.contain && fit != BoxFit.scaleDown,
+    ),
+    fit: fit,
+    width: width,
+    height: height,
+    excludeFromSemantics: true,
+    gaplessPlayback: true,
+    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) => _FadeIn(
+      loaded: wasSynchronouslyLoaded || frame != null,
+      placeholder: SizedBox(
+        width: width,
+        height: height,
+        child: placeholder?.call(context) ?? const NovaSkeleton.expand(),
+      ),
+      child: child,
+    ),
+    errorBuilder: (context, error, stackTrace) => _fallback(context),
+  );
+
+  Widget _fallback(BuildContext context) {
+    final custom = fallback;
+    if (custom != null) return custom(context);
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: scheme.surfaceContainerHighest,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Center(
+          child: Icon(
+            Icons.image_not_supported_outlined,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades the picture in over the placeholder once; a later decode of the same
+/// image at a new size swaps in without flashing the placeholder again.
+class _FadeIn extends StatefulWidget {
+  const _FadeIn({
+    required this.loaded,
+    required this.placeholder,
+    required this.child,
+  });
+
+  final bool loaded;
+  final Widget placeholder;
+  final Widget child;
+
+  @override
+  State<_FadeIn> createState() => _FadeInState();
+}
+
+class _FadeInState extends State<_FadeIn> {
+  late bool _shown = widget.loaded;
+
+  /// The fade is over, so the placeholder can go.
+  late bool _settled = widget.loaded;
+
+  @override
+  void didUpdateWidget(_FadeIn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _shown = _shown || widget.loaded;
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    fit: StackFit.passthrough,
+    children: [
+      if (_settled) const SizedBox.shrink() else widget.placeholder,
+      AnimatedOpacity(
+        opacity: _shown ? 1 : 0,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : NovaMotion.normal,
+        curve: NovaMotion.standard,
+        onEnd: () => setState(() => _settled = true),
+        child: widget.child,
+      ),
+    ],
+  );
 }
