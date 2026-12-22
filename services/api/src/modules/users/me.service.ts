@@ -24,9 +24,12 @@ import { OneTimeTokenService } from '../auth/one-time-token.service';
 import { MfaService } from '../auth/mfa/mfa.service';
 import { PasswordService } from '../auth/password.service';
 import { SessionService } from '../auth/session.service';
+import { EmailReauthService } from './email-reauth.service';
 import type {
   DeleteAccountDto,
   ChangeEmailDto,
+  ReauthDto,
+  RequestEmailCodeDto,
   RegisterDeviceDto,
   UpdateProfileDto,
   UpdateSettingsDto,
@@ -66,6 +69,7 @@ export class MeService {
     private readonly ports: FeaturePortsService,
     private readonly realtime: RealtimeService,
     private readonly mfa: MfaService,
+    private readonly emailReauth: EmailReauthService,
   ) {}
 
   async getMe(userId: string): Promise<MeViewDto> {
@@ -197,28 +201,40 @@ export class MeService {
   // E-mail change
   // ---------------------------------------------------------------------------------------------
 
-  /**
-   * Re-authentication for sensitive changes. Accounts with a password must present it; accounts that only
-   * sign in through a social provider have none, so a second factor is required instead when one is enrolled.
-   */
+  async requestEmailCode(user: AuthUser, action: RequestEmailCodeDto['action']): Promise<void> {
+    const row = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { email: true, passwordHash: true, settings: { select: { language: true } } },
+    });
+    if (this.passwords.hasUsablePassword(row.passwordHash) || (await this.mfa.isEnabled(user.id))) {
+      throw ApiException.forbidden(
+        'Use your password or second factor',
+        ErrorCode.INVALID_CREDENTIALS,
+      );
+    }
+    await this.emailReauth.send(user, row.email, action, row.settings?.language);
+  }
+
   private async reauthenticate(
-    userId: string,
-    passwordHash: string,
-    credentials: { password?: string; mfaCode?: string; recoveryCode?: string },
+    user: AuthUser,
+    row: { email: string; passwordHash: string },
+    action: RequestEmailCodeDto['action'],
+    credentials: ReauthDto,
     meta: RequestMetadata,
   ): Promise<void> {
-    if (this.passwords.hasUsablePassword(passwordHash)) {
+    if (this.passwords.hasUsablePassword(row.passwordHash)) {
       if (!credentials.password) {
         throw ApiException.validation([{ field: 'password', message: 'password is required' }]);
       }
-      if (!(await this.passwords.verify(passwordHash, credentials.password))) {
+      if (!(await this.passwords.verify(row.passwordHash, credentials.password))) {
         throw ApiException.forbidden('Password is incorrect', ErrorCode.INVALID_CREDENTIALS);
       }
       return;
     }
-    if (await this.mfa.isEnabled(userId)) {
-      await this.mfa.assertSecondFactor(userId, credentials, meta);
+    if (await this.mfa.isEnabled(user.id)) {
+      return this.mfa.assertSecondFactor(user.id, credentials, meta);
     }
+    await this.emailReauth.verify(user, row.email, action, credentials.emailCode);
   }
 
   async requestEmailChange(
@@ -235,7 +251,7 @@ export class MeService {
         settings: { select: { language: true } },
       },
     });
-    await this.reauthenticate(user.id, row.passwordHash, dto, meta);
+    await this.reauthenticate(user, row, 'email-change', dto, meta);
     const newEmail = normalizeEmail(dto.newEmail);
     if (newEmail === row.email) {
       throw ApiException.validation([
@@ -388,7 +404,7 @@ export class MeService {
    */
   async requestDeletion(
     user: AuthUser,
-    credentials: Pick<DeleteAccountDto, 'password' | 'mfaCode' | 'recoveryCode'>,
+    credentials: DeleteAccountDto,
     meta: RequestMetadata,
   ): Promise<Date> {
     const row = await this.prisma.user.findUniqueOrThrow({
@@ -403,7 +419,7 @@ export class MeService {
         settings: { select: { language: true } },
       },
     });
-    await this.reauthenticate(user.id, row.passwordHash, credentials, meta);
+    await this.reauthenticate(user, row, 'delete-account', credentials, meta);
     if (row.deletionScheduledAt) return row.deletionScheduledAt;
     if (row.role === UserRole.SUPER_ADMIN) {
       const others = await this.prisma.user.count({

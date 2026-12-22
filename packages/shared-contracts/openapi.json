@@ -2335,9 +2335,90 @@
         ]
       }
     },
+    "/api/v1/me/reauth/email-code": {
+      "post": {
+        "operationId": "Me_requestEmailCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestEmailCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Code sent to the current address"
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION_FAILED`, `WEAK_PASSWORD`, `TOKEN_INVALID`, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token (`UNAUTHORIZED`, `TOKEN_INVALID`, `TOKEN_EXPIRED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account restricted (`ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`, `ACCOUNT_PENDING_DELETION`, `EMAIL_NOT_VERIFIED`) or `INSUFFICIENT_PERMISSIONS`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Please wait before requesting another code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (`INTERNAL_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a one-time code to the current email for accounts without password or MFA",
+        "tags": [
+          "Me"
+        ],
+        "x-allow-restricted": true,
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/email/change": {
       "post": {
-        "description": "Re-authenticates with the password, mails a confirmation link to the new address and a notice to the old one. The address changes once the link is confirmed (`POST /me/email/confirm`).",
+        "description": "Re-authenticates with password, MFA or current-inbox code, mails a confirmation link to the new address and a notice to the old one. The address changes once the link is confirmed (`POST /me/email/confirm`).",
         "operationId": "Me_requestEmailChange",
         "parameters": [],
         "requestBody": {
@@ -2375,7 +2456,7 @@
             }
           },
           "403": {
-            "description": "`INVALID_CREDENTIALS` – wrong password",
+            "description": "`INVALID_CREDENTIALS` or `OTP_INVALID`",
             "content": {
               "application/json": {
                 "schema": {
@@ -2724,7 +2805,7 @@
     },
     "/api/v1/me/delete": {
       "post": {
-        "description": "Re-authenticates with the password, hides the profile, revokes every session and schedules the irreversible deletion after `ACCOUNT_DELETION_GRACE_DAYS`. Signing in again cancels it.",
+        "description": "Re-authenticates with password, MFA or current-inbox code, hides the profile, revokes every session and schedules the irreversible deletion after `ACCOUNT_DELETION_GRACE_DAYS`. Signing in again cancels it.",
         "operationId": "Me_deleteAccount",
         "parameters": [],
         "requestBody": {
@@ -2769,7 +2850,7 @@
             }
           },
           "403": {
-            "description": "`INVALID_CREDENTIALS` – wrong password",
+            "description": "`INVALID_CREDENTIALS` or `OTP_INVALID`",
             "content": {
               "application/json": {
                 "schema": {
@@ -19791,6 +19872,10 @@
       },
       "ChangeEmailDto": {
         "properties": {
+          "emailCode": {
+            "description": "Current-inbox code for passwordless accounts without MFA",
+            "type": "string"
+          },
           "mfaCode": {
             "example": "123456",
             "type": "string"
@@ -20544,6 +20629,10 @@
       },
       "DeleteAccountDto": {
         "properties": {
+          "emailCode": {
+            "description": "Current-inbox code for passwordless accounts without MFA",
+            "type": "string"
+          },
           "mfaCode": {
             "example": "123456",
             "type": "string"
@@ -22494,6 +22583,21 @@
         },
         "required": [
           "reason"
+        ],
+        "type": "object"
+      },
+      "RequestEmailCodeDto": {
+        "properties": {
+          "action": {
+            "enum": [
+              "email-change",
+              "delete-account"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
         ],
         "type": "object"
       },

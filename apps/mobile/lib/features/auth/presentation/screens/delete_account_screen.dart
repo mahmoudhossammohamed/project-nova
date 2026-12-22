@@ -10,6 +10,7 @@ import 'package:nova_app/core/utils/form_submission.dart';
 import 'package:nova_app/core/utils/relative_time.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:nova_app/features/security/data/security_repository.dart';
 import 'package:nova_app/shared/widgets/reauth_fields.dart';
 
 /// Account deletion (`POST /me/delete`): explains the grace period, requires
@@ -42,6 +43,18 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen>
     super.dispose();
   }
 
+  Future<void> _sendCode() async {
+    final ok = await submit(
+      () => ref
+          .read(securityRepositoryProvider)
+          .requestEmailCode(action: 'delete-account'),
+    );
+    if (ok && mounted) {
+      _reauth.clearCode();
+      NovaSnack.success(context, context.l10n.reauthEmailCodeSent);
+    }
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -65,6 +78,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen>
           .deleteAccount(
             password: credentials.password,
             secondFactor: credentials.secondFactor,
+            emailCode: credentials.emailCode,
           );
     });
     if (ok && scheduledAt != null) {
@@ -131,7 +145,11 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen>
               enabled: !isSubmitting,
               passwordLabel: l10n.deleteAccountPasswordLabel,
               passwordError: serverError('password'),
-              codeError: serverError('mfaCode') ?? serverError('recoveryCode'),
+              codeError:
+                  serverError('emailCode') ??
+                  serverError('mfaCode') ??
+                  serverError('recoveryCode'),
+              onRequestEmailCode: _sendCode,
               onSubmit: _submit,
             ),
             const SizedBox(height: NovaSpacing.xl),

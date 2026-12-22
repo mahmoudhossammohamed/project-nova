@@ -82,9 +82,10 @@ abstract interface class AuthRepository {
   /// returns when it will be executed. The server revokes all sessions.
   ///
   /// [password] may be empty/`null` for accounts created through social
-  /// sign-in (then only the [secondFactor], if any, is sent).
+  /// sign-in (then send [secondFactor] or, without MFA, [emailCode]).
   Future<DateTime> deleteAccount({
     String? password,
     SecondFactor? secondFactor,
+    String? emailCode,
   });
 }

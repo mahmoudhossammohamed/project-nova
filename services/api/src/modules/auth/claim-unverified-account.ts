@@ -1,5 +1,5 @@
 import type { PrismaTx } from '../../database';
-import { UserStatus } from '../../generated/prisma/client';
+import { AuthTokenType, UserStatus } from '../../generated/prisma/client';
 
 /** Only the first inbox owner may discard factors left by an unverified registrant. */
 export async function claimUnverifiedAccount(
@@ -24,6 +24,10 @@ export async function claimUnverifiedAccount(
   await tx.userMfa.deleteMany({ where: { userId } });
   await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
   await tx.phoneVerification.deleteMany({ where: { userId } });
+  // A confirmation link sent to the previous registrant must not transfer the account back.
+  await tx.authToken.deleteMany({
+    where: { userId, type: AuthTokenType.EMAIL_CHANGE, usedAt: null },
+  });
   await tx.user.updateMany({
     where: { id: userId, status: UserStatus.PENDING_VERIFICATION },
     data: { status: UserStatus.ACTIVE },

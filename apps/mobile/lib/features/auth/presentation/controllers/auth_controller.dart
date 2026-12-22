@@ -126,11 +126,13 @@ class AuthController extends AsyncNotifier<AuthState> {
   Future<DateTime> deleteAccount({
     String? password,
     SecondFactor? secondFactor,
+    String? emailCode,
   }) async {
     final repository = _repository;
     final scheduledAt = await repository.deleteAccount(
       password: password,
       secondFactor: secondFactor,
+      emailCode: emailCode,
     );
     await repository.clearLocalSession();
     if (!ref.mounted) return scheduledAt;

@@ -13,6 +13,7 @@ import {
   login,
   seedLegacyFactors,
 } from './helpers/factories';
+import { mailToken, waitForMail } from './helpers/mail';
 import { createTestApp, resetDb, type TestApp } from './helpers/test-app';
 
 const API = '/api/v1';
@@ -136,6 +137,10 @@ describe('Social sign-in with OpenID Connect (e2e)', () => {
       });
       const attackerSession = await login(ctx, 'ada@example.com', 'Attacker-pass-1');
       await auth(ctx.http.get(`${API}/me`), attackerSession.accessToken).expect(200);
+      await auth(ctx.http.post(`${API}/me/email/change`), attackerSession.accessToken)
+        .send({ newEmail: 'other@example.com', password: attacker.password })
+        .expect(202);
+      const oldLink = await mailToken(ctx, 'email-change', 'other@example.com');
       await seedLegacyFactors(ctx, attacker.user.id);
 
       // the real owner signs in with Google
@@ -143,6 +148,7 @@ describe('Social sign-in with OpenID Connect (e2e)', () => {
       expect(res.body.user.id).toBe(attacker.user.id);
       expect(res.body.user.emailVerified).toBe(true);
       await expectFactorsCleared(ctx, attacker.user.id);
+      await ctx.http.post(`${API}/me/email/confirm`).send({ token: oldLink }).expect(400);
 
       // everything the attacker had stops working
       await ctx.http
@@ -241,16 +247,65 @@ describe('Social sign-in with OpenID Connect (e2e)', () => {
   });
 
   describe('accounts without a password', () => {
-    it('can still delete their account (session + MFA is the proof) and change the e-mail', async () => {
+    it.each(['email/change', 'delete'])(
+      'rejects session-only %s without sending a link or scheduling deletion',
+      async (path) => {
+        const res = await google({ idToken: await idToken() }).expect(200);
+        const token = res.body.tokens.accessToken as string;
+        await auth(ctx.http.post(`${API}/me/${path}`), token)
+          .send(path === 'delete' ? {} : { newEmail: 'ada2@example.com' })
+          .expect(403);
+        expect(ctx.outbox.find({ to: 'ada2@example.com' })).toHaveLength(0);
+        await auth(ctx.http.get(`${API}/me`), token).expect(200);
+      },
+    );
+
+    it('uses a single-use current-inbox code for each action and still confirms the new address', async () => {
       const res = await google({ idToken: await idToken() }).expect(200);
       const token = res.body.tokens.accessToken as string;
-      await auth(ctx.http.post(`${API}/me/email/change`), token)
-        .send({ newEmail: 'ada2@example.com' })
-        .expect(202);
+      const request = (action: string) =>
+        auth(ctx.http.post(`${API}/me/reauth/email-code`), token).send({ action });
+      const change = (emailCode: string) =>
+        auth(ctx.http.post(`${API}/me/email/change`), token).send({
+          newEmail: 'ada2@example.com',
+          emailCode,
+        });
+      await request('email-change').expect(202);
+      await request('email-change').expect(429);
+      const mail = await waitForMail(ctx, 'reauth-code', 'ada@example.com');
+      const code = mail.meta.variables.code!;
+      expect(code).toMatch(/^\d{6}$/);
+      expect(mail.text).toContain(code);
+      await auth(ctx.http.post(`${API}/me/delete`), token)
+        .send({ emailCode: code })
+        .expect(403);
+      await change(code === '000000' ? '111111' : '000000').expect(403);
+      const attempts = await Promise.all([change(code), change(code)]);
+      expect(attempts.map((r) => r.status).sort()).toEqual([202, 403]);
+      expect(ctx.outbox.find({ template: 'email-change', to: 'ada2@example.com' })).toHaveLength(1);
+      await request('delete-account').expect(202);
+      const deletion = await waitForMail(ctx, 'reauth-code', 'ada@example.com', 2);
       const del = await auth(ctx.http.post(`${API}/me/delete`), token)
-        .send({})
+        .send({ emailCode: deletion.meta.variables.code })
         .expect(202);
       expect(del.body.deletionScheduledAt).toBeDefined();
+    });
+
+    it('exhausts the email code after five failed attempts without resetting the resend cooldown', async () => {
+      const res = await google({ idToken: await idToken() }).expect(200);
+      const token = res.body.tokens.accessToken as string;
+      const request = () =>
+        auth(ctx.http.post(`${API}/me/reauth/email-code`), token).send({
+          action: 'delete-account',
+        });
+      await request().expect(202);
+      const mail = await waitForMail(ctx, 'reauth-code', 'ada@example.com');
+      const code = mail.meta.variables.code!;
+      const remove = (emailCode: string) =>
+        auth(ctx.http.post(`${API}/me/delete`), token).send({ emailCode });
+      for (let i = 0; i < 5; i++) await remove(code === '123456' ? '654321' : '123456').expect(403);
+      await remove(code).expect(403);
+      await request().expect(429);
     });
 
     it('with MFA enabled they must present a code to delete the account', async () => {

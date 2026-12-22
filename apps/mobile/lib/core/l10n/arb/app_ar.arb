@@ -939,6 +939,9 @@
   "@accountRestrictedBannerReason": {"placeholders": {"reason": {"type": "String"}}},
 
   "reauthNoPassword": "حسابي بلا كلمة مرور (سجّلت عبر Google أو Apple)",
+  "reauthSendEmailCode": "إرسال رمز إلى بريدي الإلكتروني الحالي",
+  "reauthEmailCode": "رمز البريد الإلكتروني",
+  "reauthEmailCodeSent": "تفقّد بريدك الإلكتروني الحالي للحصول على الرمز. تنتهي صلاحيته خلال 10 دقائق.",
   "reauthSecondFactorHint": "التحقق بخطوتين مفعّل. أدخل رمزًا للتأكيد.",
 
   "securityMfaTitle": "التحقق بخطوتين",

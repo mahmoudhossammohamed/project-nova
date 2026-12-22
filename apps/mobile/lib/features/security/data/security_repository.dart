@@ -15,6 +15,11 @@ class SecurityRepository {
 
   final ApiClient _api;
 
+  /// Request a code from the current inbox, never the proposed address.
+  Future<void> requestEmailCode({required String action}) async {
+    await _api.post('/me/reauth/email-code', data: {'action': action});
+  }
+
   /// `GET /auth/mfa`.
   Future<MfaStatus> mfaStatus() async =>
       parseJson(await _api.get('/auth/mfa'), MfaStatus.fromJson);

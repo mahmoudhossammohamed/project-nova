@@ -939,6 +939,9 @@
   "@accountRestrictedBannerReason": {"placeholders": {"reason": {"type": "String"}}},
 
   "reauthNoPassword": "My account has no password (I signed up with Google or Apple)",
+  "reauthSendEmailCode": "Send code to current email",
+  "reauthEmailCode": "Email code",
+  "reauthEmailCodeSent": "Check your current inbox for a code. It expires in 10 minutes.",
   "reauthSecondFactorHint": "Two-step verification is on. Enter a code to confirm.",
 
   "securityMfaTitle": "Two-step verification",

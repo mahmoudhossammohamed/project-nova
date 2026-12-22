@@ -47,6 +47,7 @@ export interface SendMailJobData {
     | 'account-deletion-cancelled'
     | 'moderation-notice'
     | 'email-change'
+    | 'reauth-code'
     | 'security-alert';
   locale?: string;
   variables: Record<string, string>;

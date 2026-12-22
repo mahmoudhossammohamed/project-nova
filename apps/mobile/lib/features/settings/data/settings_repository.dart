@@ -41,12 +41,17 @@ class SettingsRepository {
     required String newEmail,
     String? password,
     SecondFactor? secondFactor,
+    String? emailCode,
   }) async {
     await _api.post(
       '/me/email/change',
       data: {
         'newEmail': newEmail,
-        ...Reauth(password: password, secondFactor: secondFactor).toJson(),
+        ...Reauth(
+          password: password,
+          secondFactor: secondFactor,
+          emailCode: emailCode,
+        ).toJson(),
       },
     );
   }

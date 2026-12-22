@@ -106,6 +106,20 @@ const TEMPLATE_BUILDERS: Record<
       note: 'إذا لم تطلب ذلك، فتجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.',
     }),
   },
+  'reauth-code': {
+    en: (v, ctx) => ({
+      subject: `Confirm your ${ctx.appName} account request`,
+      heading: v.action === 'delete-account' ? 'Confirm account deletion' : 'Confirm email change',
+      paragraphs: [`Your one-time code is ${clean(v.code, 6)}. It expires in 10 minutes.`],
+      note: 'Never share this code. If you did not request it, ignore this email.',
+    }),
+    ar: (v, ctx) => ({
+      subject: `تأكيد طلبك في ${ctx.appName}`,
+      heading: v.action === 'delete-account' ? 'تأكيد حذف الحساب' : 'تأكيد تغيير البريد الإلكتروني',
+      paragraphs: [`رمز التحقق هو ${clean(v.code, 6)}. تنتهي صلاحيته خلال 10 دقائق.`],
+      note: 'لا تشارك هذا الرمز مع أحد. إذا لم تطلبه فتجاهل هذه الرسالة.',
+    }),
+  },
   'email-change': {
     en: (v, ctx) => {
       const newEmail = clean(v.newEmail);

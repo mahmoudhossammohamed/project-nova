@@ -37,7 +37,7 @@ class SecondFactor {
 /// may be absent or empty – it is then left out of the request entirely.
 class Reauth {
   /// Creates the credentials.
-  const Reauth({this.password, this.secondFactor});
+  const Reauth({this.password, this.secondFactor, this.emailCode});
 
   /// The current password; empty/`null` for accounts without one.
   final String? password;
@@ -45,9 +45,13 @@ class Reauth {
   /// The second factor, if the account has one.
   final SecondFactor? secondFactor;
 
+  /// Current-inbox code for a passwordless account without MFA.
+  final String? emailCode;
+
   /// Request-body fields; omits an empty password.
   Map<String, Object?> toJson() => {
     if (password != null && password!.isNotEmpty) 'password': password,
+    if (emailCode != null && emailCode!.isNotEmpty) 'emailCode': emailCode,
     ...?secondFactor?.toJson(),
   };
 }

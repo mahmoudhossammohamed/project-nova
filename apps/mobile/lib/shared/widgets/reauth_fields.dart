@@ -32,6 +32,7 @@ class ReauthController extends ChangeNotifier {
     if (_noPassword == value) return;
     _noPassword = value;
     password.clear();
+    code.clear();
     notifyListeners();
   }
 
@@ -49,6 +50,7 @@ class ReauthController extends ChangeNotifier {
   set secondFactorVisible(bool value) {
     if (_secondFactorVisible == value) return;
     _secondFactorVisible = value;
+    code.clear();
     notifyListeners();
   }
 
@@ -56,6 +58,7 @@ class ReauthController extends ChangeNotifier {
   /// field is empty, and a second factor only while its input is shown.
   Reauth toReauth() => Reauth(
     password: _noPassword ? null : password.text,
+    emailCode: _noPassword && !_secondFactorVisible ? code.text.trim() : null,
     secondFactor: _secondFactorVisible
         ? (_useRecovery
               ? SecondFactor.recovery(code.text)
@@ -92,6 +95,7 @@ class ReauthFields extends StatelessWidget {
     this.allowNoPassword = true,
     this.passwordError,
     this.codeError,
+    this.onRequestEmailCode,
     this.onSubmit,
   });
 
@@ -113,6 +117,9 @@ class ReauthFields extends StatelessWidget {
   /// Server-side error under the code input.
   final String? codeError;
 
+  /// Only email changes and deletion support current-inbox re-authentication.
+  final VoidCallback? onRequestEmailCode;
+
   /// Called when the last input's keyboard action is pressed.
   final VoidCallback? onSubmit;
 
@@ -123,7 +130,11 @@ class ReauthFields extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final showCode = controller.secondFactorVisible;
+        final email =
+            controller.noPassword &&
+            !controller.secondFactorVisible &&
+            onRequestEmailCode != null;
+        final showCode = controller.secondFactorVisible || email;
         final recovery = controller.useRecovery;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -159,12 +170,25 @@ class ReauthFields extends StatelessWidget {
               ),
             if (showCode) ...[
               const SizedBox(height: NovaSpacing.sm),
-              Text(l10n.reauthSecondFactorHint, style: context.text.bodyMedium),
+              if (email)
+                TextButton(
+                  onPressed: enabled ? onRequestEmailCode : null,
+                  child: Text(l10n.reauthSendEmailCode),
+                )
+              else
+                Text(
+                  l10n.reauthSecondFactorHint,
+                  style: context.text.bodyMedium,
+                ),
               const SizedBox(height: NovaSpacing.sm),
               NovaTextField(
                 key: ValueKey(recovery ? 'reauth-recovery' : 'reauth-code'),
                 controller: controller.code,
-                label: recovery ? l10n.mfaRecoveryCodeLabel : l10n.mfaCodeLabel,
+                label: email
+                    ? l10n.reauthEmailCode
+                    : recovery
+                    ? l10n.mfaRecoveryCodeLabel
+                    : l10n.mfaCodeLabel,
                 enabled: enabled,
                 forceLtr: true,
                 keyboardType: recovery
@@ -184,19 +208,20 @@ class ReauthFields extends StatelessWidget {
                     : validators.sixDigitCode,
                 onFieldSubmitted: (_) => onSubmit?.call(),
               ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: enabled
-                      ? () => controller.useRecovery = !recovery
-                      : null,
-                  child: Text(
-                    recovery
-                        ? l10n.mfaUseAuthenticatorCode
-                        : l10n.mfaUseRecoveryCode,
+              if (!email)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: enabled
+                        ? () => controller.useRecovery = !recovery
+                        : null,
+                    child: Text(
+                      recovery
+                          ? l10n.mfaUseAuthenticatorCode
+                          : l10n.mfaUseRecoveryCode,
+                    ),
                   ),
                 ),
-              ),
             ],
           ],
         );

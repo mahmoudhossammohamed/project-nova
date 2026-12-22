@@ -137,7 +137,12 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<DateTime> deleteAccount({
     String? password,
     SecondFactor? secondFactor,
+    String? emailCode,
   }) => _remote.deleteAccount(
-    reauth: Reauth(password: password, secondFactor: secondFactor),
+    reauth: Reauth(
+      password: password,
+      secondFactor: secondFactor,
+      emailCode: emailCode,
+    ),
   );
 }

@@ -15,6 +15,7 @@ import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/utils/form_submission.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/profile/data/profile_repository.dart';
+import 'package:nova_app/features/security/data/security_repository.dart';
 import 'package:nova_app/features/security/presentation/security_providers.dart';
 import 'package:nova_app/features/settings/data/settings_repository.dart';
 import 'package:nova_app/features/settings/domain/settings_models.dart';
@@ -545,6 +546,18 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
     super.dispose();
   }
 
+  Future<void> _sendCode() async {
+    final ok = await submit(
+      () => ref
+          .read(securityRepositoryProvider)
+          .requestEmailCode(action: 'email-change'),
+    );
+    if (ok && mounted) {
+      _reauth.clearCode();
+      NovaSnack.success(context, context.l10n.reauthEmailCodeSent);
+    }
+  }
+
   Future<void> _save() async {
     if (!_key.currentState!.validate()) return;
     final credentials = _reauth.toReauth();
@@ -555,6 +568,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
             newEmail: _email.text.trim(),
             password: credentials.password,
             secondFactor: credentials.secondFactor,
+            emailCode: credentials.emailCode,
           ),
     );
     if (ok && mounted) {
@@ -602,7 +616,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
                       passwordLabel: l10n.changeEmailPassword,
                       passwordError: serverError('password'),
                       codeError:
-                          serverError('mfaCode') ?? serverError('recoveryCode'),
+                          serverError('emailCode') ??
+                          serverError('mfaCode') ??
+                          serverError('recoveryCode'),
+                      onRequestEmailCode: _sendCode,
                       onSubmit: _save,
                     ),
                     const SizedBox(height: NovaSpacing.lg),

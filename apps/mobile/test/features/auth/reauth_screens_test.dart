@@ -90,22 +90,32 @@ void main() {
       expect(await h.tokenStore.read(), isNull);
     });
 
-    testWidgets('a social-only account sends no password at all', (
-      tester,
-    ) async {
-      final (h, _) = await open(tester, AppRoutes.deleteAccount);
-      h.http.onJson('POST', '/me/delete', 200, {
-        'deletionScheduledAt': '2025-02-01T00:00:00.000Z',
-      });
-      expect(field('Authentication code'), findsNothing);
+    testWidgets(
+      'a social-only account confirms deletion by email without a password',
+      (tester) async {
+        final (h, _) = await open(tester, AppRoutes.deleteAccount);
+        h.http.onJson('POST', '/me/reauth/email-code', 202);
+        h.http.onJson('POST', '/me/delete', 200, {
+          'deletionScheduledAt': '2025-02-01T00:00:00.000Z',
+        });
+        expect(field('Authentication code'), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('reauth-no-password')));
-      await tester.pump();
-      expect(field('Enter your password to confirm'), findsNothing);
-      await confirmDelete(tester);
+        await tester.tap(find.byKey(const ValueKey('reauth-no-password')));
+        await tester.pump();
+        expect(field('Enter your password to confirm'), findsNothing);
+        await tester.tap(find.text('Send code to current email'));
+        await settle(tester);
+        expect(h.http.requestsTo('POST', '/me/reauth/email-code').single.data, {
+          'action': 'delete-account',
+        });
+        await tester.enterText(field('Email code'), '012345');
+        await confirmDelete(tester);
 
-      expect(h.http.requestsTo('POST', '/me/delete').single.data, isEmpty);
-    });
+        expect(h.http.requestsTo('POST', '/me/delete').single.data, {
+          'emailCode': '012345',
+        });
+      },
+    );
 
     testWidgets('MFA_REQUIRED from a stale profile reveals the code field', (
       tester,
@@ -130,6 +140,29 @@ void main() {
   });
 
   group('change e-mail', () {
+    testWidgets('without password or MFA the code goes to the current inbox', (
+      tester,
+    ) async {
+      final (h, _) = await open(tester, AppRoutes.changeEmail);
+      h.http.onJson('POST', '/me/reauth/email-code', 202);
+      h.http.onJson('POST', '/me/email/change', 202);
+      await tester.enterText(field('New email'), 'new@example.com');
+      await tester.tap(find.byKey(const ValueKey('reauth-no-password')));
+      await tester.pump();
+      await tester.tap(find.text('Send code to current email'));
+      await settle(tester);
+      expect(h.http.requestsTo('POST', '/me/reauth/email-code').single.data, {
+        'action': 'email-change',
+      });
+      await tester.enterText(field('Email code'), '012345');
+      await tester.tap(find.text('Send verification'));
+      await settle(tester);
+      expect(h.http.requestsTo('POST', '/me/email/change').single.data, {
+        'newEmail': 'new@example.com',
+        'emailCode': '012345',
+      });
+    });
+
     testWidgets('sends password and code for an MFA account', (tester) async {
       final (h, _) = await open(
         tester,
