@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { approveVerificationAction, rejectVerificationAction } from '@/actions/moderation';
 import { useServerAction } from '@/components/hooks/use-server-action';
-import { StatusPill } from '@/components/ui/badge';
+import { Badge, StatusPill } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DateTime } from '@/components/ui/datetime';
 import { DescriptionList } from '@/components/ui/description-list';
@@ -63,7 +63,11 @@ export function VerificationReview({
     if (result.ok) setOpen(false);
     else {
       setNoteError(result.error.fieldErrors?.note ?? null);
-      setFormError(result.error.message);
+      setFormError(
+        result.error.code === 'INSUFFICIENT_PERMISSIONS'
+          ? t('verification.errors.selfReview')
+          : result.error.message,
+      );
     }
   }
 
@@ -113,6 +117,7 @@ export function VerificationReview({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <UserCell user={request.user} link={false} />
             <div className="flex items-center gap-2">
+              {request.isAppeal ? <Badge tone="brand">{t('verification.appeal')}</Badge> : null}
               <StatusPill kind="verificationStatus" value={request.status} />
               <span className="text-xs text-muted">
                 <DateTime value={request.createdAt} />
@@ -125,6 +130,21 @@ export function VerificationReview({
           >
             {t('verification.dialogs.openUser')}
           </Link>
+
+          {request.isAppeal ? (
+            <section
+              aria-labelledby={`${formId}-appeal`}
+              className="space-y-1 rounded-lg border border-brand/30 bg-brand-soft p-3 text-sm"
+            >
+              <h3 id={`${formId}-appeal`} className="font-semibold text-brand">
+                {t('verification.dialogs.appealStatement')}
+              </h3>
+              <p className="text-xs text-muted">{t('verification.dialogs.appealNotice')}</p>
+              {request.appealStatement ? (
+                <p className="break-words whitespace-pre-wrap">{request.appealStatement}</p>
+              ) : null}
+            </section>
+          ) : null}
 
           <section aria-labelledby={`${formId}-info`} className="space-y-3">
             <h3 id={`${formId}-info`} className="text-sm font-semibold">
@@ -141,6 +161,14 @@ export function VerificationReview({
                     <span className="whitespace-pre-wrap">{info.statement}</span>
                   ) : null,
                 },
+                ...(request.expiresAt
+                  ? [
+                      {
+                        label: t('verification.dialogs.expiresAt'),
+                        value: <DateTime value={request.expiresAt} dateOnly />,
+                      },
+                    ]
+                  : []),
                 {
                   label: t('verification.dialogs.links'),
                   value:
@@ -177,7 +205,17 @@ export function VerificationReview({
               {t('verification.dialogs.documents')}
             </h3>
             {info.documents.length === 0 ? (
-              <p className="text-sm text-muted">{t('verification.dialogs.noDocuments')}</p>
+              request.evidencePurgedAt ? (
+                <div className="space-y-1 text-sm text-muted">
+                  <p>{t('verification.dialogs.evidencePurged')}</p>
+                  <p className="text-xs">
+                    {t('verification.dialogs.evidencePurgedAt')}{' '}
+                    <DateTime value={request.evidencePurgedAt} />
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-muted">{t('verification.dialogs.noDocuments')}</p>
+              )
             ) : (
               <>
                 <ul className="space-y-1.5">

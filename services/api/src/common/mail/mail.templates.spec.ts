@@ -40,6 +40,8 @@ describe('renderMail', () => {
       'account-deletion-cancelled',
       'moderation-notice',
       'email-change',
+      'reauth-code',
+      'security-alert',
     ];
     for (const template of templates) {
       for (const locale of ['en', 'ar'] as const) {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { USER_ROLES } from '@nova/shared-contracts';
 import {
+  ACCOUNT_TYPES,
   APPEAL_STATUSES,
   CASE_RESOLUTIONS,
   CASE_STATUSES,
@@ -35,6 +36,7 @@ const metadata = z
 
 export const userRoleSchema = z.enum(USER_ROLES);
 export const userStatusSchema = z.enum(USER_STATUSES);
+export const accountTypeSchema = z.enum(ACCOUNT_TYPES);
 export const visibilitySchema = z.enum(VISIBILITIES);
 export const processingStatusSchema = z.enum(PROCESSING_STATUSES);
 export const moderationStatusSchema = z.enum(MODERATION_STATUSES);
@@ -94,11 +96,37 @@ export const meViewSchema = z.object({
     .object({ displayName: nullable(z.string()) })
     .nullish()
     .transform((v) => v ?? { displayName: null }),
+  phoneVerified: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? false),
+  phoneMasked: nullable(z.string()),
+  mfaEnabled: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? false),
+  accountType: accountTypeSchema.nullish().transform((v) => v ?? 'PERSONAL'),
 });
 export type MeView = z.infer<typeof meViewSchema>;
 
 export const authResponseSchema = z.object({ user: meViewSchema, tokens: authTokensSchema });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+export const mfaStatusSchema = z.object({
+  enabled: z.boolean(),
+  recoveryCodesRemaining: count,
+});
+export type MfaStatus = z.infer<typeof mfaStatusSchema>;
+
+export const mfaSetupSchema = z.object({
+  secret: z.string().min(1),
+  otpauthUri: z.string().min(1),
+  issuer: z.string(),
+  accountName: z.string(),
+});
+export type MfaSetup = z.infer<typeof mfaSetupSchema>;
+
+export const mfaRecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 
 // ───────────────────────────── Moderation building blocks ─────────────────────────────
 
@@ -180,6 +208,14 @@ export const verificationRequestSchema = z.object({
   reviewNote: nullable(z.string()),
   createdAt: iso,
   reviewedAt: nullable(iso),
+  isAppeal: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? false),
+  appealOfId: nullable(z.string()),
+  appealStatement: nullable(z.string()),
+  expiresAt: nullable(iso),
+  evidencePurgedAt: nullable(iso),
 });
 export type VerificationRequestView = z.infer<typeof verificationRequestSchema>;
 
@@ -192,6 +228,16 @@ export const adminUserDetailSchema = adminUserRowSchema.extend({
     .transform((v) => v ?? false),
   verifiedAt: nullable(iso),
   deletionScheduledAt: nullable(iso),
+  // Not yet part of every API build; shown only when present.
+  phoneVerified: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? null),
+  mfaEnabled: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? null),
+  accountType: nullable(accountTypeSchema),
   profile: z
     .object({
       bio: nullable(z.string()),

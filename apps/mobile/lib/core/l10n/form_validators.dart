@@ -41,6 +41,8 @@ class FormValidators {
     FieldIssue.displayNameTooLong => l10n.validationDisplayNameTooLong(
       Validators.displayNameMaxLength,
     ),
+    FieldIssue.codeInvalid => l10n.validationCodeInvalid,
+    FieldIssue.phoneInvalid => l10n.validationPhoneInvalid,
   };
 
   String? _of(FieldIssue? issue) => issue == null ? null : messageFor(issue);
@@ -62,6 +64,12 @@ class FormValidators {
 
   /// Login identifier (email or username).
   String? identifier(String? value) => _of(Validators.identifier(value));
+
+  /// 6-digit authenticator / SMS code.
+  String? sixDigitCode(String? value) => _of(Validators.sixDigitCode(value));
+
+  /// International phone number (`+201001234567`).
+  String? phone(String? value) => _of(Validators.phone(value));
 
   /// Validator checking that the value equals [password()].
   String? Function(String?) confirmPassword(String Function() password) =>

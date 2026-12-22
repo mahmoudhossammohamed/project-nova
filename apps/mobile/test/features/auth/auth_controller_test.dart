@@ -263,7 +263,9 @@ void main() {
         (_) => FakeResponse.json(200, meJson(status: 'SUSPENDED')),
       );
       c.read(tokenManagerProvider).reportRestricted();
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await eventually(
+        () => c.read(currentUserProvider)?.status == UserStatus.suspended,
+      );
 
       expect(c.read(currentUserProvider)?.status, UserStatus.suspended);
       expect(c.read(authStateProvider), isA<AuthAuthenticated>());

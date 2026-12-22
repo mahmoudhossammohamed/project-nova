@@ -12,6 +12,11 @@ enum SessionEvent {
   /// The API reported a suspended/banned account (`ACCOUNT_SUSPENDED` /
   /// `ACCOUNT_BANNED`); the session is kept but the UI must re-check `/me`.
   restricted,
+
+  /// A write was rejected with `ACCOUNT_PENDING_VERIFICATION` or
+  /// `ACCOUNT_RESTRICTED`: the session is fine, but the cached account
+  /// status is stale and `/me` must be re-fetched.
+  accountStateChanged,
 }
 
 /// Performs `POST /auth/refresh`. Supplied by the auth feature so `core`
@@ -67,6 +72,15 @@ class TokenManager {
 
   /// Announces that the account was restricted by the server.
   void reportRestricted() => _events.add(SessionEvent.restricted);
+
+  /// Reason of the latest `ACCOUNT_RESTRICTED` answer (kept in memory only).
+  String? restrictionReason;
+
+  /// Announces a read-only account state reported by a rejected write.
+  void reportAccountState({String? restrictionReason}) {
+    if (restrictionReason != null) this.restrictionReason = restrictionReason;
+    _events.add(SessionEvent.accountStateChanged);
+  }
 
   /// Obtains a usable token pair after the API answered 401 for
   /// [rejectedAccessToken].

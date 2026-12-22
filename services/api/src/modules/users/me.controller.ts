@@ -30,6 +30,7 @@ import {
   DeletionScheduledDto,
   DeviceParamDto,
   RegisterDeviceDto,
+  RequestEmailCodeDto,
   UpdatePrivacyDto,
   UpdateProfileDto,
   UpdateSettingsDto,
@@ -119,17 +120,33 @@ export class MeController {
     return this.me.updateSettings(userId, dto);
   }
 
+  @AllowRestricted()
+  @ThrottlePreset('sensitive')
+  @Post('reauth/email-code')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Send a one-time code to the current email for accounts without password or MFA',
+  })
+  @ApiAcceptedResponse({ description: 'Code sent to the current address' })
+  @ApiErrorResponse(429, 'Please wait before requesting another code')
+  async requestEmailCode(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: RequestEmailCodeDto,
+  ): Promise<void> {
+    await this.me.requestEmailCode(user, dto.action);
+  }
+
   @ThrottlePreset('sensitive')
   @Post('email/change')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: 'Request an email change',
     description:
-      'Re-authenticates with the password, mails a confirmation link to the new address and a notice to ' +
+      'Re-authenticates with password, MFA or current-inbox code, mails a confirmation link to the new address and a notice to ' +
       'the old one. The address changes once the link is confirmed (`POST /me/email/confirm`).',
   })
   @ApiAcceptedResponse({ description: 'Confirmation mail sent' })
-  @ApiErrorResponse(403, '`INVALID_CREDENTIALS` – wrong password')
+  @ApiErrorResponse(403, '`INVALID_CREDENTIALS` or `OTP_INVALID`')
   @ApiErrorResponse(409, '`EMAIL_TAKEN`')
   async requestEmailChange(
     @CurrentUser() user: AuthUser,
@@ -199,18 +216,18 @@ export class MeController {
   @ApiOperation({
     summary: 'Delete my account (after a grace period)',
     description:
-      'Re-authenticates with the password, hides the profile, revokes every session and schedules the ' +
+      'Re-authenticates with password, MFA or current-inbox code, hides the profile, revokes every session and schedules the ' +
       'irreversible deletion after `ACCOUNT_DELETION_GRACE_DAYS`. Signing in again cancels it.',
   })
   @ApiAcceptedResponse({ type: DeletionScheduledDto })
-  @ApiErrorResponse(403, '`INVALID_CREDENTIALS` – wrong password')
+  @ApiErrorResponse(403, '`INVALID_CREDENTIALS` or `OTP_INVALID`')
   @ApiErrorResponse(409, 'The last super administrator cannot delete the account')
   async deleteAccount(
     @CurrentUser() user: AuthUser,
     @Body() dto: DeleteAccountDto,
     @ClientMeta() meta: RequestMetadata,
   ): Promise<DeletionScheduledDto> {
-    const scheduledAt = await this.me.requestDeletion(user, dto.password, meta);
+    const scheduledAt = await this.me.requestDeletion(user, dto, meta);
     return { deletionScheduledAt: scheduledAt.toISOString() };
   }
 

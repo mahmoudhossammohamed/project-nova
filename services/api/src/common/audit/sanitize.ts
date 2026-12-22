@@ -1,5 +1,5 @@
 const SENSITIVE_KEY =
-  /pass(word)?|secret|token|authorization|cookie|signature|hash|credential|apikey|api_key/i;
+  /pass(word)?|secret|token|authorization|cookie|signature|hash|credential|apikey|api_key|otp|mfa|recovery|idtoken|phone|\bcode\b/i;
 const MAX_STRING_LENGTH = 500;
 const MAX_DEPTH = 4;
 const MAX_ENTRIES = 50;

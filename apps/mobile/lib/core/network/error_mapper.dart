@@ -70,6 +70,12 @@ class ApiErrorEnvelope {
 
   /// Non-list `details` payload (e.g. `{ retryAfter: 30 }`).
   final Map<String, Object?>? details;
+
+  /// `details.reason` (e.g. why an account was restricted), if it is text.
+  String? get reason {
+    final value = details?['reason'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
 }
 
 /// Converts anything Dio can throw into a typed [AppFailure].
@@ -132,6 +138,9 @@ AppFailure mapErrorResponse(Response<Object?> response) {
       );
     case 403:
       return ForbiddenFailure(
+        restrictionReason: code == ApiErrorCode.accountRestricted
+            ? envelope?.reason
+            : null,
         message: message,
         code: code,
         requestId: requestId,

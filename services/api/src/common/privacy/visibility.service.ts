@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, UserStatus } from '../../generated/prisma/client';
+import { isPublicStatus } from '../auth/account-status';
 import { RelationshipsService, type UserRelation } from './relationships.service';
 import {
   commentVisibleWhere,
@@ -40,7 +41,7 @@ export function resolveUserAccess(
   relation: Pick<UserRelation, 'isBlocked' | 'isFollowing'> | null,
 ): UserAccess {
   if (viewerId && viewerId === target.id) return 'SELF';
-  if (target.status !== UserStatus.ACTIVE) return 'UNAVAILABLE';
+  if (!isPublicStatus(target.status)) return 'UNAVAILABLE';
   if (!viewerId) return target.isPrivate ? 'PRIVATE' : 'ALLOWED';
   if (relation?.isBlocked) return 'BLOCKED';
   if (!target.isPrivate || relation?.isFollowing) return 'ALLOWED';

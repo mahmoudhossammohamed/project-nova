@@ -15,7 +15,7 @@ test('moderators cannot ban or change roles; super admins can', () => {
   assert.equal(hasPermission('ADMIN', Permission.USERS_ROLE), false);
   assert.equal(hasPermission('SUPER_ADMIN', Permission.USERS_ROLE), true);
   assert.equal(hasPermission('USER', Permission.ANALYTICS_READ), false);
-  assert.deepEqual([...ADMIN_ROLES], ['MODERATOR', 'ADMIN', 'SUPER_ADMIN']);
+  assert.deepEqual([...ADMIN_ROLES], ['SUPPORT', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN']);
 });
 
 test('storage keys are safe and private prefixes are detected', () => {

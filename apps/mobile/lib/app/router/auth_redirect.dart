@@ -10,7 +10,7 @@ import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
 /// | ---------------- | --------------------------------------------------------------- |
 /// | unknown          | everything → `/splash?from=<target>` (session is being restored) |
 /// | unauthenticated  | first run → `/onboarding`; public routes stay; the rest → `/login?from=<target>` |
-/// | authenticated    | guest-only routes → `from` (if internal) or `/home`; restricted accounts → `/account-restricted` (they may also open delete-account, as the API allows `/me/delete*`) |
+/// | authenticated    | guest-only routes → `from` (if internal) or `/home`; restricted accounts → `/account-restricted` (they may also open delete-account, as the API allows `/me/delete*`); read-only unverified accounts (`PENDING_VERIFICATION`) → `/verify-email` once after sign-in, but they may browse everywhere |
 String? resolveAuthRedirect({
   required AuthState auth,
   required Uri uri,
@@ -53,7 +53,16 @@ String? resolveAuthRedirect({
       }
       if (path == AppRoutes.accountRestricted) return AppRoutes.home;
       if (path == '/' || AppRoutes.guestOnlyPaths.contains(path)) {
-        return _afterSignIn(uri.queryParameters['from']);
+        final destination = _afterSignIn(uri.queryParameters['from']);
+        // Read-only (unverified) accounts land on the verify-email screen
+        // first; "Continue" there leads on to the intended destination.
+        if (user.isPendingVerification) {
+          return _withFrom(
+            AppRoutes.verifyEmail,
+            destination == AppRoutes.home ? null : destination,
+          );
+        }
+        return destination;
       }
       return null;
   }

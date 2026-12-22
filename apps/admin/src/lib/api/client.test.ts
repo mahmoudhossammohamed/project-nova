@@ -215,6 +215,17 @@ describe('ApiClient token refresh', () => {
     expect(store.current()).toBeNull();
   });
 
+  it('does not treat an MFA challenge (401 MFA_INVALID) as an expired session', async () => {
+    const store = memoryStore(makeSession());
+    const fetchImpl = vi.fn(async () => jsonResponse({ code: 'MFA_INVALID' }, { status: 401 }));
+    const client = new ApiClient({ baseUrl: 'http://api.test', store, fetchImpl, now: () => NOW });
+    await expect(
+      client.request({ method: 'POST', path: '/auth/mfa/disable', body: { password: 'x' } }),
+    ).rejects.toMatchObject({ status: 401, code: 'MFA_INVALID' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(store.current()).not.toBeNull();
+  });
+
   it('asks the caller to redirect when the cookie cannot be rewritten in this context', async () => {
     const store = memoryStore(makeSession({ accessExpiresAt: NOW - 1 }), false);
     const { fetchImpl } = refreshingFetch();

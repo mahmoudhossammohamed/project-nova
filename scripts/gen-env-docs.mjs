@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+const read = (p) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const DOC = 'docs/ENVIRONMENT_SETUP.md';
 const BEGIN = '<!-- BEGIN GENERATED: env tables (node scripts/gen-env-docs.mjs --write) -->';
 const END = '<!-- END GENERATED -->';
@@ -54,6 +54,68 @@ const META = {
   ],
   QUEUE_PREFIX: ['BullMQ key prefix; API and worker must use the same value'],
   JWT_ACCESS_SECRET: ['HMAC secret of access tokens (≥ 32 chars, random)', true, 'prod'],
+  JWT_ACCESS_SECRET_PREVIOUS: [
+    'Comma-separated verify-only secrets of retired signing keys (rotation window; remove after one access-token lifetime)',
+    true,
+  ],
+  DATA_ENCRYPTION_KEYS: [
+    'Field-encryption keys `<id>:<base64 32 bytes>` (comma separated). The first key encrypts, every key decrypts (rotation)',
+    true,
+    'prod',
+  ],
+  DATA_BLIND_INDEX_KEY: [
+    'HMAC key of the blind indexes (phone-number uniqueness). Never rotate without re-indexing (≥ 32 chars)',
+    true,
+    'prod',
+  ],
+  AUTH_REQUIRE_VERIFIED_EMAIL: [
+    'New accounts are `PENDING_VERIFICATION` (read-only) until the e-mail address is confirmed',
+  ],
+  STAFF_REQUIRE_MFA: [
+    'Staff roles need an enrolled TOTP factor for `/admin` routes. Unset = on in production, off elsewhere',
+  ],
+  MFA_ISSUER: ['Issuer name shown in authenticator apps (defaults to `APP_NAME`)'],
+  SECURITY_NEW_DEVICE_ALERTS: [
+    'E-mail the owner when a sign-in comes from a never-seen device/network',
+  ],
+  AUDIT_LOG_RETENTION_DAYS: [
+    'Audit-log (and security-event) retention in days; `0` keeps everything',
+  ],
+  SMS_PROVIDER: [
+    '`console` (dev/test) or `twilio`. Unset in production = phone verification disabled; `console` is refused in production',
+  ],
+  TWILIO_ACCOUNT_SID: ['Twilio account SID (when `SMS_PROVIDER=twilio`)'],
+  TWILIO_AUTH_TOKEN: ['Twilio auth token (when `SMS_PROVIDER=twilio`)', true],
+  TWILIO_FROM: ['Sender number or Messaging Service SID (`MG…`)'],
+  PHONE_OTP_TTL_MINUTES: ['Lifetime of a phone verification code'],
+  PHONE_OTP_MAX_ATTEMPTS: ['Wrong guesses allowed per code'],
+  PHONE_OTP_RESEND_SECONDS: ['Minimum time between two codes for one user'],
+  PHONE_OTP_MAX_SENDS_PER_HOUR: ['Codes one user may request per hour'],
+  OAUTH_GOOGLE_CLIENT_IDS: [
+    'Comma-separated Google OAuth client ids (ID-token audiences); enables Google sign-in',
+  ],
+  OAUTH_APPLE_CLIENT_IDS: [
+    'Comma-separated Apple service/bundle ids (ID-token audiences); enables Sign in with Apple',
+  ],
+  OAUTH_OIDC_ISSUER: [
+    'Issuer URL of a generic OpenID Connect provider (discovery is used for the JWKS)',
+  ],
+  OAUTH_OIDC_CLIENT_IDS: ['Client ids (audiences) accepted from the generic OIDC provider'],
+  VERIFICATION_VALIDITY_DAYS: ['Days an approved verification stays valid (`0` = never expires)'],
+  VERIFICATION_EVIDENCE_RETENTION_DAYS: [
+    'Days after the decision that uploaded verification documents are deleted',
+  ],
+  VERIFICATION_APPEAL_WINDOW_DAYS: ['Days a rejected verification request can be appealed'],
+  MALWARE_SCAN_PROVIDER: [
+    '`clamav` (scan completed uploads with a clamd daemon, fail closed) or `none`. Must be set explicitly in production',
+    false,
+    'prod',
+  ],
+  CLAMAV_HOST: ['Host of the clamd daemon'],
+  CLAMAV_PORT: ['TCP port of the clamd daemon'],
+  CLAMAV_TIMEOUT_MS: [
+    'Per-scan timeout; a timeout counts as "not scanned" and the upload is refused',
+  ],
   JWT_ACCESS_TTL: ['Access-token lifetime (`15m`, `1h`)'],
   REFRESH_TOKEN_TTL_DAYS: ['Refresh-token lifetime in days'],
   INTERNAL_API_TOKEN: [

@@ -14,21 +14,24 @@ function mockFetch(login: Response) {
 }
 
 describe('authenticateStaff', () => {
-  it.each(['MODERATOR', 'ADMIN', 'SUPER_ADMIN'])('creates a session for %s', async (role) => {
-    const fetchImpl = mockFetch(jsonResponse(authApiResponse(role)));
-    const result = await authenticateStaff({ ...base, fetchImpl });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.session.user.role).toBe(role);
-    expect(result.session.accessToken).toBe('new-access');
-    expect(result.session.accessExpiresAt).toBe(NOW + 900_000);
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://api.test/api/v1/auth/login');
-    expect(JSON.parse(String(init.body))).toMatchObject({
-      identifier: 'staff',
-      password: 'pw-123456',
-    });
-  });
+  it.each(['SUPPORT', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'])(
+    'creates a session for %s',
+    async (role) => {
+      const fetchImpl = mockFetch(jsonResponse(authApiResponse(role)));
+      const result = await authenticateStaff({ ...base, fetchImpl });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.session.user.role).toBe(role);
+      expect(result.session.accessToken).toBe('new-access');
+      expect(result.session.accessExpiresAt).toBe(NOW + 900_000);
+      const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toBe('http://api.test/api/v1/auth/login');
+      expect(JSON.parse(String(init.body))).toMatchObject({
+        identifier: 'staff',
+        password: 'pw-123456',
+      });
+    },
+  );
 
   it('rejects regular users with the same generic outcome and revokes the remote session', async () => {
     const fetchImpl = mockFetch(jsonResponse(authApiResponse('USER')));
@@ -51,6 +54,43 @@ describe('authenticateStaff', () => {
     expect(await authenticateStaff({ ...base, fetchImpl })).toEqual({
       ok: false,
       reason: 'invalid',
+    });
+  });
+
+  it('reports MFA_REQUIRED and MFA_INVALID as their own outcomes', async () => {
+    expect(
+      await authenticateStaff({
+        ...base,
+        fetchImpl: mockFetch(jsonResponse({ code: 'MFA_REQUIRED' }, { status: 401 })),
+      }),
+    ).toEqual({ ok: false, reason: 'mfa_required' });
+    expect(
+      await authenticateStaff({
+        ...base,
+        fetchImpl: mockFetch(jsonResponse({ code: 'MFA_INVALID' }, { status: 401 })),
+      }),
+    ).toEqual({ ok: false, reason: 'mfa_invalid' });
+  });
+
+  it('sends the authenticator code or, alternatively, the recovery code', async () => {
+    const body = async (extra: { mfaCode?: string; recoveryCode?: string }) => {
+      const fetchImpl = mockFetch(jsonResponse(authApiResponse('ADMIN')));
+      await authenticateStaff({ ...base, ...extra, fetchImpl });
+      const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+      return JSON.parse(String(init.body)) as Record<string, unknown>;
+    };
+    expect(await body({})).not.toHaveProperty('mfaCode');
+    expect(await body({ mfaCode: '123456' })).toMatchObject({ mfaCode: '123456' });
+    const recovery = await body({ recoveryCode: 'abcd-efgh' });
+    expect(recovery).toMatchObject({ recoveryCode: 'abcd-efgh' });
+    expect(recovery).not.toHaveProperty('mfaCode');
+  });
+
+  it('keeps rate limiting distinct for MFA attempts (429)', async () => {
+    const fetchImpl = mockFetch(jsonResponse({ code: 'RATE_LIMITED' }, { status: 429 }));
+    expect(await authenticateStaff({ ...base, mfaCode: '123456', fetchImpl })).toEqual({
+      ok: false,
+      reason: 'rate_limited',
     });
   });
 

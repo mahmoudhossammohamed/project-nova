@@ -21,10 +21,15 @@ import {
 } from '../../common/presenters';
 import { normalizeEmail, normalizeUsername } from '../../common/validation';
 import { OneTimeTokenService } from '../auth/one-time-token.service';
+import { MfaService } from '../auth/mfa/mfa.service';
 import { PasswordService } from '../auth/password.service';
 import { SessionService } from '../auth/session.service';
+import { EmailReauthService } from './email-reauth.service';
 import type {
+  DeleteAccountDto,
   ChangeEmailDto,
+  ReauthDto,
+  RequestEmailCodeDto,
   RegisterDeviceDto,
   UpdateProfileDto,
   UpdateSettingsDto,
@@ -63,6 +68,8 @@ export class MeService {
     private readonly audit: AuditService,
     private readonly ports: FeaturePortsService,
     private readonly realtime: RealtimeService,
+    private readonly mfa: MfaService,
+    private readonly emailReauth: EmailReauthService,
   ) {}
 
   async getMe(userId: string): Promise<MeViewDto> {
@@ -194,6 +201,45 @@ export class MeService {
   // E-mail change
   // ---------------------------------------------------------------------------------------------
 
+  async requestEmailCode(user: AuthUser, action: RequestEmailCodeDto['action']): Promise<void> {
+    if (action !== 'delete-account' && user.status !== UserStatus.ACTIVE) {
+      throw ApiException.forbidden('This account cannot change its email');
+    }
+    const row = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { email: true, passwordHash: true, settings: { select: { language: true } } },
+    });
+    if (this.passwords.hasUsablePassword(row.passwordHash) || (await this.mfa.isEnabled(user.id))) {
+      throw ApiException.forbidden(
+        'Use your password or second factor',
+        ErrorCode.INVALID_CREDENTIALS,
+      );
+    }
+    await this.emailReauth.send(user, row.email, action, row.settings?.language);
+  }
+
+  private async reauthenticate(
+    user: AuthUser,
+    row: { email: string; passwordHash: string },
+    action: RequestEmailCodeDto['action'],
+    credentials: ReauthDto,
+    meta: RequestMetadata,
+  ): Promise<void> {
+    if (this.passwords.hasUsablePassword(row.passwordHash)) {
+      if (!credentials.password) {
+        throw ApiException.validation([{ field: 'password', message: 'password is required' }]);
+      }
+      if (!(await this.passwords.verify(row.passwordHash, credentials.password))) {
+        throw ApiException.forbidden('Password is incorrect', ErrorCode.INVALID_CREDENTIALS);
+      }
+      return;
+    }
+    if (await this.mfa.isEnabled(user.id)) {
+      return this.mfa.assertSecondFactor(user.id, credentials, meta);
+    }
+    await this.emailReauth.verify(user, row.email, action, credentials.emailCode);
+  }
+
   async requestEmailChange(
     user: AuthUser,
     dto: ChangeEmailDto,
@@ -208,9 +254,7 @@ export class MeService {
         settings: { select: { language: true } },
       },
     });
-    if (!(await this.passwords.verify(row.passwordHash, dto.password))) {
-      throw ApiException.forbidden('Password is incorrect', ErrorCode.INVALID_CREDENTIALS);
-    }
+    await this.reauthenticate(user, row, 'email-change', dto, meta);
     const newEmail = normalizeEmail(dto.newEmail);
     if (newEmail === row.email) {
       throw ApiException.validation([
@@ -361,7 +405,11 @@ export class MeService {
    * `PENDING_DELETION` (hidden from everyone); suspended / banned accounts keep their status. Every session
    * is revoked; signing in again (or `POST /me/delete/cancel`) cancels the deletion.
    */
-  async requestDeletion(user: AuthUser, password: string, meta: RequestMetadata): Promise<Date> {
+  async requestDeletion(
+    user: AuthUser,
+    credentials: DeleteAccountDto,
+    meta: RequestMetadata,
+  ): Promise<Date> {
     const row = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       select: {
@@ -374,9 +422,7 @@ export class MeService {
         settings: { select: { language: true } },
       },
     });
-    if (!(await this.passwords.verify(row.passwordHash, password))) {
-      throw ApiException.forbidden('Password is incorrect', ErrorCode.INVALID_CREDENTIALS);
-    }
+    await this.reauthenticate(user, row, 'delete-account', credentials, meta);
     if (row.deletionScheduledAt) return row.deletionScheduledAt;
     if (row.role === UserRole.SUPER_ADMIN) {
       const others = await this.prisma.user.count({

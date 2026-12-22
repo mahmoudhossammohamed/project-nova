@@ -3,9 +3,10 @@ import { ReportReason, UserRole } from '../../generated/prisma/client';
 /** Roles from least to most privileged; used for “cannot act on equal or higher roles”. */
 export const ROLE_RANK: Record<UserRole, number> = {
   USER: 0,
-  MODERATOR: 1,
-  ADMIN: 2,
-  SUPER_ADMIN: 3,
+  SUPPORT: 1,
+  MODERATOR: 2,
+  ADMIN: 3,
+  SUPER_ADMIN: 4,
 };
 
 /** Reasons that move a case up the queue (self-harm and violence first). */
@@ -32,6 +33,7 @@ export const APPEALABLE_ACTIONS = [
   'REMOVE_CONTENT',
   'WARN_USER',
   'SUSPEND_USER',
+  'RESTRICT_USER',
   'BAN_USER',
 ] as const;
 /** Actions shown to the affected user in `GET /me/moderation`. */
@@ -40,6 +42,7 @@ export const USER_VISIBLE_ACTIONS = [
   'RESTORE_CONTENT',
   'WARN_USER',
   'SUSPEND_USER',
+  'RESTRICT_USER',
   'BAN_USER',
   'RESTORE_USER',
   'REVOKE_VERIFICATION',

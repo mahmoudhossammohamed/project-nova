@@ -189,18 +189,50 @@ export class UpdateSettingsDto {
   notificationPrefs?: Record<string, { inApp?: boolean; push?: boolean }>;
 }
 
-export class ChangeEmailDto {
+const REAUTH_ACTIONS = ['email-change', 'delete-account'] as const;
+
+export class RequestEmailCodeDto {
+  @ApiProperty({ enum: REAUTH_ACTIONS })
+  @IsIn(REAUTH_ACTIONS)
+  action!: (typeof REAUTH_ACTIONS)[number];
+}
+
+export class ReauthDto {
+  @ApiPropertyOptional({
+    description:
+      'Current password (re-authentication). Not needed for accounts without a password ' +
+      '(social sign-in only), which must send `mfaCode` instead when MFA is enabled.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  password?: string;
+
+  @ApiPropertyOptional({ example: '123456' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'mfaCode must be 6 digits' })
+  mfaCode?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  recoveryCode?: string;
+
+  @ApiPropertyOptional({ description: 'Current-inbox code for passwordless accounts without MFA' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'emailCode must be 6 digits' })
+  emailCode?: string;
+}
+
+export class ChangeEmailDto extends ReauthDto {
   @ApiProperty({ example: 'new@example.com' })
   @TrimLowercase()
   @IsEmail({}, { message: 'newEmail must be a valid email address' })
   @MaxLength(254)
   newEmail!: string;
-
-  @ApiProperty({ description: 'Current password (re-authentication)' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(1024)
-  password!: string;
 }
 
 export class ConfirmEmailChangeDto {
@@ -224,13 +256,7 @@ export class RegisterDeviceDto {
   platform!: (typeof DEVICE_PLATFORMS)[number];
 }
 
-export class DeleteAccountDto {
-  @ApiProperty({ description: 'Current password (re-authentication)' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(1024)
-  password!: string;
-}
+export class DeleteAccountDto extends ReauthDto {}
 
 export class DeletionScheduledDto {
   @ApiProperty({

@@ -92,6 +92,15 @@ export class DataExportService {
     const fr = cap(followers, limits.relations);
     const b = cap(blocks, limits.relations);
     const me = await this.presenter.toMeView(user);
+    const [identities, activeSessions] = await Promise.all([
+      this.prisma.oAuthIdentity.findMany({ where: { userId }, select: { provider: true } }),
+      this.prisma.refreshToken
+        .findMany({
+          where: { userId, revokedAt: null, replacedById: null, expiresAt: { gt: new Date() } },
+          select: { id: true },
+        })
+        .then((rows) => rows.length),
+    ]);
 
     return {
       exportedAt: new Date().toISOString(),
@@ -109,6 +118,14 @@ export class DataExportService {
       },
       profile: me.profile,
       settings: me.settings,
+      security: {
+        phoneVerified: me.phoneVerified,
+        phoneMasked: me.phoneMasked,
+        mfaEnabled: me.mfaEnabled,
+        accountType: me.accountType,
+        linkedProviders: identities.map((identity) => identity.provider),
+        activeSessions,
+      },
       counts,
       videos: v.items.map((video) => ({
         ...video,

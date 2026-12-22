@@ -9,6 +9,7 @@ import { AdminUsersController } from './admin-users.controller';
 import { AdminUsersService } from './admin-users.service';
 import { VerificationController } from './verification.controller';
 import { VerificationService } from './verification.service';
+import { ExpireVerificationsTask, PurgeVerificationEvidenceTask } from './verification.tasks';
 
 /** Staff API (`/admin/*`) and the user-side verification flow (`/me/verification`). */
 @Module({
@@ -19,6 +20,13 @@ import { VerificationService } from './verification.service';
     AdminSystemController,
     VerificationController,
   ],
-  providers: [AdminUsersService, AdminContentService, AdminSystemService, VerificationService],
+  providers: [
+    AdminUsersService,
+    AdminContentService,
+    AdminSystemService,
+    VerificationService,
+    ExpireVerificationsTask,
+    PurgeVerificationEvidenceTask,
+  ],
 })
 export class AdminModule {}

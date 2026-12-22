@@ -15,6 +15,7 @@ export class MetricsService implements OnModuleDestroy {
   readonly registry = new Registry();
   private readonly httpDuration: Histogram<'method' | 'route' | 'status'>;
   private readonly httpRequests: Counter<'method' | 'route' | 'status'>;
+  private readonly securityEvents: Counter<'event'>;
 
   constructor(
     private readonly queues: QueuesService,
@@ -33,6 +34,12 @@ export class MetricsService implements OnModuleDestroy {
       name: 'nova_http_requests_total',
       help: 'HTTP requests by method, route template and status code',
       labelNames: ['method', 'route', 'status'],
+      registers: [this.registry],
+    });
+    this.securityEvents = new Counter({
+      name: 'nova_security_events_total',
+      help: 'Security-relevant events (failed logins, lock-outs, refresh-token reuse, MFA failures, rejected uploads, ...)',
+      labelNames: ['event'],
       registers: [this.registry],
     });
 
@@ -74,6 +81,10 @@ export class MetricsService implements OnModuleDestroy {
     const labels = { method, route, status: String(status) };
     this.httpDuration.observe(labels, seconds);
     this.httpRequests.inc(labels);
+  }
+
+  observeSecurityEvent(event: string): void {
+    this.securityEvents.inc({ event });
   }
 
   render(): Promise<string> {

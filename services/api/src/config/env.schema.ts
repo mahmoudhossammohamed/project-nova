@@ -7,6 +7,12 @@ export const DEV_DATABASE_URL = 'postgresql://nova:nova@localhost:5432/nova_api_
 export const DEV_REDIS_URL = 'redis://localhost:6379/1';
 export const DEV_JWT_ACCESS_SECRET = 'dev-only-access-secret-do-not-use-in-production';
 export const DEV_INTERNAL_API_TOKEN = 'dev-only-internal-token-do-not-use-in-production';
+/** 32 bytes (base64) – development only; production must configure its own `DATA_ENCRYPTION_KEYS`. */
+export const DEV_DATA_ENCRYPTION_KEY_ID = 'dev';
+export const DEV_DATA_ENCRYPTION_KEY = Buffer.from('dev-only-field-encryption-key-32b!!')
+  .subarray(0, 32)
+  .toString('base64');
+export const DEV_DATA_BLIND_INDEX_KEY = 'dev-only-blind-index-key-do-not-use-in-production';
 
 const MIN_SECRET_LENGTH_PRODUCTION = 32;
 const MIN_SECRET_LENGTH_DEV = 16;
@@ -84,11 +90,18 @@ const envSchema = z.object({
     .default('bull'),
 
   JWT_ACCESS_SECRET: z.string().trim().optional(),
+  /** Verify-only secrets of retired signing keys (key rotation window, see docs/security/TOKEN_LIFECYCLE.md). */
+  JWT_ACCESS_SECRET_PREVIOUS: csv.optional(),
   JWT_ACCESS_TTL: z.string().trim().default('15m'),
   REFRESH_TOKEN_TTL_DAYS: positiveInt(1, 365).default(30),
   INTERNAL_API_TOKEN: z.string().trim().optional(),
   MEDIA_SIGNING_SECRET: z.string().trim().optional(),
   MEDIA_URL_TTL_SECONDS: positiveInt(30, 86_400).default(600),
+
+  /** Field encryption keys `id:base64(32 bytes)`; the FIRST entry encrypts, all entries decrypt. */
+  DATA_ENCRYPTION_KEYS: csv.optional(),
+  /** HMAC key of the blind indexes (phone uniqueness). Never rotate without re-indexing. */
+  DATA_BLIND_INDEX_KEY: z.string().trim().optional(),
 
   ARGON2_MEMORY_KIB: positiveInt(1024, 4_194_304).default(19_456),
   ARGON2_TIME_COST: positiveInt(1, 20).default(2),
@@ -98,6 +111,38 @@ const envSchema = z.object({
   EMAIL_VERIFICATION_TTL_HOURS: positiveInt(1, 168).default(24),
   PASSWORD_RESET_TTL_MINUTES: positiveInt(5, 1440).default(60),
   REGISTRATION_OPEN: z.stringbool().optional(),
+  /** New accounts stay PENDING_VERIFICATION (read-only) until the e-mail address is confirmed. */
+  AUTH_REQUIRE_VERIFIED_EMAIL: z.stringbool().default(false),
+  /** Staff roles need an enrolled TOTP factor to use permission-protected routes. Default: on in production. */
+  STAFF_REQUIRE_MFA: z.stringbool().optional(),
+  MFA_ISSUER: z.string().trim().min(1).max(64).optional(),
+  /** E-mail the user when a sign-in comes from a device/IP never seen for the account. */
+  SECURITY_NEW_DEVICE_ALERTS: z.stringbool().default(true),
+
+  SMS_PROVIDER: z.enum(['console', 'twilio']).optional(),
+  TWILIO_ACCOUNT_SID: z.string().trim().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM: z.string().trim().optional(),
+  PHONE_OTP_TTL_MINUTES: positiveInt(1, 60).default(10),
+  PHONE_OTP_MAX_ATTEMPTS: positiveInt(1, 20).default(5),
+  PHONE_OTP_RESEND_SECONDS: positiveInt(10, 3600).default(60),
+  PHONE_OTP_MAX_SENDS_PER_HOUR: positiveInt(1, 50).default(5),
+
+  /** OpenID Connect social login: a provider is enabled when it has at least one client id (= ID-token audience). */
+  OAUTH_GOOGLE_CLIENT_IDS: csv.optional(),
+  OAUTH_APPLE_CLIENT_IDS: csv.optional(),
+  OAUTH_OIDC_ISSUER: httpUrl.optional(),
+  OAUTH_OIDC_CLIENT_IDS: csv.optional(),
+
+  VERIFICATION_VALIDITY_DAYS: positiveInt(0, 3650).default(365),
+  VERIFICATION_EVIDENCE_RETENTION_DAYS: positiveInt(1, 3650).default(30),
+  VERIFICATION_APPEAL_WINDOW_DAYS: positiveInt(1, 365).default(30),
+
+  /** Antivirus scan of completed uploads: `none` (default in dev) or a ClamAV daemon (`clamd` TCP). */
+  MALWARE_SCAN_PROVIDER: z.enum(['none', 'clamav']).optional(),
+  CLAMAV_HOST: z.string().trim().default('localhost'),
+  CLAMAV_PORT: positiveInt(1, 65535).default(3310),
+  CLAMAV_TIMEOUT_MS: positiveInt(1000, 600_000).default(30_000),
 
   MAIL_PROVIDER: z.enum(['console', 'smtp']).optional(),
   MAIL_FROM: z.string().trim().min(3).default('PROJECT_NOVA <no-reply@nova.local>'),
@@ -109,6 +154,8 @@ const envSchema = z.object({
   SMTP_SECURE: z.stringbool().default(false),
 
   ACCOUNT_DELETION_GRACE_DAYS: positiveInt(0, 365).default(14),
+  /** Audit-log retention in days (security events included); `0` keeps them forever. */
+  AUDIT_LOG_RETENTION_DAYS: positiveInt(0, 3650).default(730),
   UPLOAD_MAX_VIDEO_MB: positiveInt(1, 10_240).default(300),
   UPLOAD_MAX_VIDEO_SECONDS: positiveInt(1, 36_000).default(180),
   UPLOAD_MAX_IMAGE_MB: positiveInt(1, 1000).default(10),
@@ -221,6 +268,43 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
     }
   }
   checkSecret('JWT_ACCESS_SECRET', env.JWT_ACCESS_SECRET, production, issues);
+  for (const previous of env.JWT_ACCESS_SECRET_PREVIOUS ?? []) {
+    checkSecret('JWT_ACCESS_SECRET_PREVIOUS', previous, production, issues);
+    if (previous === env.JWT_ACCESS_SECRET) {
+      issues.push('JWT_ACCESS_SECRET_PREVIOUS must not contain the active JWT_ACCESS_SECRET');
+    }
+  }
+  checkSecret('DATA_BLIND_INDEX_KEY', env.DATA_BLIND_INDEX_KEY, production, issues);
+  const encryptionKeys = parseEncryptionKeys(env.DATA_ENCRYPTION_KEYS ?? [], issues);
+  if (production) {
+    if (!env.DATA_ENCRYPTION_KEYS?.length)
+      issues.push('DATA_ENCRYPTION_KEYS is required in production');
+    if (!env.DATA_BLIND_INDEX_KEY) issues.push('DATA_BLIND_INDEX_KEY is required in production');
+    if (env.SMS_PROVIDER === 'console') {
+      issues.push(
+        'SMS_PROVIDER=console is not allowed in production; use twilio (or leave unset to disable phone verification)',
+      );
+    }
+    if (!env.MALWARE_SCAN_PROVIDER) {
+      issues.push(
+        'MALWARE_SCAN_PROVIDER must be set explicitly in production ("clamav" recommended, "none" to opt out)',
+      );
+    }
+  }
+  if (
+    env.SMS_PROVIDER === 'twilio' &&
+    !(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM)
+  ) {
+    issues.push(
+      'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM are required when SMS_PROVIDER=twilio',
+    );
+  }
+  if (env.OAUTH_OIDC_ISSUER && !env.OAUTH_OIDC_CLIENT_IDS?.length) {
+    issues.push('OAUTH_OIDC_CLIENT_IDS is required when OAUTH_OIDC_ISSUER is set');
+  }
+  if (production && env.OAUTH_OIDC_ISSUER && !env.OAUTH_OIDC_ISSUER.startsWith('https://')) {
+    issues.push('OAUTH_OIDC_ISSUER must use https in production');
+  }
   checkSecret('INTERNAL_API_TOKEN', env.INTERNAL_API_TOKEN, production, issues);
   checkSecret('MEDIA_SIGNING_SECRET', env.MEDIA_SIGNING_SECRET, production, issues);
   if (env.METRICS_TOKEN) checkSecret('METRICS_TOKEN', env.METRICS_TOKEN, production, issues);
@@ -275,9 +359,23 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
     redis: { url: env.REDIS_URL ?? DEV_REDIS_URL, queuePrefix: env.QUEUE_PREFIX },
     jwt: {
       accessSecret: env.JWT_ACCESS_SECRET ?? DEV_JWT_ACCESS_SECRET,
+      previousSecrets: env.JWT_ACCESS_SECRET_PREVIOUS ?? [],
       accessTtlSeconds,
       issuer: 'nova-api',
       audience: 'nova-clients',
+    },
+    encryption: {
+      activeKeyId: encryptionKeys[0]?.id ?? DEV_DATA_ENCRYPTION_KEY_ID,
+      keys:
+        encryptionKeys.length > 0
+          ? encryptionKeys
+          : [
+              {
+                id: DEV_DATA_ENCRYPTION_KEY_ID,
+                key: Buffer.from(DEV_DATA_ENCRYPTION_KEY, 'base64'),
+              },
+            ],
+      blindIndexKey: env.DATA_BLIND_INDEX_KEY ?? DEV_DATA_BLIND_INDEX_KEY,
     },
     internalApiToken: env.INTERNAL_API_TOKEN ?? DEV_INTERNAL_API_TOKEN,
     mediaSigningSecret: env.MEDIA_SIGNING_SECRET ?? DEV_MEDIA_SIGNING_SECRET,
@@ -289,11 +387,41 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
       loginMaxFailedAttempts: env.LOGIN_MAX_FAILED_ATTEMPTS,
       loginFailureWindowSeconds: env.LOGIN_FAILURE_WINDOW_SECONDS,
       registrationOpenDefault: env.REGISTRATION_OPEN ?? true,
+      requireVerifiedEmail: env.AUTH_REQUIRE_VERIFIED_EMAIL,
+      requireMfaForStaff: env.STAFF_REQUIRE_MFA ?? production,
+      mfaIssuer: env.MFA_ISSUER ?? env.APP_NAME,
+      newDeviceAlerts: env.SECURITY_NEW_DEVICE_ALERTS,
       argon2: {
         memoryCost: env.ARGON2_MEMORY_KIB,
         timeCost: env.ARGON2_TIME_COST,
         parallelism: env.ARGON2_PARALLELISM,
       },
+      phone: {
+        provider: env.SMS_PROVIDER ?? (production ? null : 'console'),
+        twilio: {
+          accountSid: env.TWILIO_ACCOUNT_SID ?? null,
+          authToken: env.TWILIO_AUTH_TOKEN ?? null,
+          from: env.TWILIO_FROM ?? null,
+        },
+        otpTtlMinutes: env.PHONE_OTP_TTL_MINUTES,
+        otpMaxAttempts: env.PHONE_OTP_MAX_ATTEMPTS,
+        resendSeconds: env.PHONE_OTP_RESEND_SECONDS,
+        maxSendsPerHour: env.PHONE_OTP_MAX_SENDS_PER_HOUR,
+      },
+      oauth: {
+        google: { clientIds: env.OAUTH_GOOGLE_CLIENT_IDS ?? [] },
+        apple: { clientIds: env.OAUTH_APPLE_CLIENT_IDS ?? [] },
+        oidc: { issuer: env.OAUTH_OIDC_ISSUER ?? null, clientIds: env.OAUTH_OIDC_CLIENT_IDS ?? [] },
+      },
+    },
+    verification: {
+      validityDays: env.VERIFICATION_VALIDITY_DAYS,
+      evidenceRetentionDays: env.VERIFICATION_EVIDENCE_RETENTION_DAYS,
+      appealWindowDays: env.VERIFICATION_APPEAL_WINDOW_DAYS,
+    },
+    malwareScan: {
+      provider: env.MALWARE_SCAN_PROVIDER ?? 'none',
+      clamav: { host: env.CLAMAV_HOST, port: env.CLAMAV_PORT, timeoutMs: env.CLAMAV_TIMEOUT_MS },
     },
     mail: {
       provider: env.MAIL_PROVIDER ?? 'console',
@@ -309,6 +437,7 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
       },
     },
     accountDeletionGraceDays: env.ACCOUNT_DELETION_GRACE_DAYS,
+    retention: { auditLogDays: env.AUDIT_LOG_RETENTION_DAYS },
     uploads: {
       maxVideoMb: env.UPLOAD_MAX_VIDEO_MB,
       maxVideoSeconds: env.UPLOAD_MAX_VIDEO_SECONDS,
@@ -354,4 +483,34 @@ export function parseConfig(source: RawEnv = process.env): AppConfig {
 export function extractMailbox(from: string): string {
   const match = /<([^>]+)>/.exec(from);
   return (match?.[1] ?? from).trim();
+}
+
+/** Parses `id:base64(32 bytes)` entries; problems are appended to `issues`. */
+function parseEncryptionKeys(
+  entries: string[],
+  issues: string[],
+): Array<{ id: string; key: Buffer }> {
+  const keys: Array<{ id: string; key: Buffer }> = [];
+  for (const entry of entries) {
+    const separator = entry.indexOf(':');
+    const id = separator > 0 ? entry.slice(0, separator) : '';
+    const encoded = separator > 0 ? entry.slice(separator + 1) : '';
+    if (!/^[A-Za-z0-9_-]{1,16}$/.test(id)) {
+      issues.push(
+        'DATA_ENCRYPTION_KEYS entries must look like "<id>:<base64 key>" (id: 1-16 of A-Za-z0-9_-)',
+      );
+      continue;
+    }
+    const key = Buffer.from(encoded, 'base64');
+    if (key.length !== 32) {
+      issues.push(`DATA_ENCRYPTION_KEYS key "${id}" must be exactly 32 bytes (base64 encoded)`);
+      continue;
+    }
+    if (keys.some((existing) => existing.id === id)) {
+      issues.push(`DATA_ENCRYPTION_KEYS contains the key id "${id}" twice`);
+      continue;
+    }
+    keys.push({ id, key });
+  }
+  return keys;
 }

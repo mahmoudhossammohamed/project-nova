@@ -2,7 +2,7 @@ import { analytics, audit, settings } from './system';
 import { actions, appeals, cases, rules, verification } from './moderation';
 import { categories, comments, hashtags, videos } from './content';
 import { dashboard, users } from './dashboard';
-import { auth, common, errors, nav, noAccess, shell, validation } from './common';
+import { auth, common, errors, nav, noAccess, security, shell, validation } from './common';
 import { enums } from './enums';
 
 /** Source-of-truth catalogue; every UI string lives here. Other locales may be partial. */
@@ -14,6 +14,7 @@ export const en = {
   noAccess,
   errors,
   validation,
+  security,
   enums,
   dashboard,
   users,

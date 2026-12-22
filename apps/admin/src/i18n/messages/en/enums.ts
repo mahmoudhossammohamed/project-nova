@@ -1,6 +1,8 @@
 export const enums = {
   userStatus: {
     ACTIVE: 'Active',
+    PENDING_VERIFICATION: 'Pending verification',
+    RESTRICTED: 'Restricted',
     SUSPENDED: 'Suspended',
     BANNED: 'Banned',
     PENDING_DELETION: 'Pending deletion',
@@ -8,10 +10,12 @@ export const enums = {
   },
   role: {
     USER: 'User',
+    SUPPORT: 'Support',
     MODERATOR: 'Moderator',
     ADMIN: 'Admin',
     SUPER_ADMIN: 'Super admin',
   },
+  accountType: { PERSONAL: 'Personal', CREATOR: 'Creator', BUSINESS: 'Business' },
   visibility: { PUBLIC: 'Public', FOLLOWERS: 'Followers', PRIVATE: 'Private' },
   processing: {
     PENDING_UPLOAD: 'Awaiting upload',
@@ -53,6 +57,7 @@ export const enums = {
     RESTORE_CONTENT: 'Content restored',
     WARN_USER: 'User warned',
     SUSPEND_USER: 'User suspended',
+    RESTRICT_USER: 'User restricted',
     BAN_USER: 'User banned',
     RESTORE_USER: 'User restored',
     DISMISS_CASE: 'Case dismissed',

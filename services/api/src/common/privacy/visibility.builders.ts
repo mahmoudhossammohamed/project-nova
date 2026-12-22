@@ -2,9 +2,9 @@ import {
   ModerationStatus,
   Prisma,
   ProcessingStatus,
-  UserStatus,
   Visibility,
 } from '../../generated/prisma/client';
+import { PUBLIC_USER_STATUSES } from '../auth/account-status';
 
 /**
  * Pure Prisma `where` builders for the privacy rules (see docs/architecture/PRIVACY_AND_VISIBILITY.md).
@@ -14,7 +14,7 @@ import {
 
 /** Author/owner is ACTIVE and no block exists between them and the viewer (either direction). */
 export function activeUnblockedUserWhere(viewerId: string | null): Prisma.UserWhereInput {
-  const where: Prisma.UserWhereInput = { status: UserStatus.ACTIVE };
+  const where: Prisma.UserWhereInput = { status: { in: PUBLIC_USER_STATUSES } };
   if (!viewerId) return where;
   return {
     ...where,

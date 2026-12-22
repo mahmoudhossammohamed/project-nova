@@ -109,3 +109,84 @@ describe('loginAction', () => {
     expect(fetchMock).toHaveBeenCalledTimes(8);
   });
 });
+
+describe('loginAction with two-factor authentication', () => {
+  const loginBody = (fetchMock: ReturnType<typeof stubApi>, call = 0) => {
+    const init = (fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1];
+    return JSON.parse(String(init.body)) as Record<string, unknown>;
+  };
+
+  it('asks for the second step when the API answers MFA_REQUIRED, without leaking the password', async () => {
+    stubApi(jsonResponse({ code: 'MFA_REQUIRED' }, { status: 401 }));
+    const id = uniqueId();
+    const state = await loginAction({}, form({ identifier: id, password: 'pw-123456' }));
+    expect(state).toEqual({ error: 'mfa_required', identifier: id, mfa: true });
+    expect(JSON.stringify(state)).not.toContain('pw-123456');
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+
+  it('signs in when the second step carries a valid code (spaces tolerated)', async () => {
+    const fetchMock = stubApi(jsonResponse(authApiResponse('SUPPORT')));
+    await expect(
+      loginAction(
+        {},
+        form({
+          identifier: uniqueId(),
+          password: 'pw-123456',
+          mfaCode: '123 456',
+          returnTo: '/users',
+        }),
+      ),
+    ).rejects.toMatchObject({ digest: 'NEXT_REDIRECT;replace;/users' });
+    expect(loginBody(fetchMock)).toMatchObject({ password: 'pw-123456', mfaCode: '123456' });
+    const decoded = await decryptSession(jar.set.mock.calls[0]![1], TEST_SECRET);
+    expect(decoded?.user.role).toBe('SUPPORT');
+  });
+
+  it('forwards a recovery code instead of the authenticator code', async () => {
+    const fetchMock = stubApi(jsonResponse(authApiResponse('ADMIN')));
+    await expect(
+      loginAction(
+        {},
+        form({ identifier: uniqueId(), password: 'pw-123456', recoveryCode: ' abcd-efgh-ijkl ' }),
+      ),
+    ).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT') });
+    const body = loginBody(fetchMock);
+    expect(body).toMatchObject({ recoveryCode: 'abcd-efgh-ijkl' });
+    expect(body).not.toHaveProperty('mfaCode');
+  });
+
+  it('keeps the code step and reports MFA_INVALID for a wrong code', async () => {
+    stubApi(jsonResponse({ code: 'MFA_INVALID' }, { status: 401 }));
+    const id = uniqueId();
+    const state = await loginAction(
+      {},
+      form({ identifier: id, password: 'pw-123456', mfaCode: '000000' }),
+    );
+    expect(state).toEqual({ error: 'mfa_invalid', identifier: id, mfa: true });
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+
+  it('keeps the code step on rate limiting and on a malformed or missing code, without calling the API', async () => {
+    const fetchMock = stubApi(jsonResponse({ code: 'RATE_LIMITED' }, { status: 429 }));
+    const id = uniqueId();
+    expect(
+      await loginAction({}, form({ identifier: id, password: 'pw-123456', mfaCode: '123456' })),
+    ).toMatchObject({ error: 'rate_limited', mfa: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const malformed = await loginAction(
+      {},
+      form({ identifier: id, password: 'pw-123456', mfaCode: '12ab' }),
+    );
+    expect(malformed).toMatchObject({ error: 'validation', mfa: true });
+    expect(malformed.fieldErrors).toHaveProperty('mfaCode');
+    const empty = await loginAction(
+      {},
+      form({ identifier: id, password: 'pw-123456', mfaCode: '' }),
+    );
+    expect(empty).toMatchObject({ error: 'validation', mfa: true });
+    expect(empty.fieldErrors).toHaveProperty('mfaCode');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

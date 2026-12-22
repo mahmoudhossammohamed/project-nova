@@ -73,11 +73,37 @@ final class UnauthorizedFailure extends AppFailure {
 
   /// True for a wrong identifier/password on login.
   bool get isInvalidCredentials => code == ApiErrorCode.invalidCredentials;
+
+  /// The password was right but the account needs a second factor.
+  bool get isMfaRequired => code == ApiErrorCode.mfaRequired;
+
+  /// The authenticator/recovery code was wrong, expired or already used.
+  bool get isMfaInvalid => code == ApiErrorCode.mfaInvalid;
 }
 
 /// `403`: authenticated but not allowed (incl. restricted accounts).
 final class ForbiddenFailure extends AppFailure {
-  const ForbiddenFailure({super.message, super.code, super.requestId});
+  const ForbiddenFailure({
+    this.restrictionReason,
+    super.message,
+    super.code,
+    super.requestId,
+  });
+
+  /// Why staff restricted the account (`details.reason` of
+  /// `ACCOUNT_RESTRICTED`), when the API sent one.
+  final String? restrictionReason;
+
+  /// The account is read-only until the e-mail address is confirmed.
+  bool get isPendingVerification =>
+      code == ApiErrorCode.accountPendingVerification;
+
+  /// The account is in staff-imposed read-only mode.
+  bool get isReadOnlyRestricted => code == ApiErrorCode.accountRestricted;
+
+  /// A write was rejected because of the account state (read-only modes);
+  /// the user stays signed in.
+  bool get isAccountStateBlock => isPendingVerification || isReadOnlyRestricted;
 
   /// The account is temporarily suspended.
   bool get isSuspended => code == ApiErrorCode.accountSuspended;
