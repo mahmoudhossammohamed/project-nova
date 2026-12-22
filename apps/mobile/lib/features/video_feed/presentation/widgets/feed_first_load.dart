@@ -7,9 +7,12 @@ import 'package:nova_app/shared/models/video_view.dart';
 import 'package:nova_app/shared/video/feed_source.dart';
 
 /// The first page is still on its way: nothing to show, and neither an error
-/// nor an empty result yet (exactly when `FeedPager` shows its placeholder).
+/// nor an empty result yet. Refreshing an empty feed is not a first load.
 bool isFeedFirstLoad(PagedState<VideoView> state) =>
-    state.items.isEmpty && !state.hasBlockingError && !state.isEmpty;
+    state.items.isEmpty &&
+    !state.hasBlockingError &&
+    !state.isEmpty &&
+    !state.isRefreshing;
 
 /// Covers the pager's list placeholder with a video-shaped skeleton while the
 /// first page of [source] loads. Place it right above the pager in a `Stack`.

@@ -34,7 +34,8 @@ class _NovaPressScaleState extends State<NovaPressScale> {
   Offset? _down;
 
   void _release() {
-    if (_down != null) setState(() => _down = null);
+    // A finger can lift after the widget has left the tree.
+    if (mounted && _down != null) setState(() => _down = null);
   }
 
   @override

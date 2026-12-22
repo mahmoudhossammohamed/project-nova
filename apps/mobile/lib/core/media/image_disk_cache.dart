@@ -105,6 +105,12 @@ class ImageDiskCache {
     });
   }
 
+  /// Forgets the copy of [url], so that the next load downloads it again.
+  Future<void> evict(String url) async {
+    final store = await _open();
+    if (store != null) await _remove(store, _keyOf(url));
+  }
+
   /// Deletes every cached file.
   Future<void> clear() async {
     _generation++;
@@ -129,6 +135,8 @@ class ImageDiskCache {
     }
     try {
       final image = await _fetch(uri);
+      // Not a picture: as with a failed download, the old copy is better.
+      if (image.bytes.isEmpty) throw StateError('Empty image: $url');
       if (store != null && !image.noStore && generation == _generation) {
         await _write(store, key, image, generation);
       }

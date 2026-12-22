@@ -92,11 +92,16 @@ class NovaImageProvider extends ImageProvider<NovaImageProvider> {
   ) async {
     try {
       final bytes = await key.cache.load(key.url);
-      if (bytes.isEmpty) throw StateError('Empty image: ${key.url}');
-      final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-      final codec = await decode(buffer, getTargetSize: key.targetSize);
-      _remember(key);
-      return codec;
+      try {
+        final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+        final codec = await decode(buffer, getTargetSize: key.targetSize);
+        _remember(key);
+        return codec;
+      } on Object {
+        // Not a picture (an error page, say): don't keep serving it.
+        await key.cache.evict(key.url);
+        rethrow;
+      }
     } on Object {
       // As NetworkImage does, so that a later build retries the download.
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));

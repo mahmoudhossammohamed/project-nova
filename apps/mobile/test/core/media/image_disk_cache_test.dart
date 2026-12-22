@@ -12,13 +12,18 @@ class _Server {
   Completer<void>? gate;
   Duration? maxAge;
   bool noStore = false;
+  bool empty = false;
 
   Future<FetchedImage> fetch(Uri url) async {
     requests.add('$url');
     await gate?.future;
     final failure = error;
     if (failure != null) throw failure;
-    return FetchedImage(Uint8List(100), maxAge: maxAge, noStore: noStore);
+    return FetchedImage(
+      Uint8List(empty ? 0 : 100),
+      maxAge: maxAge,
+      noStore: noStore,
+    );
   }
 }
 
@@ -111,6 +116,17 @@ void main() {
     );
     await expectLater(cache.load(a), throwsA(isA<NetworkImageLoadException>()));
     expect(files(), 0);
+  });
+
+  test('an empty download is not kept; the old copy is used', () async {
+    final cache = open();
+    server.maxAge = Duration.zero;
+    await cache.load(a);
+    server.empty = true;
+    expect(await cache.load(a), hasLength(100));
+    expect(files(), 1);
+    await expectLater(cache.load(b), throwsStateError);
+    expect(files(), 1);
   });
 
   test('shares one download between concurrent loads', () async {

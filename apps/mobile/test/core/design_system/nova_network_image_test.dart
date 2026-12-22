@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -86,6 +90,50 @@ void main() {
         .widgetList<RawImage>(find.byType(RawImage))
         .map((raw) => raw.image?.width);
     expect(widths, contains(256)); // the 100 px box's decode
+  });
+
+  testWidgets('another URL does not keep showing the old picture', (
+    tester,
+  ) async {
+    await _loadImage(tester);
+    ImageDiskCache.instance = ImageDiskCache(
+      directory: () => Future.error(UnsupportedError('No disk in tests')),
+      fetch: (_) => Completer<FetchedImage>().future, // never arrives
+    );
+    await pumpWrapped(
+      tester,
+      const SizedBox.square(
+        dimension: 100,
+        child: NovaNetworkImage(url: 'https://cdn.test/b.png'),
+      ),
+    );
+    expect(find.byType(NovaSkeleton), findsOneWidget);
+    final pictures = tester
+        .widgetList<RawImage>(find.byType(RawImage))
+        .where((raw) => raw.image != null);
+    expect(pictures, isEmpty);
+  });
+
+  testWidgets('a download that is not a picture is not kept', (tester) async {
+    final root = Directory.systemTemp.createTempSync('nova_images');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final cache = ImageDiskCache(
+      directory: () async => root,
+      fetch: (_) async => FetchedImage(Uint8List(100)),
+    );
+    await tester.runAsync(() async {
+      final failed = Completer<void>();
+      NovaImageProvider('https://cdn.test/error.png', cache: cache)
+          .resolve(ImageConfiguration.empty)
+          .addListener(
+            ImageStreamListener(
+              (_, _) {},
+              onError: (_, _) => failed.complete(),
+            ),
+          );
+      await failed.future;
+    });
+    expect(root.listSync().whereType<File>(), isEmpty);
   });
 
   testWidgets('with reduce motion the picture appears without a fade', (

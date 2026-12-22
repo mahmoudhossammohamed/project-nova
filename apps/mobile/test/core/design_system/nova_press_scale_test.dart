@@ -44,6 +44,25 @@ void main() {
     await gesture.up();
   });
 
+  testWidgets('survives being removed while pressed', (tester) async {
+    var shown = true;
+    late StateSetter update;
+    await pumpWrapped(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          update = setState;
+          return shown ? pressable() : const SizedBox();
+        },
+      ),
+    );
+    final gesture = await press(tester);
+    update(() => shown = false);
+    await tester.pump();
+    await gesture.up();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stays still when disabled or with reduce motion', (
     tester,
   ) async {

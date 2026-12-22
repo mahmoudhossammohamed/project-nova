@@ -4,7 +4,7 @@ _Last updated: after the CI baseline and dependency upgrade pass (December 2026)
 
 ## Mobile polish workstream
 
-Images are cached on disk (100 MB, cleared on sign-out) and decoded at display size; the feed keeps the poster until the first frame; content-shaped skeletons replace full-screen spinners; press feedback, haptics, double-tap to like, one motion scale with a grid-to-viewer cover flight, small-phone / large-text fixes, clearer empty and error states, and narrower rebuilds. Latest mobile run: analyze clean, 540 tests pass (+3 skipped smoke tests). No speed measurements were taken, and nothing was run on a physical device.
+Images are cached on disk (100 MB, cleared on sign-out) and decoded at display size; the feed keeps the poster until the first frame; content-shaped skeletons replace full-screen spinners; press feedback, haptics, double-tap to like, one motion scale with a grid-to-viewer cover flight, small-phone / large-text fixes, clearer empty and error states, and narrower rebuilds. Latest mobile run: analyze clean, 545 tests pass (+3 skipped smoke tests). No speed measurements were taken, and nothing was run on a physical device.
 
 ## Security & identity workstream
 

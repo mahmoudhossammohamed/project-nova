@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
+import 'package:nova_app/core/pagination/paged_state.dart';
 import 'package:nova_app/features/video_feed/presentation/widgets/feed_first_load.dart';
 import 'package:nova_app/shared/video/video_repository.dart';
 
@@ -11,6 +12,16 @@ import '../../support/fixtures.dart';
 import '../../support/harness.dart';
 
 void main() {
+  test('refreshing an empty feed is not a first load', () {
+    expect(isFeedFirstLoad(const PagedState()), isTrue);
+    expect(
+      isFeedFirstLoad(
+        const PagedState(hasLoaded: true, phase: PagedPhase.refreshing),
+      ),
+      isFalse,
+    );
+  });
+
   testWidgets('covers the feed with a video skeleton until the first page', (
     tester,
   ) async {

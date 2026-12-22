@@ -81,6 +81,9 @@ class NovaNetworkImage extends StatelessWidget {
     // A copy already decoded at another size covers the wait for this one.
     final preview = NovaImageProvider.inMemory(url);
     return Image(
+      // Another URL is another picture: start over rather than keep showing
+      // the old one. Gapless playback only bridges a new decode size.
+      key: ValueKey(url),
       image: NovaImageProvider(
         url,
         cache: ImageDiskCache.instance,
