@@ -76,6 +76,19 @@ interface OffsetCursor {
   o: number;
 }
 
+function comparatorFor<Row>(
+  sort: SearchSort | undefined,
+): (a: Ranked<Row>, b: Ranked<Row>) => number {
+  switch (sort) {
+    case 'popular':
+      return (a, b) => b.popularity - a.popularity || b.score - a.score;
+    case 'recent':
+      return (a, b) => b.createdAt.getTime() - a.createdAt.getTime();
+    default:
+      return (a, b) => b.score - a.score;
+  }
+}
+
 const decodeOffset = (cursor: string | undefined): number =>
   cursor
     ? decodeCursor<number>(cursor, (v) =>
@@ -146,13 +159,7 @@ export class SearchService {
     candidates: Ranked<Row>[],
     query: Pick<SearchQueryDto, 'cursor' | 'limit' | 'sort'>,
   ): { rows: Row[]; nextCursor: string | null } {
-    const relevance = (a: Ranked<Row>, b: Ranked<Row>) => b.score - a.score;
-    const compare = new Map<SearchSort, (a: Ranked<Row>, b: Ranked<Row>) => number>([
-      ['relevance', relevance],
-      ['popular', (a, b) => b.popularity - a.popularity || b.score - a.score],
-      ['recent', (a, b) => b.createdAt.getTime() - a.createdAt.getTime()],
-    ]);
-    const byKey = compare.get(query.sort ?? 'relevance') ?? relevance;
+    const byKey = comparatorFor<Row>(query.sort);
     const sorted = [...candidates].sort(
       (a, b) => byKey(a, b) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
     );
