@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/nova_network_image.dart';
+import 'package:nova_app/core/design_system/nova_press_scale.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
@@ -68,12 +69,12 @@ class VideoThumbnailCard extends StatelessWidget {
       onTap: onTap,
       child: AspectRatio(
         aspectRatio: aspectRatio,
-        child: ClipRRect(
-          borderRadius: NovaRadii.mdAll,
-          child: Material(
-            color: scheme.surfaceContainerHighest,
-            child: InkWell(
-              onTap: onTap,
+        child: NovaPressScale(
+          enabled: onTap != null,
+          child: ClipRRect(
+            borderRadius: NovaRadii.mdAll,
+            child: Material(
+              color: scheme.surfaceContainerHighest,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -164,6 +165,11 @@ class VideoThumbnailCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  // Above the picture, so the ripple shows.
+                  Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(onTap: onTap),
+                  ),
                 ],
               ),
             ),

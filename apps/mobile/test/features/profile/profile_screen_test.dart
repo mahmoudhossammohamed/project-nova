@@ -89,6 +89,15 @@ void main() {
     }
   });
 
+  testWidgets('following gives a light haptic', (tester) async {
+    final haptics = recordHaptics(tester);
+    final h = await open(tester, username: 'grace', profile: other());
+    h.http.onJson('POST', '/users/user-2/follow', 200, {'status': 'FOLLOWING'});
+    await tester.tap(find.text('Follow').first);
+    await tester.pumpAndSettle();
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+  });
+
   testWidgets('public profile offers follow and flips it optimistically', (
     tester,
   ) async {

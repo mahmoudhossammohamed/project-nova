@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/nova_avatar.dart';
 import 'package:nova_app/core/design_system/nova_button.dart';
@@ -173,6 +174,13 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
     );
     final caption = widget.caption;
     final soundLabel = widget.sound?.label(l10n, widget.username);
+    final followTap = widget.onFollowTap;
+    final follow = followTap == null
+        ? null
+        : () {
+            HapticFeedback.lightImpact();
+            followTap();
+          };
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -236,7 +244,7 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
                     ? l10n.videoFollowingSemantics(widget.username)
                     : l10n.videoFollowSemantics(widget.username),
                 excludeSemantics: true,
-                onTap: widget.onFollowTap,
+                onTap: follow,
                 child: NovaButton(
                   label: widget.isFollowing
                       ? l10n.videoFollowing
@@ -246,7 +254,7 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
                       : NovaButtonVariant.primary,
                   size: NovaButtonSize.small,
                   expand: false,
-                  onPressed: widget.onFollowTap,
+                  onPressed: follow,
                 ),
               ),
             ],

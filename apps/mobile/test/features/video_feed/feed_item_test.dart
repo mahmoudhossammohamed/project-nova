@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -216,6 +217,74 @@ void main() {
     expect(videoOpacity(tester), 1);
     expect(find.byType(NovaNetworkImage), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a double tap likes once, with a heart and a haptic', (
+    tester,
+  ) async {
+    final haptics = recordHaptics(tester);
+    var likes = 0;
+    var toggles = 0;
+    await pumpItem(
+      tester,
+      videoFixture('a'),
+      actions: FeedItemActions(
+        onLike: () => likes++,
+        onTogglePlay: () => toggles++,
+      ),
+    );
+    const spot = Offset(150, 250);
+    await tester.tapAt(spot);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(spot);
+    await tester.pump();
+    expect((likes, toggles), (1, 0));
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+    expect(tester.getCenter(find.byType(LikeBurst)), spot);
+
+    await tester.pumpAndSettle();
+    expect(find.byType(LikeBurst), findsNothing);
+  });
+
+  testWidgets('a double tap never unlikes; a single tap still pauses', (
+    tester,
+  ) async {
+    var likes = 0;
+    var toggles = 0;
+    await pumpItem(
+      tester,
+      videoFixture('a', liked: true),
+      actions: FeedItemActions(
+        onLike: () => likes++,
+        onTogglePlay: () => toggles++,
+      ),
+    );
+    const spot = Offset(150, 250);
+    await tester.tapAt(spot);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(spot);
+    await tester.pump();
+    expect((likes, toggles), (0, 0));
+    expect(find.byType(LikeBurst), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(spot);
+    await tester.pump(kDoubleTapTimeout);
+    expect((likes, toggles), (0, 1));
+  });
+
+  testWidgets('like and save on the rail give a light haptic', (tester) async {
+    final haptics = recordHaptics(tester);
+    var saves = 0;
+    await pumpItem(
+      tester,
+      videoFixture('a'),
+      actions: FeedItemActions(onLike: () {}, onSave: () => saves++),
+    );
+    await tester.tap(find.byIcon(Icons.favorite_border_rounded));
+    await tester.tap(find.byIcon(Icons.bookmark_border_rounded));
+    expect(saves, 1);
+    expect(haptics, List.filled(2, 'HapticFeedbackType.lightImpact'));
   });
 
   testWidgets('mute button reflects state and is a 48dp target', (

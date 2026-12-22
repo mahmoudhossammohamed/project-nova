@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -120,6 +121,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
 
   Future<void> _send({String? conversationId, String? userId}) async {
     if (_sending) return;
+    unawaited(HapticFeedback.lightImpact());
     setState(() => _sending = true);
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);

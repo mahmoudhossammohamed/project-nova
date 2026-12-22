@@ -1,4 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/nova_press_scale.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
@@ -74,6 +76,14 @@ class VideoActionRail extends StatelessWidget {
   /// Opens the share sheet.
   final VoidCallback? onShare;
 
+  /// [action] with a light haptic tick, for the toggles.
+  static VoidCallback? _withHaptic(VoidCallback? action) => action == null
+      ? null
+      : () {
+          HapticFeedback.lightImpact();
+          action();
+        };
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -88,7 +98,7 @@ class VideoActionRail extends StatelessWidget {
           active: isLiked,
           count: likeCount,
           semanticLabel: l10n.videoLikeSemantics(likeCount),
-          onTap: onLike,
+          onTap: _withHaptic(onLike),
         ),
         VideoRailButton(
           icon: Icons.mode_comment_outlined,
@@ -104,7 +114,7 @@ class VideoActionRail extends StatelessWidget {
           active: isSaved,
           count: saveCount,
           semanticLabel: l10n.videoSaveSemantics(saveCount),
-          onTap: onSave,
+          onTap: _withHaptic(onSave),
         ),
         VideoRailButton(
           icon: Icons.ios_share_rounded,
@@ -173,44 +183,49 @@ class VideoRailButton extends StatelessWidget {
       onTap: onTap,
       child: Opacity(
         opacity: enabled ? 1 : 0.5,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 32,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: NovaSizes.minTapTarget,
-              minHeight: NovaSizes.minTapTarget,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: NovaSpacing.xs),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedSwitcher(
-                    duration: animate ? NovaMotion.normal : Duration.zero,
-                    switchInCurve: Curves.elasticOut,
-                    transitionBuilder: (child, animation) =>
-                        ScaleTransition(scale: animation, child: child),
-                    child: Icon(
-                      active ? (activeIcon ?? icon) : icon,
-                      key: ValueKey(active),
-                      size: 32,
-                      color: color,
-                      shadows: shadows,
-                    ),
-                  ),
-                  if (count != null)
-                    Text(
-                      formatCompactCount(
-                        count!,
-                        locale: Localizations.localeOf(context).toLanguageTag(),
-                      ),
-                      style: context.text.labelMedium?.copyWith(
-                        color: nova.onVideo,
+        child: NovaPressScale(
+          enabled: enabled,
+          scale: 0.9,
+          child: InkResponse(
+            onTap: onTap,
+            radius: 32,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: NovaSizes.minTapTarget,
+                minHeight: NovaSizes.minTapTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: NovaSpacing.xs),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: animate ? NovaMotion.normal : Duration.zero,
+                      switchInCurve: Curves.elasticOut,
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: Icon(
+                        active ? (activeIcon ?? icon) : icon,
+                        key: ValueKey(active),
+                        size: 32,
+                        color: color,
                         shadows: shadows,
                       ),
                     ),
-                ],
+                    if (count != null)
+                      Text(
+                        formatCompactCount(
+                          count!,
+                          locale: Localizations.localeOf(context)
+                              .toLanguageTag(),
+                        ),
+                        style: context.text.labelMedium?.copyWith(
+                          color: nova.onVideo,
+                          shadows: shadows,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

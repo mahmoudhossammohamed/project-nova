@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
@@ -70,7 +71,9 @@ class FeedItemActions {
 }
 
 /// One full-screen video page: picture, creator info, actions, progress.
-class FeedItem extends StatelessWidget {
+///
+/// A tap pauses or plays; a double tap likes and pops a heart where it landed.
+class FeedItem extends StatefulWidget {
   /// Creates the page. [player] is `null` while the video is outside the
   /// pool window (the poster is shown instead).
   const FeedItem({
@@ -102,10 +105,32 @@ class FeedItem extends StatelessWidget {
   final double topInset;
 
   @override
+  State<FeedItem> createState() => _FeedItemState();
+}
+
+class _FeedItemState extends State<FeedItem> {
+  /// Where the last double tap landed.
+  Offset _tapAt = Offset.zero;
+
+  /// Hearts on screen.
+  final List<({int id, Offset at})> _bursts = [];
+  int _nextBurst = 0;
+
+  /// Likes (never unlikes) and pops a heart.
+  void _onDoubleTap() {
+    if (!widget.video.viewer.liked) widget.actions.onLike?.call();
+    HapticFeedback.lightImpact();
+    setState(() => _bursts.add((id: _nextBurst++, at: _tapAt)));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final nova = context.nova;
     final l10n = context.l10n;
-    final p = player;
+    final video = widget.video;
+    final actions = widget.actions;
+    final userPaused = widget.userPaused;
+    final p = widget.player;
     return ColoredBox(
       color: Colors.black,
       child: Stack(
@@ -119,6 +144,12 @@ class FeedItem extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: actions.onTogglePlay,
+                // Only when liking is possible: a double-tap recogniser makes
+                // single taps wait out the double-tap window.
+                onDoubleTapDown: actions.onLike == null
+                    ? null
+                    : (details) => _tapAt = details.localPosition,
+                onDoubleTap: actions.onLike == null ? null : _onDoubleTap,
               ),
             ),
           ),
@@ -151,10 +182,10 @@ class FeedItem extends StatelessWidget {
             ),
           if (p != null) _StatusLayer(player: p, onRetry: actions.onRetry),
           PositionedDirectional(
-            top: topInset,
+            top: widget.topInset,
             end: NovaSpacing.sm,
             child: _TopButtons(
-              muted: muted,
+              muted: widget.muted,
               onToggleMute: actions.onToggleMute,
               onMore: actions.onMore,
             ),
@@ -199,6 +230,17 @@ class FeedItem extends StatelessWidget {
                     onSeekUpdate: (_) {},
                   );
                 },
+              ),
+            ),
+          for (final burst in _bursts)
+            Positioned(
+              key: ValueKey('burst-${burst.id}'),
+              left: burst.at.dx - LikeBurst.size / 2,
+              top: burst.at.dy - LikeBurst.size / 2,
+              child: IgnorePointer(
+                child: LikeBurst(
+                  onDone: () => setState(() => _bursts.remove(burst)),
+                ),
               ),
             ),
         ],

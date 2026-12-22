@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -279,6 +282,7 @@ class _LikeButton extends ConsumerWidget {
         formatCompactCount(project.likesCount, locale: l10n.localeName),
       ),
       onPressed: () async {
+        unawaited(HapticFeedback.lightImpact());
         try {
           await ref
               .read(projectDetailProvider(project.id).notifier)

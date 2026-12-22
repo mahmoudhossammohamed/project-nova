@@ -435,6 +435,7 @@ class _ComposerState extends ConsumerState<_Composer> {
   void _send() {
     final value = _text.text;
     if (value.trim().isEmpty) return;
+    HapticFeedback.lightImpact();
     _text.clear();
     setState(() => _hasText = false);
     _controller.sendText(value);
