@@ -13,7 +13,7 @@
     "lint": "eslint \"{src,test,scripts,prisma}/**/*.ts\" prisma.config.ts && tsc -p tsconfig.json --noEmit",
     "format": "prettier --write \"{src,test,scripts,prisma}/**/*.ts\" prisma.config.ts",
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config jest.config.js",
-    "test:e2e": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config test/jest-e2e.config.js --runInBand",
+    "test:e2e": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js     --config test/jest-e2e.config.js",
     "verify:admin-contract": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config test/jest-e2e.config.js --runInBand test/admin-contract",
     "prisma:generate": "prisma generate",
     "prisma:migrate:deploy": "prisma migrate deploy",
