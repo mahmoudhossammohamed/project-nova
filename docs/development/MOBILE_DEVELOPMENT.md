@@ -5,7 +5,7 @@ Scope: `apps/mobile` – the Android/iOS client. Quick start, commands and the c
 extend it**. The API it consumes is specified in [`docs/api/API_CONTRACT.md`](../api/API_CONTRACT.md) (view models §2,
 auth §3.1, `/me` §3.2, conventions §1) – the client follows it literally and has no mock backend.
 
-Toolchain: Flutter 3.41 / Dart 3.11. Linux CI/dev boxes can run analysis, tests and `flutter build bundle
+Toolchain: Flutter 3.50 / Dart 3.14. Linux CI/dev boxes can run analysis, tests and `flutter build bundle
 --target-platform=linux-x64` without an Android SDK/Xcode; **native `apk`/`ipa` builds were not possible where this
 foundation was written** and belong to the store-prep task.
 

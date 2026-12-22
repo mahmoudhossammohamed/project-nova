@@ -42,13 +42,13 @@ Design notes: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the decision re
 | API      | Node.js 22+, TypeScript, NestJS, Prisma 7 (PostgreSQL 16), Redis, BullMQ, Socket.IO, pino, prom-client |
 | Worker   | Node.js, BullMQ, FFmpeg/ffprobe, sharp                                                                 |
 | Admin    | Next.js (App Router), React, Tailwind CSS, Vitest                                                      |
-| Mobile   | Flutter 3.41 / Dart 3.11, Riverpod, GoRouter, Dio, Freezed                                             |
+| Mobile   | Flutter 3.50 / Dart 3.14, Riverpod, GoRouter, Dio, Freezed                                             |
 | Storage  | `@nova/storage`: local filesystem (dev, single node) or any S3-compatible store                        |
 | Delivery | Docker, Docker Compose, Caddy, GitHub Actions, GHCR                                                    |
 
 ## Prerequisites
 
-Node.js ≥ 22 and npm ≥ 10, Docker with Compose v2, Git, FFmpeg (worker and its tests); Flutter 3.41 stable for the mobile
+Node.js ≥ 22 and npm ≥ 10, Docker with Compose v2, Git, FFmpeg (worker and its tests); Flutter 3.50 stable for the mobile
 app (Android SDK / Xcode only for native builds).
 
 ## Quick start

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/connectivity/connectivity_service.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
@@ -63,7 +63,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final detail = ref.watch(conversationDetailProvider(id));
     final chat = ref.watch(chatControllerProvider(id));
     final me = ref.watch(currentUserProvider.select((u) => u?.id));
-    final partner = detail.valueOrNull?.participant;
+    final partner = detail.value?.participant;
     final blocked =
         chat.sendBlocked ??
         (detail.error is ForbiddenFailure
@@ -275,9 +275,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           action == 'me' ? MessageDeleteScope.me : MessageDeleteScope.everyone,
         );
         if (!ok && context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.chatDeleteFailed)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l10n.chatDeleteFailed)));
         }
     }
   }
@@ -490,11 +489,11 @@ class _ComposerState extends ConsumerState<_Composer> {
     final partnerName =
         ref
             .watch(conversationDetailProvider(widget.conversationId))
-            .valueOrNull
+            .value
             ?.participant
             .displayName ??
         '';
-    final offline = !(ref.watch(isOnlineProvider).valueOrNull ?? true);
+    final offline = !(ref.watch(isOnlineProvider).value ?? true);
     return Material(
       color: context.colors.surface,
       elevation: 2,

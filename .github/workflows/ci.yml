@@ -42,7 +42,7 @@ jobs:
       DATABASE_URL: postgresql://nova:nova@localhost:5432/nova_api_test
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -95,7 +95,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.41.x
+          flutter-version: 3.50.x
           cache: true
       - name: Dependencies and code generation (freezed, riverpod, l10n)
         run: tool/bootstrap.sh
@@ -151,7 +151,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -159,18 +159,18 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Secret scan (regex based, see scripts/check-secrets.sh)
         run: scripts/check-secrets.sh
-      # Dependency review needs GitHub Advanced Security on private repositories. Public repositories (or a
-      # private one with the repository variable GHAS_ENABLED=true) use it; otherwise the `osv-diff` job below
+      # Dependency review needs the dependency graph (and GitHub Advanced Security on private repositories). It runs
+      # only when the repository variable GHAS_ENABLED=true confirms that; otherwise the `osv-diff` job below
       # performs the same base-vs-head check for newly introduced vulnerable dependencies.
       - name: Dependency review (new vulnerable dependencies introduced by the PR)
-        if: github.event_name == 'pull_request' && (!github.event.repository.private || vars.GHAS_ENABLED == 'true')
+        if: github.event_name == 'pull_request' && vars.GHAS_ENABLED == 'true'
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
 
   osv-diff:
     name: security (new vulnerable dependencies, OSV)
-    if: github.event_name == 'pull_request' && github.event.repository.private && vars.GHAS_ENABLED != 'true'
+    if: github.event_name == 'pull_request' && vars.GHAS_ENABLED != 'true'
     permissions:
       actions: read
       contents: read

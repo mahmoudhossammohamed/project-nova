@@ -74,6 +74,7 @@ void main() {
         ..onJson('POST', '/notifications/read-all', 200, <String, Object?>{})
         ..onJson('DELETE', '/notifications/n1', 200, <String, Object?>{});
       container = ProviderContainer(
+        retry: (_, _) => null,
         overrides: [
           ...h.overrides,
           realtimeClientProvider.overrideWithValue(rt),

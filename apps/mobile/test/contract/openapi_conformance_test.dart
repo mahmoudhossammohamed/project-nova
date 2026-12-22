@@ -20,13 +20,9 @@ import '../support/openapi_contract.dart';
 /// `packages/shared-contracts/openapi.json`.
 void main() {
   final contract = OpenApiContract.instance;
-  final spec =
-      jsonDecode(
-            File(
-              '../../packages/shared-contracts/openapi.json',
-            ).readAsStringSync(),
-          )
-          as Map<String, Object?>;
+  final spec = jsonDecode(
+    File('../../packages/shared-contracts/openapi.json').readAsStringSync(),
+  ) as Map<String, Object?>;
 
   /// `lib/` files that hold API path literals.
   final sources = [
