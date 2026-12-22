@@ -90,15 +90,15 @@ backup, re-apply deletions that happened since (account purges are logged; re-ru
 
 ## 7. Privacy controls
 
-| Right / control         | Implementation                                                                                                                                                                                            |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Access / portability    | `GET /me/data-export` (bounded JSON; includes a `security` block: phone verified + masked, MFA, linked providers, session count)                                                                          |
-| Rectification           | profile, e-mail (token to the new address), username endpoints                                                                                                                                            |
-| Erasure                 | `POST /me/delete` → 14-day grace period → irreversible purge (`AccountPurgeService`: rows cascade, storage prefixes deleted); social-only accounts re-authenticate with an MFA code instead of a password |
-| Restriction / objection | private accounts, blocks, notification and analytics opt-outs (`analyticsOptIn`)                                                                                                                          |
-| Minimisation            | no identity documents; evidence deleted after 30 d; tokens/codes hashed; logs redacted; analytics opt-in                                                                                                  |
-| Retention               | table in §2; enforced by the maintenance tasks (`PruneExpiredTokensTask`, `ExpireVerificationsTask`, `PurgeVerificationEvidenceTask`, orphan-upload cleanup, account purge)                               |
-| Breach handling         | [INCIDENT_RESPONSE](INCIDENT_RESPONSE.md) (72-hour regulator notice where GDPR applies)                                                                                                                   |
+| Right / control         | Implementation                                                                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Access / portability    | `GET /me/data-export` (bounded JSON; includes a `security` block: phone verified + masked, MFA, linked providers, session count)                                                                    |
+| Rectification           | profile, e-mail (token to the new address), username endpoints                                                                                                                                      |
+| Erasure                 | `POST /me/delete` → 14-day grace period → irreversible purge (`AccountPurgeService`: rows cascade, storage prefixes deleted); passwordless accounts use MFA or a current-inbox code if not enrolled |
+| Restriction / objection | private accounts, blocks, notification and analytics opt-outs (`analyticsOptIn`)                                                                                                                    |
+| Minimisation            | no identity documents; evidence deleted after 30 d; tokens/codes hashed; logs redacted; analytics opt-in                                                                                            |
+| Retention               | table in §2; enforced by the maintenance tasks (`PruneExpiredTokensTask`, `ExpireVerificationsTask`, `PurgeVerificationEvidenceTask`, orphan-upload cleanup, account purge)                         |
+| Breach handling         | [INCIDENT_RESPONSE](INCIDENT_RESPONSE.md) (72-hour regulator notice where GDPR applies)                                                                                                             |
 
 Legal texts (privacy policy, terms, DPA with processors such as the SMS and mail providers) are supplied by the
 operator (`PRIVACY_POLICY_URL`, `TERMS_OF_SERVICE_URL`); they are an external dependency of this repository.

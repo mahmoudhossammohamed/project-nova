@@ -340,6 +340,20 @@ describe('Social sign-in with OpenID Connect (e2e)', () => {
       await request().expect(429);
     });
 
+    it('allows restricted accounts to request only a deletion code', async () => {
+      const res = await google({ idToken: await idToken() }).expect(200);
+      const id = res.body.user.id as string;
+      await ctx.prisma.user.update({ where: { id }, data: { status: UserStatus.RESTRICTED } });
+      await ctx.accountState.invalidate(id);
+      const request = (action: string) =>
+        auth(ctx.http.post(`${API}/me/reauth/email-code`), res.body.tokens.accessToken).send({
+          action,
+        });
+      await request('email-change').expect(403);
+      await request('delete-account').expect(202);
+      expect(ctx.outbox.find({ template: 'reauth-code' })).toHaveLength(1);
+    });
+
     it('with MFA enabled they must present a code to delete the account', async () => {
       const res = await google({ idToken: await idToken() }).expect(200);
       const token = res.body.tokens.accessToken as string;

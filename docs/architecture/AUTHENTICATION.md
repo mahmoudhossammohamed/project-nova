@@ -78,7 +78,7 @@ refresh(R1) again──► REUSE DETECTED: all tokens of family F revoked → 40
   `auth.password_reset`.
 - **Change password** – requires the current password (`403 INVALID_CREDENTIALS` otherwise), revokes all
   other sessions, keeps the current one.
-- **Email change** – `POST /me/email/change {newEmail, password}` mails a token to the **new** address;
+- **Email change** – `POST /me/email/change` requires re-authentication and mails a token to the **new** address;
   `POST /me/email/confirm {token}` (public, so it works from a browser link) applies it. Uniqueness is
   re-checked at confirmation (`409 EMAIL_TAKEN`).
 - **Username availability** – `GET /auth/username-available?username=` (public, throttled).
@@ -117,7 +117,7 @@ The JWT proves _who_, but status and role are read from the database on every re
   (status back to ACTIVE) – no cron needed. **BANNED** is permanent until staff changes it.
 - Restricted accounts (SUSPENDED, BANNED, PENDING_DELETION) can authenticate but only reach
   `@AllowRestricted()` routes: `GET /me`, `POST /auth/logout`, `/auth/logout-all`, `GET/DELETE /auth/sessions…`,
-  `POST /me/delete` and `/me/delete/cancel` (later: `/me/moderation`, `/me/appeals*`). Everything else answers
+  `POST /me/delete`, `/me/delete/cancel` and `/me/reauth/email-code` (deletion only), `/me/moderation`, `/me/appeals*`. Everything else answers
   `403 ACCOUNT_SUSPENDED | ACCOUNT_BANNED | ACCOUNT_PENDING_DELETION` with `details`
   (`suspendedUntil`, `reason`, `deletionScheduledAt`).
 
@@ -164,7 +164,7 @@ set (verified email). In production it refuses weak/placeholder passwords. It is
 Implementation: `modules/auth/mfa/mfa.service.ts`, `common/crypto/totp.ts`. Optional for users, **required for staff in
 production** (`STAFF_REQUIRE_MFA`: permission-protected routes answer `403 MFA_ENROLLMENT_REQUIRED` until enrolled).
 
-- **Enrolment:** `POST /auth/mfa/setup` creates a pending 160-bit secret (encrypted at rest, shown once as base32 +
+- **Enrolment:** Both steps require verified email. `POST /auth/mfa/setup` creates a pending 160-bit secret (encrypted at rest, shown once as base32 +
   `otpauth://` URI); `POST /auth/mfa/enable {code}` confirms it, marks MFA on (`User.mfaEnabled`), returns ten single-use
   recovery codes (80 bits each, stored as SHA-256) **once**, revokes the account's other sessions and e-mails a notice.
 - **Sign-in:** `POST /auth/login` (and `POST /auth/oauth/:provider`) take optional `mfaCode` / `recoveryCode`. After a
@@ -181,7 +181,7 @@ production** (`STAFF_REQUIRE_MFA`: permission-protected routes answer `403 MFA_E
 
 ## Phone verification
 
-Implementation: `modules/auth/phone/phone.service.ts`, `common/sms`. `POST /auth/phone/request {phone}` → SMS with a
+Implementation: `modules/auth/phone/phone.service.ts`, `common/sms`. Both steps require verified email. `POST /auth/phone/request {phone}` → SMS with a
 six-digit code (10 min, 5 attempts, resend cooldown 60 s, 5 codes/hour/user); `POST /auth/phone/verify {code}`;
 `DELETE /auth/phone` (password). Numbers are normalised to E.164, stored AES-256-GCM encrypted with an HMAC blind index
 (unique among verified numbers) and shown masked. A number verified by another account is accepted silently and simply
@@ -204,8 +204,14 @@ Account linking rules:
 | local account with that e-mail, e-mail **not verified** | pre-hijacking defence: destroy its password, revoke its sessions, mark verified, then link |
 | deleted account                                         | refused                                                                                    |
 
-Social-only accounts have no password: they can add one through the reset flow, and for sensitive actions
-(`POST /me/delete`, `/me/email/change`, MFA changes, phone removal) they present a second factor instead when MFA is on.
+The same linking rules apply if a registration wins the race to create the account. When OAuth or password reset
+claims an unverified account, it also clears previous MFA secrets, recovery codes, phone data and outstanding
+email-change links in the claim transaction. Verified accounts keep their factors.
+
+Social-only accounts can add a password through the reset flow. Until then, `POST /me/delete` and `/me/email/change`
+require MFA if enrolled. Otherwise `POST /me/reauth/email-code` sends a code to the current inbox, bound to the
+account, session, address and action. Redis holds a keyed digest for ten minutes; one success or five failures
+invalidate the code. A new code can be requested after 60 seconds.
 Providers are enabled by listing client ids (`OAUTH_GOOGLE_CLIENT_IDS`, `OAUTH_APPLE_CLIENT_IDS`,
 `OAUTH_OIDC_ISSUER` + `OAUTH_OIDC_CLIENT_IDS`). Mobile Google/Apple SDK integration is a client task; the server side is
 complete and tested with locally generated keys (live provider calls were not exercised).

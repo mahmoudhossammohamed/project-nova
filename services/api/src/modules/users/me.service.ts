@@ -202,6 +202,9 @@ export class MeService {
   // ---------------------------------------------------------------------------------------------
 
   async requestEmailCode(user: AuthUser, action: RequestEmailCodeDto['action']): Promise<void> {
+    if (action !== 'delete-account' && user.status !== UserStatus.ACTIVE) {
+      throw ApiException.forbidden('This account cannot change its email');
+    }
     const row = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       select: { email: true, passwordHash: true, settings: { select: { language: true } } },

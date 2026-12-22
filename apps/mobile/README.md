@@ -155,8 +155,8 @@ sessions, notification prefs, privacy, data export), chat (REST + realtime), not
 - **Social sign-in is data layer only**: `AuthRemoteDataSource.oauthProviders/oauthLogin`,
   `AuthRepository.oauthLogin`, `AuthController.loginWithSocial` (tested with a fake transport). No Google/Apple SDK
   is a dependency yet; a UI can plug in later by passing the provider's ID token (+ nonce).
-- Delete account and change e-mail take an optional password (accounts created via social login have none) and an
-  optional authenticator/recovery code (`ReauthFields` / `Reauth`).
+- Delete account and change e-mail require the current password. For social-only accounts, use an authenticator or
+  recovery code if MFA is on; otherwise request a one-time code sent to the current inbox (`ReauthFields` / `Reauth`).
 - Secrets: tokens live only in `SecureTokenStore`; the request log carries method, path (no query), status and
   request id only; `AuthTokens`, `TokenPair` and `MfaSetup` redact themselves in `toString`
   (`test/core/network/log_redaction_test.dart`).

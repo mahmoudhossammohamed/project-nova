@@ -184,6 +184,7 @@
   "POST /me/email/confirm | public",
   "POST /me/portfolio-links | authenticated",
   "POST /me/projects | authenticated",
+  "POST /me/reauth/email-code | authenticated | restricted-ok",
   "POST /me/verification | authenticated",
   "POST /me/verification/:id/appeal | authenticated",
   "POST /notifications/:id/read | authenticated",
