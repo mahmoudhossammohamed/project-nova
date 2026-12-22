@@ -1,0 +1,54 @@
+name: verify-flutter
+on:
+  push:
+    branches: [verify/flutter-upgrades]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - run: flutter --version
+      - name: bootstrap
+        run: tool/bootstrap.sh 2>&1 | tee /tmp/bootstrap.txt
+      - name: format
+        if: always()
+        run: dart format . ; git diff -- . > /tmp/changes.patch ; cp pubspec.lock /tmp/pubspec.lock
+      - name: outdated
+        if: always()
+        run: flutter pub outdated > /tmp/outdated.txt 2>&1 ; cat /tmp/outdated.txt
+      - name: analyze
+        if: always()
+        run: flutter analyze 2>&1 | tee /tmp/analyze.txt
+      - name: test
+        if: always()
+        run: flutter test 2>&1 | tee /tmp/test.txt
+      - name: build apk debug
+        if: always()
+        run: flutter build apk --debug 2>&1 | tee /tmp/apk.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flutter-verify
+          path: /tmp/*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flutter-patch
+          path: |
+            /tmp/changes.patch
+            /tmp/pubspec.lock
