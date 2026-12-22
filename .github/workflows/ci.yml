@@ -175,7 +175,7 @@ jobs:
       # performs the same base-vs-head check for newly introduced vulnerable dependencies.
       - name: Dependency review (new vulnerable dependencies introduced by the PR)
         if: github.event_name == 'pull_request' && vars.GHAS_ENABLED == 'true'
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
 
