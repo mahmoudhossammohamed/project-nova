@@ -46,11 +46,11 @@ describe('AccessTokenService', () => {
     ...overrides,
   });
 
-  it('signs HS256 tokens that carry the key fingerprint and verify', async () => {
+  it('signs verifiable HS256 tokens with the nova-jwt-kid HMAC prefix', async () => {
     const svc = service(SECRET_NEW);
     const token = await svc.sign('u1', 'USER', 's1');
     const header = JSON.parse(Buffer.from(token.split('.')[0]!, 'base64url').toString());
-    expect(header).toMatchObject({ alg: 'HS256', kid: keyIdOf(SECRET_NEW) });
+    expect(header).toMatchObject({ alg: 'HS256', kid: '499a9734' });
     expect(await svc.verify(token)).toMatchObject({ sub: 'u1', sid: 's1', role: 'USER' });
   });
 

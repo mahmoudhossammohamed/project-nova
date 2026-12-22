@@ -1,21 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ErrorCode } from '@nova/shared-contracts';
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import type { UserRole } from '../../generated/prisma/client';
 import { AppConfigService } from '../../config';
 import { ApiException } from '../errors/api-exception';
 import type { AccessTokenPayload } from './auth.types';
 
-/** Key id placed in the JWT header: a short, non-reversible fingerprint of the signing secret. */
+/** JWT `kid`: the first eight hex digits of a fixed label's HMAC, keyed by the signing secret. */
 export function keyIdOf(secret: string): string {
-  return createHash('sha256').update(secret).digest('hex').slice(0, 8);
+  return createHmac('sha256', secret).update('nova-jwt-kid').digest('hex').slice(0, 8);
 }
 
 /**
  * Signs and verifies the short-lived HS256 access JWT (`sub`, `role`, `sid`, `iss`, `aud`, `iat`, `exp`).
  *
- * Key rotation: new tokens are always signed with `JWT_ACCESS_SECRET` and carry its fingerprint as `kid`.
+ * Key rotation: new tokens are always signed with `JWT_ACCESS_SECRET` and carry its HMAC-derived `kid`.
  * Tokens signed with a retired secret (`JWT_ACCESS_SECRET_PREVIOUS`) still verify until that entry is
  * removed from the configuration (after at least one access-token TTL).
  */
