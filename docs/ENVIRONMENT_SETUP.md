@@ -74,11 +74,14 @@ API and worker use one row (the worker additionally requires `REDIS_URL`).
 | `REDIS_URL` | production | – | API, Worker | **yes** | Redis connection string (cache, queues, rate limits, presence, Socket.IO adapter) |
 | `QUEUE_PREFIX` | no | `bull` | API, Worker | no | BullMQ key prefix; API and worker must use the same value |
 | `JWT_ACCESS_SECRET` | production | – | API | **yes** | HMAC secret of access tokens (≥ 32 chars, random) |
+| `JWT_ACCESS_SECRET_PREVIOUS` | no | – | API | **yes** | Comma-separated verify-only secrets of retired signing keys (rotation window; remove after one access-token lifetime) |
 | `JWT_ACCESS_TTL` | no | `15m` | API | no | Access-token lifetime (`15m`, `1h`) |
 | `REFRESH_TOKEN_TTL_DAYS` | no | `30` | API | no | Refresh-token lifetime in days |
 | `INTERNAL_API_TOKEN` | production | – | API, Worker | **yes** | Shared secret of worker → API callbacks (`/api/v1/internal/*`); must differ from the JWT secret |
 | `MEDIA_SIGNING_SECRET` | production | – | API | **yes** | HMAC secret for local-storage signed URLs; must differ from the other secrets |
 | `MEDIA_URL_TTL_SECONDS` | no | `600` | API | no | Lifetime of signed read URLs for private media |
+| `DATA_ENCRYPTION_KEYS` | production | – | API | **yes** | Field-encryption keys `<id>:<base64 32 bytes>` (comma separated). The first key encrypts, every key decrypts (rotation) |
+| `DATA_BLIND_INDEX_KEY` | production | – | API | **yes** | HMAC key of the blind indexes (phone-number uniqueness). Never rotate without re-indexing (≥ 32 chars) |
 | `ARGON2_MEMORY_KIB` | no | `19456` | API | no | Argon2id memory cost |
 | `ARGON2_TIME_COST` | no | `2` | API | no | Argon2id iterations |
 | `ARGON2_PARALLELISM` | no | `1` | API | no | Argon2id lanes |
@@ -87,6 +90,29 @@ API and worker use one row (the worker additionally requires `REDIS_URL`).
 | `EMAIL_VERIFICATION_TTL_HOURS` | no | `24` | API | no | Validity of e-mail verification tokens |
 | `PASSWORD_RESET_TTL_MINUTES` | no | `60` | API | no | Validity of password-reset tokens |
 | `REGISTRATION_OPEN` | no | – | API | no | Bootstrap value of the `registration` feature flag (the flag in `AppSetting` wins once set) |
+| `AUTH_REQUIRE_VERIFIED_EMAIL` | no | `false` | API | no | New accounts are `PENDING_VERIFICATION` (read-only) until the e-mail address is confirmed |
+| `STAFF_REQUIRE_MFA` | no | – | API | no | Staff roles need an enrolled TOTP factor for `/admin` routes. Unset = on in production, off elsewhere |
+| `MFA_ISSUER` | no | – | API | no | Issuer name shown in authenticator apps (defaults to `APP_NAME`) |
+| `SECURITY_NEW_DEVICE_ALERTS` | no | `true` | API | no | E-mail the owner when a sign-in comes from a never-seen device/network |
+| `SMS_PROVIDER` | no | – | API | no | `console` (dev/test) or `twilio`. Unset in production = phone verification disabled; `console` is refused in production |
+| `TWILIO_ACCOUNT_SID` | no | – | API | no | Twilio account SID (when `SMS_PROVIDER=twilio`) |
+| `TWILIO_AUTH_TOKEN` | no | – | API | **yes** | Twilio auth token (when `SMS_PROVIDER=twilio`) |
+| `TWILIO_FROM` | no | – | API | no | Sender number or Messaging Service SID (`MG…`) |
+| `PHONE_OTP_TTL_MINUTES` | no | `10` | API | no | Lifetime of a phone verification code |
+| `PHONE_OTP_MAX_ATTEMPTS` | no | `5` | API | no | Wrong guesses allowed per code |
+| `PHONE_OTP_RESEND_SECONDS` | no | `60` | API | no | Minimum time between two codes for one user |
+| `PHONE_OTP_MAX_SENDS_PER_HOUR` | no | `5` | API | no | Codes one user may request per hour |
+| `OAUTH_GOOGLE_CLIENT_IDS` | no | – | API | no | Comma-separated Google OAuth client ids (ID-token audiences); enables Google sign-in |
+| `OAUTH_APPLE_CLIENT_IDS` | no | – | API | no | Comma-separated Apple service/bundle ids (ID-token audiences); enables Sign in with Apple |
+| `OAUTH_OIDC_ISSUER` | no | – | API | no | Issuer URL of a generic OpenID Connect provider (discovery is used for the JWKS) |
+| `OAUTH_OIDC_CLIENT_IDS` | no | – | API | no | Client ids (audiences) accepted from the generic OIDC provider |
+| `VERIFICATION_VALIDITY_DAYS` | no | `365` | API | no | Days an approved verification stays valid (`0` = never expires) |
+| `VERIFICATION_EVIDENCE_RETENTION_DAYS` | no | `30` | API | no | Days after the decision that uploaded verification documents are deleted |
+| `VERIFICATION_APPEAL_WINDOW_DAYS` | no | `30` | API | no | Days a rejected verification request can be appealed |
+| `MALWARE_SCAN_PROVIDER` | production | – | API | no | `clamav` (scan completed uploads with a clamd daemon, fail closed) or `none`. Must be set explicitly in production |
+| `CLAMAV_HOST` | no | `localhost` | API | no | Host of the clamd daemon |
+| `CLAMAV_PORT` | no | `3310` | API | no | TCP port of the clamd daemon |
+| `CLAMAV_TIMEOUT_MS` | no | `30000` | API | no | Per-scan timeout; a timeout counts as "not scanned" and the upload is refused |
 | `MAIL_PROVIDER` | production | – | API | no | `console` (dev; writes to the log / outbox) or `smtp`. Production requires `smtp` |
 | `MAIL_FROM` | no | `PROJECT_NOVA <no-reply@nova.local>` | API | no | From header of outgoing mail |
 | `MAIL_OUTBOX_DIR` | no | – | API | no | Dev only: directory where the console provider stores `.eml` files |
@@ -96,6 +122,7 @@ API and worker use one row (the worker additionally requires `REDIS_URL`).
 | `SMTP_PASSWORD` | no | – | API | **yes** | SMTP password |
 | `SMTP_SECURE` | no | `false` | API | no | Implicit TLS (port 465). `false` uses STARTTLS |
 | `ACCOUNT_DELETION_GRACE_DAYS` | no | `14` | API | no | Days between a deletion request and the irreversible purge |
+| `AUDIT_LOG_RETENTION_DAYS` | no | `730` | API | no | Audit-log (and security-event) retention in days; `0` keeps everything |
 | `UPLOAD_MAX_VIDEO_MB` | no | `300` | API, Worker | no | Maximum video upload size (API validation and worker limit) |
 | `UPLOAD_MAX_VIDEO_SECONDS` | no | `180` | API, Worker | no | Maximum video duration (also the trim limit) |
 | `UPLOAD_MAX_IMAGE_MB` | no | `10` | API, Worker | no | Maximum image upload size |

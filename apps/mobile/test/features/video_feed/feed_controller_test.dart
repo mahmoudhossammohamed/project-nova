@@ -37,6 +37,7 @@ void main() {
         [videoFixture('c', authorId: 'author-2')],
       ];
     container = ProviderContainer(
+      retry: (_, _) => null,
       overrides: [videoRepositoryProvider.overrideWithValue(repo)],
     );
     addTearDown(container.dispose);
@@ -75,6 +76,22 @@ void main() {
     expect(failure, isA<OfflineFailure>());
     expect(videoOf('a').viewer.liked, isFalse);
     expect(videoOf('a').stats.likes, 10);
+  });
+
+  test('a disposed viewer returns the original like failure', () async {
+    repo.readyVideo = videoFixture('solo');
+    final provider = feedProvider(const SingleVideoSource('solo'));
+    final sub = container.listen(provider, (_, _) {});
+    await eventually(() => container.read(provider).hasLoaded);
+    final gate = repo.likeGate = Completer<void>();
+    final pending = container.read(provider.notifier).toggleLike('solo');
+    expect(repo.calls, contains('like:solo:true'));
+    sub.close();
+    await container.pump();
+    expect(container.read(provider.exists), isFalse);
+    const failure = OfflineFailure();
+    gate.completeError(failure);
+    expect(await pending, same(failure));
   });
 
   test('a second like tap while one is in flight is ignored', () async {

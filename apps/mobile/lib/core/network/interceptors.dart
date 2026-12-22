@@ -74,6 +74,11 @@ class LanguageInterceptor extends Interceptor {
 ///   the request fails with `UnauthorizedFailure(sessionExpired: true)`.
 /// * 403 `ACCOUNT_SUSPENDED/BANNED` is reported through
 ///   [TokenManager.reportRestricted] so the app can re-check `/me`.
+/// * 403 `ACCOUNT_PENDING_VERIFICATION/ACCOUNT_RESTRICTED` (read-only
+///   accounts) go through [TokenManager.reportAccountState]: the session
+///   stays, only the cached status is refreshed.
+/// * 401 `MFA_REQUIRED/MFA_INVALID` are business answers about a second
+///   factor and are passed on without a refresh.
 class AuthInterceptor extends Interceptor {
   /// [retryDio] must be the Dio instance the interceptor is installed on.
   AuthInterceptor({required this.tokens, required this.retryDio});
@@ -107,10 +112,19 @@ class AuthInterceptor extends Interceptor {
     final status = err.response?.statusCode;
 
     if (status == 403 && !_isPublic(request)) {
-      final code = ApiErrorEnvelope.tryParse(err.response?.data)?.code;
+      final envelope = ApiErrorEnvelope.tryParse(err.response?.data);
+      final code = envelope?.code;
       if (code == ApiErrorCode.accountSuspended ||
           code == ApiErrorCode.accountBanned) {
         tokens.reportRestricted();
+      } else if (code == ApiErrorCode.accountPendingVerification ||
+          code == ApiErrorCode.accountRestricted) {
+        // Read-only states: the session stays; only `/me` must be re-read.
+        tokens.reportAccountState(
+          restrictionReason: code == ApiErrorCode.accountRestricted
+              ? envelope?.reason
+              : null,
+        );
       }
       return handler.next(err);
     }
@@ -119,8 +133,12 @@ class AuthInterceptor extends Interceptor {
       return handler.next(err);
     }
     final code = ApiErrorEnvelope.tryParse(err.response?.data)?.code;
+    // These 401s are business answers about a second factor, not an expired
+    // access token: refreshing and replaying would only burn a refresh token.
     if (code == ApiErrorCode.invalidCredentials ||
-        code == ApiErrorCode.refreshTokenReused) {
+        code == ApiErrorCode.refreshTokenReused ||
+        code == ApiErrorCode.mfaRequired ||
+        code == ApiErrorCode.mfaInvalid) {
       return handler.next(err);
     }
 
@@ -202,7 +220,14 @@ class SafeLogInterceptor extends Interceptor {
         ? ' ${DateTime.now().millisecondsSinceEpoch - started}ms'
         : '';
     final id = options.headers[requestIdHeader];
-    return '${options.method} ${options.path} -> ${status ?? '-'}$took'
+    return '${options.method} ${_safePath(options.path)} -> ${status ?? '-'}$took'
         '${id == null ? '' : ' [$id]'}';
+  }
+
+  /// The request path without query string or fragment: nothing a caller
+  /// might append there (ids, tokens, search terms) is ever logged.
+  static String _safePath(String path) {
+    final end = path.indexOf(RegExp('[?#]'));
+    return end < 0 ? path : path.substring(0, end);
   }
 }

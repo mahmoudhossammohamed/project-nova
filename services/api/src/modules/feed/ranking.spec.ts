@@ -175,11 +175,9 @@ describe('diversify', () => {
     );
     // much weaker (old) but pure discovery
     const discovery = cand('explore', { publishedAt: hoursAgo(500) });
-    const ids = diversify(
-      scoreCandidates([...known, discovery], signals(), w, NOW),
-      w,
-      6,
-    ).map((r) => r.id);
+    const ids = diversify(scoreCandidates([...known, discovery], signals(), w, NOW), w, 6).map(
+      (r) => r.id,
+    );
     expect(ids.indexOf('explore')).toBe(2);
     const off = { ...w, explorationEvery: 0 };
     const without = diversify(scoreCandidates([...known, discovery], signals(), off, NOW), off, 6);

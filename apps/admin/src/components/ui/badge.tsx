@@ -43,12 +43,20 @@ export function Badge({
 const STATUS_TONES = {
   userStatus: {
     ACTIVE: 'success',
+    PENDING_VERIFICATION: 'info',
+    RESTRICTED: 'warning',
     SUSPENDED: 'warning',
     BANNED: 'danger',
     PENDING_DELETION: 'neutral',
     DELETED: 'neutral',
   },
-  role: { USER: 'neutral', MODERATOR: 'info', ADMIN: 'brand', SUPER_ADMIN: 'danger' },
+  role: {
+    USER: 'neutral',
+    SUPPORT: 'neutral',
+    MODERATOR: 'info',
+    ADMIN: 'brand',
+    SUPER_ADMIN: 'danger',
+  },
   visibility: { PUBLIC: 'success', FOLLOWERS: 'info', PRIVATE: 'neutral' },
   processing: {
     PENDING_UPLOAD: 'neutral',
@@ -80,6 +88,7 @@ const STATUS_TONES = {
     RESTORE_CONTENT: 'success',
     WARN_USER: 'warning',
     SUSPEND_USER: 'warning',
+    RESTRICT_USER: 'warning',
     BAN_USER: 'danger',
     RESTORE_USER: 'success',
     DISMISS_CASE: 'neutral',

@@ -1,11 +1,14 @@
 /** Enum values mirror services/api/prisma/schema.prisma. */
 export const USER_STATUSES = [
   'ACTIVE',
+  'PENDING_VERIFICATION',
+  'RESTRICTED',
   'SUSPENDED',
   'BANNED',
   'PENDING_DELETION',
   'DELETED',
 ] as const;
+export const ACCOUNT_TYPES = ['PERSONAL', 'CREATOR', 'BUSINESS'] as const;
 export const VISIBILITIES = ['PUBLIC', 'FOLLOWERS', 'PRIVATE'] as const;
 export const PROCESSING_STATUSES = [
   'PENDING_UPLOAD',
@@ -54,6 +57,7 @@ export const MODERATION_ACTION_TYPES = [
   'RESTORE_CONTENT',
   'WARN_USER',
   'SUSPEND_USER',
+  'RESTRICT_USER',
   'BAN_USER',
   'RESTORE_USER',
   'DISMISS_CASE',
@@ -69,6 +73,7 @@ export const FLAG_SOURCES = ['RULE', 'PROVIDER', 'USER_REPORT'] as const;
 export const APPEAL_STATUSES = ['PENDING', 'UPHELD', 'OVERTURNED'] as const;
 export const VERIFICATION_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'] as const;
 
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export type UserStatus = (typeof USER_STATUSES)[number];
 export type Visibility = (typeof VISIBILITIES)[number];
 export type ProcessingStatus = (typeof PROCESSING_STATUSES)[number];

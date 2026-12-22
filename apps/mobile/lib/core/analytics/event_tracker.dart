@@ -81,17 +81,15 @@ String randomUuidV4([Random? random]) {
 class EventTracker {
   /// Creates the tracker.
   EventTracker({
-    required EventSink sink,
-    required String platform,
+    required this._sink,
+    required this._platform,
     String? Function()? appVersion,
     DateTime Function()? now,
     String Function()? newId,
     this.batchSize = 50,
     this.maxBuffered = 500,
     this.flushInterval = const Duration(seconds: 15),
-  }) : _sink = sink,
-       _platform = platform,
-       _appVersion = appVersion ?? (() => null),
+  }) : _appVersion = appVersion ?? (() => null),
        _now = now ?? DateTime.now,
        _newId = newId ?? randomUuidV4,
        sessionId = randomUuidV4();
@@ -134,7 +132,7 @@ class EventTracker {
       'schemaVersion': 1,
       'occurredAt': _now().toUtc().toIso8601String(),
       'sessionId': sessionId,
-      if (videoId != null) 'videoId': videoId,
+      'videoId': ?videoId,
       if (properties.isNotEmpty) 'properties': properties,
     });
     if (_buffer.length > maxBuffered) {
@@ -202,7 +200,7 @@ final eventTrackerProvider = Provider<EventTracker>((ref) {
   final tracker = EventTracker(
     sink: ApiEventSink(ref.watch(apiClientProvider)),
     platform: analyticsPlatform(),
-    appVersion: () => ref.read(packageInfoProvider).valueOrNull?.version,
+    appVersion: () => ref.read(packageInfoProvider).value?.version,
   );
   ref.onDispose(tracker.dispose);
   return tracker;

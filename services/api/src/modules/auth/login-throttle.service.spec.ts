@@ -1,14 +1,19 @@
 import { HttpStatus } from '@nestjs/common';
 import type { AppConfigService } from '../../config';
 import type { RedisService } from '../../common/redis';
+import type { SecurityEventsService } from '../../common/security';
 import { ApiException } from '../../common/errors';
 import { LoginThrottleService } from './login-throttle.service';
 
-function build(redis: { available: boolean; client: { get: jest.Mock; ttl: jest.Mock } }) {
+function build(redis: {
+  available: boolean;
+  client: { get: jest.Mock; ttl: jest.Mock; set?: jest.Mock };
+}) {
   const config = {
     auth: { loginMaxFailedAttempts: 5, loginFailureWindowSeconds: 900 },
   } as unknown as AppConfigService;
-  return new LoginThrottleService(redis as unknown as RedisService, config);
+  const security = { record: jest.fn() } as unknown as SecurityEventsService;
+  return new LoginThrottleService(redis as unknown as RedisService, config, security);
 }
 
 async function statusOf(promise: Promise<unknown>): Promise<number | undefined> {
@@ -32,7 +37,11 @@ describe('LoginThrottleService.assertAllowed', () => {
   it('rate limits a locked account', async () => {
     const service = build({
       available: true,
-      client: { get: jest.fn().mockResolvedValue('5'), ttl: jest.fn().mockResolvedValue(60) },
+      client: {
+        get: jest.fn().mockResolvedValue('5'),
+        ttl: jest.fn().mockResolvedValue(60),
+        set: jest.fn().mockResolvedValue('OK'),
+      },
     });
     expect(await statusOf(service.assertAllowed('a@b.c', '1.1.1.1'))).toBe(
       HttpStatus.TOO_MANY_REQUESTS,

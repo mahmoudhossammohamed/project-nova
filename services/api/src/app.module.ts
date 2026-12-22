@@ -3,6 +3,10 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ActivityModule } from './common/activity';
 import { AuthCoreModule, JwtAuthGuard, PermissionsGuard } from './common/auth';
 import { AuditModule } from './common/audit';
+import { CryptoModule } from './common/crypto';
+import { MalwareModule } from './common/malware';
+import { SecurityModule } from './common/security';
+import { SmsModule } from './common/sms';
 import { AllExceptionsFilter, createValidationPipe } from './common/errors';
 import { HealthModule } from './common/health/health.module';
 import { LoggingModule } from './common/logging/logging.module';
@@ -54,6 +58,10 @@ import { VideosModule } from './modules/videos/videos.module';
     RealtimeModule,
     ThrottlingModule,
     AuthCoreModule,
+    CryptoModule,
+    MalwareModule,
+    SecurityModule,
+    SmsModule,
     SettingsModule,
     StorageModule,
     PrivacyModule,

@@ -89,6 +89,9 @@ export const users = {
     account: 'Account',
     email: 'Email',
     emailVerified: 'Email verified',
+    phoneVerified: 'Phone verified',
+    mfaEnabled: 'Two-factor authentication',
+    accountType: 'Account type',
     username: 'Username',
     bio: 'Bio',
     location: 'Location',
@@ -123,6 +126,7 @@ export const users = {
   },
   actions: {
     suspend: 'Suspend',
+    restrict: 'Restrict',
     ban: 'Ban',
     restore: 'Restore',
     verify: 'Verify',
@@ -137,6 +141,10 @@ export const users = {
     suspendUntil: 'Suspend until',
     suspendUntilHelp: 'Leave empty for an indefinite suspension (admins only).',
     suspendUntilRequired: 'Moderators must choose an end date.',
+    restrictTitle: 'Restrict {name}',
+    restrictDescription:
+      'The user stays signed in but can only read content. Posting, commenting and other changes are blocked until the restriction is lifted.',
+    restrictReasonHelp: 'Shown to the user and recorded in the moderation history and audit log.',
     banTitle: 'Ban {name}',
     banDescription: 'A ban is permanent until an administrator restores the account.',
     restoreTitle: 'Restore {name}',
@@ -154,6 +162,7 @@ export const users = {
   },
   toasts: {
     suspended: 'User suspended.',
+    restricted: 'User restricted.',
     banned: 'User banned.',
     restored: 'User restored.',
     verified: 'User verified.',

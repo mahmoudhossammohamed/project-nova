@@ -2,7 +2,8 @@ import { isStaffRole } from '@nova/shared-contracts';
 import { authResponseSchema } from '../api/schemas';
 import type { SessionData } from './session';
 
-export type LoginFailure = 'invalid' | 'rate_limited' | 'unavailable';
+export type LoginFailure =
+  'invalid' | 'rate_limited' | 'unavailable' | 'mfa_required' | 'mfa_invalid';
 export type LoginResult =
   | { ok: true; session: SessionData }
   | { ok: false; reason: LoginFailure; retryAfterSeconds?: number };
@@ -11,6 +12,10 @@ export interface LoginOptions {
   baseUrl: string;
   identifier: string;
   password: string;
+  /** Six-digit authenticator code (second step of an MFA sign-in). */
+  mfaCode?: string;
+  /** Single-use recovery code, instead of `mfaCode`. */
+  recoveryCode?: string;
   fetchImpl?: typeof fetch;
   now?: number;
   requestId?: string;
@@ -20,7 +25,8 @@ export interface LoginOptions {
 /**
  * Authenticates against `POST /auth/login` and only yields a session for active staff accounts.
  * Non-staff, restricted and wrong-password outcomes are indistinguishable to the caller (`invalid`)
- * so the form cannot be used to probe roles or account state.
+ * so the form cannot be used to probe roles or account state. `mfa_required` is only answered by the
+ * API after a correct password, so it reveals nothing the password did not already prove.
  */
 export async function authenticateStaff(opts: LoginOptions): Promise<LoginResult> {
   const doFetch = opts.fetchImpl ?? fetch;
@@ -37,6 +43,8 @@ export async function authenticateStaff(opts: LoginOptions): Promise<LoginResult
       body: JSON.stringify({
         identifier: opts.identifier,
         password: opts.password,
+        ...(opts.mfaCode ? { mfaCode: opts.mfaCode } : {}),
+        ...(opts.recoveryCode && !opts.mfaCode ? { recoveryCode: opts.recoveryCode } : {}),
         deviceName: opts.deviceName ?? 'Admin dashboard',
       }),
       cache: 'no-store',
@@ -55,6 +63,12 @@ export async function authenticateStaff(opts: LoginOptions): Promise<LoginResult
     };
   }
   if (res.status >= 500) return { ok: false, reason: 'unavailable' };
+  if (res.status === 401) {
+    const body = (await res.json().catch(() => null)) as { code?: unknown } | null;
+    if (body?.code === 'MFA_REQUIRED') return { ok: false, reason: 'mfa_required' };
+    if (body?.code === 'MFA_INVALID') return { ok: false, reason: 'mfa_invalid' };
+    return { ok: false, reason: 'invalid' };
+  }
   if (!res.ok) return { ok: false, reason: 'invalid' };
 
   const parsed = authResponseSchema.safeParse(await res.json().catch(() => null));

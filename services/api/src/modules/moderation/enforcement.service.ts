@@ -40,6 +40,7 @@ const NOTICE_FOR: Record<string, NoticeKind> = {
   RESTORE_CONTENT: 'CONTENT_RESTORED',
   WARN_USER: 'WARNED',
   SUSPEND_USER: 'SUSPENDED',
+  RESTRICT_USER: 'RESTRICTED',
   BAN_USER: 'BANNED',
   RESTORE_USER: 'RESTORED',
   REVOKE_VERIFICATION: 'VERIFICATION_REVOKED',
@@ -244,6 +245,63 @@ export class EnforcementService {
     };
   }
 
+  /** Signs the user out everywhere (incident response); no state change, no sanction record. */
+  async applyRevokeSessions(
+    tx: PrismaExecutor,
+    actor: Actor,
+    userId: string,
+    ctx: ActionContext = {},
+  ): Promise<Applied> {
+    this.requirePermission(actor, 'users:suspend');
+    const target = await this.loadTargetUser(tx, actor, userId);
+    await this.audit.logWithin(tx, {
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: 'admin.user.revoke_sessions',
+      entityType: 'user',
+      entityId: userId,
+      metadata: { targetStatus: target.status },
+      ip: ctx.client?.ip,
+      userAgent: ctx.client?.userAgent,
+    });
+    return { actionId: '', after: this.sessionsHook(userId) };
+  }
+
+  async applyRestrict(
+    tx: PrismaExecutor,
+    actor: Actor,
+    userId: string,
+    input: { reason: string },
+    ctx: ActionContext = {},
+  ): Promise<Applied> {
+    this.requirePermission(actor, 'users:suspend');
+    const target = await this.loadTargetUser(tx, actor, userId);
+    if (target.status !== UserStatus.ACTIVE && target.status !== UserStatus.PENDING_VERIFICATION) {
+      throw ApiException.conflict('Only active accounts can be restricted');
+    }
+    await tx.user.update({
+      where: { id: userId },
+      data: { status: UserStatus.RESTRICTED, statusReason: input.reason, suspendedUntil: null },
+    });
+    const actionId = await this.record(tx, actor, ctx, {
+      action: 'RESTRICT_USER',
+      auditAction: 'admin.user.restrict',
+      targetType: 'USER',
+      targetId: userId,
+      targetUserId: userId,
+      reason: input.reason,
+      metadata: { previousStatus: target.status },
+    });
+    return {
+      actionId,
+      // read-only mode takes effect immediately; existing sessions stay valid (they can still read)
+      after: [
+        () => this.accountState.invalidate(userId),
+        this.notice('RESTRICT_USER', actionId, userId, { reason: input.reason }),
+      ],
+    };
+  }
+
   async applyBan(
     tx: PrismaExecutor,
     actor: Actor,
@@ -285,8 +343,12 @@ export class EnforcementService {
   ): Promise<Applied> {
     this.requirePermission(actor, 'users:suspend');
     const target = await this.loadTargetUser(tx, actor, userId);
-    if (target.status !== UserStatus.SUSPENDED && target.status !== UserStatus.BANNED) {
-      throw ApiException.conflict('User is not suspended or banned');
+    if (
+      target.status !== UserStatus.SUSPENDED &&
+      target.status !== UserStatus.BANNED &&
+      target.status !== UserStatus.RESTRICTED
+    ) {
+      throw ApiException.conflict('User is not suspended, banned or restricted');
     }
     if (target.status === UserStatus.BANNED) this.requirePermission(actor, 'users:ban');
     await tx.user.update({
@@ -405,6 +467,8 @@ export class EnforcementService {
       });
     }
     if (!verified) {
+      // Losing the badge also drops creator / business status (it was granted by the same verification).
+      await tx.user.update({ where: { id: userId }, data: { accountType: 'PERSONAL' } });
       await tx.verificationRequest.updateMany({
         where: { userId, status: 'APPROVED' },
         data: { status: 'REVOKED', reviewerId: actor.id, reviewedAt: new Date() },

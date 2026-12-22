@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ErrorCode } from '@nova/shared-contracts';
 import { ApiException } from '../../common/errors';
+import { isPublicStatus } from '../../common/auth/account-status';
 import { FeaturePortsService } from '../../common/ports';
 import { PrismaService } from '../../database';
 import { FollowRequestStatus, UserStatus } from '../../generated/prisma/client';
@@ -39,7 +40,7 @@ export class FollowService {
         where: { id: targetId },
         select: { isPrivate: true, status: true },
       });
-      if (!target || target.status !== UserStatus.ACTIVE) {
+      if (!target || !isPublicStatus(target.status)) {
         throw ApiException.notFound('User not found');
       }
       const blocks = await tx.block.findMany({

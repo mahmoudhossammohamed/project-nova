@@ -15,6 +15,7 @@ import {
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../database';
 import { ApiException } from '../../common/errors';
+import { isPublicStatus, PUBLIC_USER_STATUSES } from '../../common/auth/account-status';
 import { normalizeLocale } from '../../common/http/locale';
 import { type NotificationsPort, type NotifyInput } from '../../common/notifications-port';
 import { keysetQuery, toCursorPage } from '../../common/pagination';
@@ -275,7 +276,7 @@ export class NotificationsService implements NotificationsPort {
         { actorId: null },
         {
           actor: {
-            status: UserStatus.ACTIVE,
+            status: { in: PUBLIC_USER_STATUSES },
             ...(blocked.length ? { id: { notIn: blocked } } : {}),
           },
         },
@@ -311,7 +312,7 @@ export class NotificationsService implements NotificationsPort {
       },
     });
     const deliverable =
-      user?.status === UserStatus.ACTIVE ||
+      (user && isPublicStatus(user.status)) ||
       (allowRestricted &&
         (user?.status === UserStatus.SUSPENDED || user?.status === UserStatus.BANNED));
     if (!user || !deliverable) return null;

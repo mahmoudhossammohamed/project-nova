@@ -51,6 +51,7 @@ export const suspendUserSchema = z.object({
   until: optionalFutureDate,
 });
 export const banUserSchema = z.object({ id: idSchema, reason: reasonSchema });
+export const restrictUserSchema = z.object({ id: idSchema, reason: reasonSchema });
 export const restoreUserSchema = z.object({ id: idSchema, reason: optionalText(500) });
 export const changeRoleSchema = z.object({ id: idSchema, role: z.enum(USER_ROLES) });
 export const userIdOnlySchema = z.object({ id: idSchema });
@@ -205,7 +206,43 @@ export const updateSettingSchema = z
 
 // ───────────────────────────── Auth ─────────────────────────────
 
+const blankToUndefined = (v: unknown) =>
+  v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v;
+
+/** Authenticator code as typed (spaces allowed): six digits. */
+export const mfaCodeSchema = z
+  .string()
+  .transform((v) => v.replace(/\s+/g, ''))
+  .pipe(z.string().regex(/^\d{6}$/, 'validation.mfaCode'));
+
+export const recoveryCodeSchema = z
+  .string()
+  .trim()
+  .min(1, 'validation.required')
+  .max(40, 'validation.tooLong');
+
+const optionalMfaCode = z.preprocess(blankToUndefined, mfaCodeSchema.optional());
+const optionalRecoveryCode = z.preprocess(blankToUndefined, recoveryCodeSchema.optional());
+
 export const loginSchema = z.object({
   identifier: z.string().trim().min(1, 'validation.required').max(254, 'validation.tooLong'),
   password: z.string().min(1, 'validation.required').max(128, 'validation.tooLong'),
+  mfaCode: optionalMfaCode,
+  recoveryCode: optionalRecoveryCode,
 });
+
+// ───────────────────────────── Account security (MFA) ─────────────────────────────
+
+export const mfaEnableSchema = z.object({ code: mfaCodeSchema });
+
+/** Password plus one second factor: needed to turn MFA off or replace the recovery codes. */
+export const mfaReauthSchema = z
+  .object({
+    password: z.string().min(1, 'validation.required').max(1024, 'validation.tooLong'),
+    mfaCode: optionalMfaCode,
+    recoveryCode: optionalRecoveryCode,
+  })
+  .refine((v) => v.mfaCode !== undefined || v.recoveryCode !== undefined, {
+    path: ['mfaCode'],
+    message: 'validation.required',
+  });

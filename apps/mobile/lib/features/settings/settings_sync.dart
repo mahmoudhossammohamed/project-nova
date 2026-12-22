@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/locale_controller.dart';
 import 'package:nova_app/core/theme/theme_mode_controller.dart';
@@ -39,6 +39,7 @@ Future<void> syncServerSettings(
       .firstOrNull;
   if (serverLocale != null && serverLocale != effective) {
     await ref.read(localeControllerProvider.notifier).select(serverLocale);
+    if (!ref.mounted) return;
   }
   final serverTheme = ThemeMode.values
       .where((m) => m.name == server.theme)
@@ -57,6 +58,7 @@ final settingsSyncProvider = Provider<void>((ref) {
   final settings = ref.read(currentUserProvider)!.settings;
   unawaited(
     Future<void>.microtask(() async {
+      if (!ref.mounted) return;
       if (fresh) ref.read(freshRegistrationProvider.notifier).state = false;
       await syncServerSettings(ref, settings, fresh: fresh);
     }),

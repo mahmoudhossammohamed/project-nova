@@ -27,7 +27,20 @@ export interface AppConfig {
   database: { url: string; poolMax: number };
   /** `queuePrefix` is the BullMQ key prefix; the video worker must use the same value (`QUEUE_PREFIX`). */
   redis: { url: string; queuePrefix: string };
-  jwt: { accessSecret: string; accessTtlSeconds: number; issuer: string; audience: string };
+  jwt: {
+    accessSecret: string;
+    /** Retired signing secrets that still verify (rotation window). Never used to sign. */
+    previousSecrets: string[];
+    accessTtlSeconds: number;
+    issuer: string;
+    audience: string;
+  };
+  /** Field-level encryption (AES-256-GCM): the first key encrypts, every key decrypts. */
+  encryption: {
+    activeKeyId: string;
+    keys: Array<{ id: string; key: Buffer }>;
+    blindIndexKey: string;
+  };
   internalApiToken: string;
   mediaSigningSecret: string;
   mediaUrlTtlSeconds: number;
@@ -38,7 +51,30 @@ export interface AppConfig {
     loginMaxFailedAttempts: number;
     loginFailureWindowSeconds: number;
     registrationOpenDefault: boolean;
+    requireVerifiedEmail: boolean;
+    requireMfaForStaff: boolean;
+    mfaIssuer: string;
+    newDeviceAlerts: boolean;
     argon2: { memoryCost: number; timeCost: number; parallelism: number };
+    phone: {
+      /** `null` = phone verification disabled (production without an SMS provider). */
+      provider: 'console' | 'twilio' | null;
+      twilio: { accountSid: string | null; authToken: string | null; from: string | null };
+      otpTtlMinutes: number;
+      otpMaxAttempts: number;
+      resendSeconds: number;
+      maxSendsPerHour: number;
+    };
+    oauth: {
+      google: { clientIds: string[] };
+      apple: { clientIds: string[] };
+      oidc: { issuer: string | null; clientIds: string[] };
+    };
+  };
+  verification: { validityDays: number; evidenceRetentionDays: number; appealWindowDays: number };
+  malwareScan: {
+    provider: 'none' | 'clamav';
+    clamav: { host: string; port: number; timeoutMs: number };
   };
   mail: {
     provider: 'console' | 'smtp';
@@ -54,6 +90,7 @@ export interface AppConfig {
     };
   };
   accountDeletionGraceDays: number;
+  retention: { auditLogDays: number };
   uploads: { maxVideoMb: number; maxVideoSeconds: number; maxImageMb: number };
   throttle: {
     default: ThrottlePresetConfig;

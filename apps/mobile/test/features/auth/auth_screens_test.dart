@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/features/auth/presentation/screens/delete_account_screen.dart';
 import 'package:nova_app/features/auth/presentation/screens/forgot_password_screen.dart';

@@ -120,13 +120,15 @@ class ChatState {
 /// Kept alive per conversation for the life of the app so queued messages
 /// are still sent while another screen is open. (The queue is in memory:
 /// messages still queued when the process is killed are lost.)
-class ChatController extends FamilyNotifier<ChatState, String> {
+class ChatController extends Notifier<ChatState> {
+  ChatController(this.arg);
+  final String arg;
+
   final Set<String> _inFlight = {};
   Timer? _typingStop;
   Timer? _typingKeepAlive;
   bool _typingSent = false;
   bool _typingRefreshDue = false;
-  bool _disposed = false;
   String? _lastReadId;
 
   /// Idle time after which "stopped typing" is sent.
@@ -139,26 +141,24 @@ class ChatController extends FamilyNotifier<ChatState, String> {
   String? get _me => ref.read(currentUserProvider)?.id;
 
   @override
-  ChatState build(String arg) {
-    _disposed = false;
+  ChatState build() {
     final realtime = ref.watch(realtimeClientProvider);
     final sub = realtime.events.listen(_onEvent);
     ref
       ..listen<AsyncValue<RealtimeConnectionState>>(
         realtimeConnectionProvider,
         (previous, next) {
-          final was = previous?.valueOrNull?.isConnected ?? false;
-          if (!was && (next.valueOrNull?.isConnected ?? false)) {
+          final was = previous?.value?.isConnected ?? false;
+          if (!was && (next.value?.isConnected ?? false)) {
             unawaited(_onReconnected());
           }
         },
       )
       ..listen<AsyncValue<bool>>(isOnlineProvider, (previous, next) {
-        final was = previous?.valueOrNull ?? true;
-        if (!was && (next.valueOrNull ?? false)) unawaited(flushQueued());
+        final was = previous?.value ?? true;
+        if (!was && (next.value ?? false)) unawaited(flushQueued());
       })
       ..onDispose(() {
-        _disposed = true;
         unawaited(sub.cancel());
         _typingStop?.cancel();
         _typingKeepAlive?.cancel();
@@ -173,7 +173,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
   ChatRepository get _repo => ref.read(chatRepositoryProvider);
 
   void _set(ChatState Function(ChatState s) update) {
-    if (_disposed) return;
+    if (!ref.mounted) return;
     state = update(state);
   }
 
@@ -181,10 +181,11 @@ class ChatController extends FamilyNotifier<ChatState, String> {
 
   /// Loads the newest page (replaces an empty/errored state).
   Future<void> loadFirst() async {
-    if (state.isLoadingFirst) return;
+    if (!ref.mounted || state.isLoadingFirst) return;
     _set((s) => s.copyWith(isLoadingFirst: true, clearError: true));
     try {
       final page = await _repo.messages(_conversationId);
+      if (!ref.mounted) return;
       _set(
         (s) => s.copyWith(
           messages: mergeMessages(s.messages, page.items),
@@ -236,9 +237,9 @@ class ChatController extends FamilyNotifier<ChatState, String> {
 
   Future<void> _onReconnected() async {
     await refreshLatest();
-    if (_disposed) return;
+    if (!ref.mounted) return;
     await flushQueued();
-    if (_disposed) return;
+    if (!ref.mounted) return;
     unawaited(markRead());
   }
 
@@ -373,6 +374,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
     ];
     for (final key in keys) {
       await _deliver(key);
+      if (!ref.mounted) return;
     }
   }
 
@@ -412,6 +414,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
               onProgress: (p) =>
                   _update(key, (m) => m.copyWith(uploadProgress: p)),
             );
+        if (!ref.mounted) return;
         _update(key, (m) => m.copyWith(uploadId: uploadId));
       }
       final m = entry.message;
@@ -430,6 +433,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
               replyToId: m.replyTo?.id,
             ),
           );
+      if (!ref.mounted) return;
       if (stored != null) {
         _set((s) => s.copyWith(messages: mergeMessages(s.messages, [stored])));
       } else {
@@ -492,7 +496,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
 
   /// Marks the conversation read up to the newest incoming message.
   Future<void> markRead() async {
-    if (_disposed) return;
+    if (!ref.mounted) return;
     final me = _me;
     String? newest;
     for (final m in state.messages) {
@@ -508,6 +512,7 @@ class ChatController extends FamilyNotifier<ChatState, String> {
           .read(realtimeClientProvider)
           .markRead(_conversationId, upToMessageId: newest);
     } on Object {
+      if (!ref.mounted) return;
       try {
         await _repo.markRead(_conversationId, upToMessageId: newest);
       } on AppFailure {
@@ -515,8 +520,8 @@ class ChatController extends FamilyNotifier<ChatState, String> {
         return;
       }
     }
-    if (_disposed) return;
-    if (ref.exists(conversationsProvider)) {
+    if (!ref.mounted) return;
+    if (ref.read(conversationsProvider.exists)) {
       ref
           .read(conversationsProvider.notifier)
           .markConversationRead(_conversationId);

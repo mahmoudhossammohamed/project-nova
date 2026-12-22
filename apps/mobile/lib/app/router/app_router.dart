@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/app/router/app_shell.dart';
 import 'package:nova_app/app/router/auth_redirect.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
@@ -36,6 +36,10 @@ import 'package:nova_app/features/projects/presentation/screens/portfolio_links_
 import 'package:nova_app/features/projects/presentation/screens/project_detail_screen.dart';
 import 'package:nova_app/features/projects/presentation/screens/project_form_screen.dart';
 import 'package:nova_app/features/search/presentation/screens/search_screen.dart';
+import 'package:nova_app/features/security/presentation/screens/mfa_reauth_screen.dart';
+import 'package:nova_app/features/security/presentation/screens/mfa_settings_screen.dart';
+import 'package:nova_app/features/security/presentation/screens/mfa_setup_screen.dart';
+import 'package:nova_app/features/security/presentation/screens/phone_settings_screen.dart';
 import 'package:nova_app/features/settings/presentation/screens/settings_screen.dart';
 import 'package:nova_app/features/settings/presentation/screens/settings_sub_screens.dart';
 import 'package:nova_app/features/stories/presentation/screens/create_story_screen.dart';
@@ -121,8 +125,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.verifyEmail,
-        builder: (context, state) =>
-            VerifyEmailScreen(token: state.uri.queryParameters['token']),
+        builder: (context, state) => VerifyEmailScreen(
+          token: state.uri.queryParameters['token'],
+          from: state.uri.queryParameters['from'],
+        ),
       ),
       GoRoute(
         path: AppRoutes.accountRestricted,
@@ -310,6 +316,28 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.sessions,
         builder: (context, state) => const SessionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.mfaSettings,
+        builder: (context, state) => const MfaSettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.mfaSetup,
+        builder: (context, state) => const MfaSetupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.mfaDisable,
+        builder: (context, state) =>
+            const MfaReauthScreen(action: MfaReauthAction.disable),
+      ),
+      GoRoute(
+        path: AppRoutes.mfaRecoveryCodes,
+        builder: (context, state) =>
+            const MfaReauthScreen(action: MfaReauthAction.regenerate),
+      ),
+      GoRoute(
+        path: AppRoutes.phoneSettings,
+        builder: (context, state) => const PhoneSettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.settingsNotifications,

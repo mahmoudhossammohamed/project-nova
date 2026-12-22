@@ -22,7 +22,8 @@ abstract final class AppRoutes {
   static const resetPassword = '/reset-password';
 
   /// Confirm the e-mail address. Query: `token` (from the e-mail link);
-  /// without a token it is the "check your inbox / resend" screen.
+  /// without a token it is the "check your inbox / resend" screen. `from`
+  /// (internal location) is where "Continue" leads.
   static const verifyEmail = '/verify-email';
 
   /// Shown instead of the app for SUSPENDED/BANNED accounts.
@@ -177,6 +178,21 @@ abstract final class AppRoutes {
 
   /// Active sessions.
   static const sessions = '/settings/security/sessions';
+
+  /// Two-step verification status (child of [settingsSecurity]).
+  static const mfaSettings = '/settings/security/mfa';
+
+  /// Authenticator enrolment: key, confirmation code, recovery codes.
+  static const mfaSetup = '/settings/security/mfa/setup';
+
+  /// Turn two-step verification off (password + code).
+  static const mfaDisable = '/settings/security/mfa/disable';
+
+  /// Replace the recovery codes (password + code).
+  static const mfaRecoveryCodes = '/settings/security/mfa/recovery-codes';
+
+  /// Phone number verification.
+  static const phoneSettings = '/settings/security/phone';
 
   /// Notification preferences.
   static const settingsNotifications = '/settings/notifications';

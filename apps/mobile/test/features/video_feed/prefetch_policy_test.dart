@@ -38,10 +38,11 @@ void main() {
     });
 
     test('fast forward flinging warms two ahead and none behind', () {
-      expect(
-        plan(interval: const Duration(milliseconds: 300)).playerOrder,
-        [5, 6, 7],
-      );
+      expect(plan(interval: const Duration(milliseconds: 300)).playerOrder, [
+        5,
+        6,
+        7,
+      ]);
     });
 
     test('a fast backward swipe is not treated as a forward fling', () {
@@ -64,25 +65,31 @@ void main() {
       );
     });
 
-    test('poor buffer health warms only the next video in scroll direction', () {
-      expect(plan(buffering: true).playerOrder, [5, 6]);
-      expect(
-        plan(bufferAhead: const Duration(milliseconds: 500)).playerOrder,
-        [5, 6],
-      );
-      expect(plan(buffering: true, previousIndex: 6).playerOrder, [5, 4]);
-      expect(plan(bufferAhead: const Duration(seconds: 5)).playerOrder, [
-        5,
-        6,
-        4,
-      ]);
-    });
+    test(
+      'poor buffer health warms only the next video in scroll direction',
+      () {
+        expect(plan(buffering: true).playerOrder, [5, 6]);
+        expect(
+          plan(bufferAhead: const Duration(milliseconds: 500)).playerOrder,
+          [5, 6],
+        );
+        expect(plan(buffering: true, previousIndex: 6).playerOrder, [5, 4]);
+        expect(plan(bufferAhead: const Duration(seconds: 5)).playerOrder, [
+          5,
+          6,
+          4,
+        ]);
+      },
+    );
 
     test('stays within the loaded items', () {
       expect(plan(index: 0, previousIndex: null).playerOrder, [0, 1]);
       expect(plan(index: 19).playerOrder, [19, 18]);
       expect(
-        plan(index: 18, interval: const Duration(milliseconds: 100)).playerOrder,
+        plan(
+          index: 18,
+          interval: const Duration(milliseconds: 100),
+        ).playerOrder,
         [18, 19],
       );
       expect(plan(index: 40).playerOrder, [19, 18]);

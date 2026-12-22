@@ -13,19 +13,20 @@ final discoverOverviewProvider =
     >(DiscoverOverviewNotifier.new);
 
 /// Loads and refreshes `GET /discover/overview`.
-class DiscoverOverviewNotifier
-    extends AutoDisposeAsyncNotifier<DiscoverOverview> {
+class DiscoverOverviewNotifier extends AsyncNotifier<DiscoverOverview> {
   @override
   Future<DiscoverOverview> build() =>
       ref.read(discoverRepositoryProvider).overview();
 
   /// Pull-to-refresh: keeps the previous value on failure.
   Future<void> refresh() async {
-    final previous = state.valueOrNull;
-    state = const AsyncLoading<DiscoverOverview>().copyWithPrevious(state);
+    final previous = state.value;
+    state = const AsyncLoading<DiscoverOverview>();
     try {
-      state = AsyncData(await ref.read(discoverRepositoryProvider).overview());
+      final overview = await ref.read(discoverRepositoryProvider).overview();
+      if (ref.mounted) state = AsyncData(overview);
     } on Object catch (error, stack) {
+      if (!ref.mounted) rethrow;
       state = previous == null ? AsyncError(error, stack) : AsyncData(previous);
       if (previous != null) rethrow;
     }

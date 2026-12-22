@@ -1,9 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n/client';
 import type { ActionResult } from '@/lib/actions/types';
+import { MFA_ENROLLMENT_HREF, SECURITY_PAGE, isMfaEnrollmentRequired } from '@/lib/security/mfa';
 
 export interface ServerActionOptions<R> {
   /** Toast shown on success. */
@@ -30,10 +31,13 @@ export function useServerAction<A extends unknown[], R>(
   const toastRef = useRef(toast);
   const router = useRouter();
   const routerRef = useRef(router);
+  const pathname = usePathname() ?? '/';
+  const pathnameRef = useRef(pathname);
   useEffect(() => {
     optionsRef.current = options;
     toastRef.current = toast;
     routerRef.current = router;
+    pathnameRef.current = pathname;
   });
 
   const run = useCallback(
@@ -57,6 +61,12 @@ export function useServerAction<A extends unknown[], R>(
         if (result.error.code === 'SESSION_EXPIRED') {
           // Navigating runs the proxy, which lands the user on the login page.
           window.setTimeout(() => routerRef.current.replace('/'), 1200);
+        }
+        if (
+          isMfaEnrollmentRequired(result.error) &&
+          !pathnameRef.current.startsWith(SECURITY_PAGE)
+        ) {
+          routerRef.current.replace(MFA_ENROLLMENT_HREF);
         }
       }
       return result;

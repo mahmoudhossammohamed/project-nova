@@ -10,6 +10,9 @@ export interface AuthUser {
   /** Session id = refresh-token family id (the JWT `sid` claim). */
   sessionId: string;
   emailVerified: boolean;
+  phoneVerified: boolean;
+  /** A confirmed TOTP factor exists. */
+  mfaEnabled: boolean;
 }
 
 /** Claims of the access token (HS256). */

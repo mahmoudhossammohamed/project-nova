@@ -1,13 +1,21 @@
 # PROJECT_NOVA – Project Status
 
-_Last updated: after Phase 4 (final audit). Detailed, evidence-based status: [`RELEASE_READINESS.md`](RELEASE_READINESS.md); findings: [`FINAL_TECHNICAL_AUDIT.md`](FINAL_TECHNICAL_AUDIT.md)._
+_Last updated: after the CI baseline and dependency upgrade pass (December 2026), merged with the security, identity & access workstream (see "Security & identity workstream" below). Detailed, evidence-based status: [`RELEASE_READINESS.md`](RELEASE_READINESS.md); findings: [`FINAL_TECHNICAL_AUDIT.md`](FINAL_TECHNICAL_AUDIT.md)._
+
+## Security & identity workstream (latest)
+
+MFA enrollment and phone verification require a verified inbox. Password reset and verified OAuth claims (including concurrent registration) remove untrusted factors and pending email changes, without stripping verified accounts of MFA. Passwordless accounts without MFA must confirm email changes and deletion with a single-use code sent to the current address.
+
+Implemented and tested: TOTP MFA (staff-enforced in production), phone OTP verification, OpenID Connect social login (server side), account states `PENDING_VERIFICATION` / `RESTRICTED`, `SUPPORT` role, verification levels with expiry/appeals/evidence retention, field encryption + JWT key rotation, ClamAV upload scanning, security events/metrics/alerts, least-privilege DB role scripts, session revocation endpoint, admin dashboard + mobile adaptations. Multi-tenancy was evaluated and deliberately **not** implemented (design in `docs/security/MULTI_TENANCY.md`). Start at [`security/README.md`](security/README.md); test evidence: [`security/SECURITY_TEST_REPORT.md`](security/SECURITY_TEST_REPORT.md).
+
+Latest runs: API unit 265, API e2e 449 (37 suites), admin 257, Flutter 470 (+3 skipped smoke tests), API lint clean. Open items: `mysql2` advisory via the Prisma CLI (unused, finding 16), SMS/OIDC/ClamAV/compose changes not exercised against live services or Docker, mobile social-login UI, first remote CI run (including the new weekly `security.yml`).
 
 ## Environment facts (build machine)
 
-- Node 26 / npm 11, Flutter 3.41.6 (Dart 3.11.4), PostgreSQL 16, Redis 7, FFmpeg 6.1, Docker 29.
-- **No Android SDK / Xcode**: no APK/AAB/IPA was built, signed or submitted. No store publishing has happened.
-- GitHub Actions workflows were written and linted (`actionlint`) but have **not** run remotely.
-- Nothing was pushed to a remote; the repository is local (`/root/project-nova`, branch `main`).
+- Node 22 in CI and in all Docker images (`engines: >=22`), Flutter 3.50 (Dart 3.14) in CI, PostgreSQL 16, Redis 8, FFmpeg 6.1, Docker 29.
+- Android builds need Gradle 9.5, AGP 9.3.1 and Kotlin 2.4.20 (set by the Flutter 3.50 upgrade, #25).
+- **No Android SDK / Xcode on the original build machine**: no APK/AAB/IPA was signed or submitted. No store publishing has happened. CI runs `flutter analyze`, `flutter test` and `flutter build bundle`. A debug APK (`flutter build apk --debug`) was built in a one-off verification run for the Flutter 3.50 upgrade. iOS is not built.
+- The repository is on GitHub (`mahmoudhossammohamed/project-nova`). The `ci` and `codeql` workflows run on every PR and on pushes to `main`.
 
 ## Phase tracker
 
@@ -33,6 +41,30 @@ _Last updated: after Phase 4 (final audit). Detailed, evidence-based status: [`R
 | Dependencies                    | `npm audit --omit=dev`: 0 vulnerabilities                                                         |
 | Secrets                         | `scripts/check-secrets.sh` clean; none in git history                                             |
 | Docker                          | api/worker/admin images build; dev and prod compose boot healthy; restore drill passed            |
+| Remote CI                       | `ci` and `codeql` green on `main` (see the GitHub Actions tab for the latest run)                 |
+
+## CI baseline and dependency upgrades (December 2026)
+
+Root causes fixed on `main` before any Dependabot PR was merged:
+
+| Root cause                                                                                                                                                          | Fix                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Lint ran before the workspace build, so typed lint couldn't resolve `@nova/*` packages                                                                              | Build before lint (#19)                                                            |
+| CodeQL SARIF upload and `dependency-review-action` need GitHub Advanced Security / the dependency graph, which this repo doesn't have                               | Gated CodeQL upload + `scripts/codeql-gate.mjs`; OSV-Scanner diff job (#19)        |
+| Repo became public while the dependency graph was disabled, so `dependency-review` ran and failed                                                                   | Run it only when `vars.GHAS_ENABLED == 'true'`; OSV-Scanner still covers PRs (#22) |
+| `npm audit` flagged mysql2 (GHSA-f763-mv98-7rv9)                                                                                                                    | Override to `^3.25.0` (#19)                                                        |
+| Latent test failures: contracts `node --test` directory argument, Jest ESM handling for NestJS 12, e2e out-of-memory                                                | Fixed in #19                                                                       |
+| CodeQL findings on PRs and on `main`                                                                                                                                | Code fixes; remaining false positives dismissed with reasons (#19, #20, #21)       |
+| Flaky e2e query-count test: `JwtAuthGuard` records activity without awaiting it, so the first request's writes could land in the measured window                    | Settle `ActivityTracker.touch()` before measuring (#24)                            |
+| Flutter Dependabot PRs need Flutter 3.50 / Dart 3.14 (`material_ui` split, Riverpod 3 API changes, Gradle 9.5 / AGP 9.3.1 / Kotlin 2.4.20)                          | One combined upgrade with code migration and `ref.mounted` guards (#25)            |
+| e2e `resetDb()` TRUNCATE deadlocked (40P01) with in-flight background writes from the previous test; the FFmpeg `apt-get` step sometimes hung until the job timeout | Retry the reset only on 40P01; bound and retry each apt attempt (#35)              |
+| Temporary verification branch (#23) was merged and left `verify-flutter.yml` plus analyzer excludes on `main`                                                       | Removed (#27)                                                                      |
+
+Dependency upgrade outcome:
+
+- Merged: GitHub Actions bumps (setup-node 7, login 4, metadata 6, upload-artifact 7, codeql-action 4, dependency-review 5, setup-buildx 4, checkout 7, setup-java 6, build-push 7; #1, #3, #5, #7, #10, #28–#32), the grouped pub minor/patch update (#33), postcss, caddy 2.11, prometheus 3.17, grafana 13, redis 8 (CI service image too), ioredis 6 (`protocol: 2` keeps RESP2 behaviour for BullMQ, the Socket.IO adapter and rate limiting), and the Flutter majors (go_router 18, flutter_riverpod 3, freezed 4, plus intl and video_player) via #25.
+- Not merged, by design: **PostgreSQL 16 → 19** (#2). A new major can't read the existing `nova_postgres` data volume. The upgrade needs a planned `pg_dumpall` → fresh 19 volume → restore → Prisma migrations + e2e → cutover in a maintenance window, keeping the old volume for rollback. **`@types/node` 26** (#11): must match the Node major we run (22). Bump it together with CI, Dockerfiles and `engines`.
+- `.github/dependabot.yml`: weekly schedule, minor/patch updates grouped per ecosystem, at most 5 open PRs per ecosystem, majors for `postgres` and `@types/node` ignored (#26).
 
 ## Scalability and data-engineering programme
 
@@ -49,7 +81,14 @@ prioritised next work.
 
 ## What still needs humans or credentials
 
-See `RELEASE_READINESS.md` §2 and §5: FCM credentials, SMTP, S3/CDN, domains/TLS, store accounts + signing + final application ids, brand name, legal texts, licence decision, GitHub secrets, first remote CI run.
+See `RELEASE_READINESS.md` §2 and §5: FCM credentials, SMTP, S3/CDN, domains/TLS, store accounts + signing + final application ids, brand name, legal texts, licence decision, GitHub secrets.
+
+Also from the CI pass:
+
+- Enable the dependency graph (Settings → Code security) and set the repository variable `GHAS_ENABLED=true` if you want GitHub's dependency review in addition to OSV-Scanner.
+- Review the CodeQL alerts dismissed as false positives.
+- Plan the PostgreSQL 19 dump/restore (above).
+- Local development now needs Flutter 3.50+. Verify the iOS build on a Mac.
 
 ## Open audit items (non-blocking)
 

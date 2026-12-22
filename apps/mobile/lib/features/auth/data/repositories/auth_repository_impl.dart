@@ -2,17 +2,15 @@ import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/network/token_manager.dart';
 import 'package:nova_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:nova_app/features/auth/domain/entities/auth_models.dart';
+import 'package:nova_app/features/auth/domain/entities/social_provider.dart';
 import 'package:nova_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:nova_app/shared/models/me_view.dart';
+import 'package:nova_app/shared/models/reauth.dart';
 
 /// [AuthRepository] over the REST API; persists tokens through [TokenManager].
 class AuthRepositoryImpl implements AuthRepository {
   /// Creates the repository.
-  AuthRepositoryImpl({
-    required AuthRemoteDataSource remote,
-    required TokenManager tokens,
-  }) : _remote = remote,
-       _tokens = tokens;
+  AuthRepositoryImpl({required this._remote, required this._tokens});
 
   final AuthRemoteDataSource _remote;
   final TokenManager _tokens;
@@ -22,11 +20,35 @@ class AuthRepositoryImpl implements AuthRepository {
     required String identifier,
     required String password,
     String? deviceName,
+    SecondFactor? secondFactor,
   }) async {
     final response = await _remote.login(
       identifier: identifier,
       password: password,
       deviceName: deviceName,
+      secondFactor: secondFactor,
+    );
+    await _tokens.save(response.tokens.toTokenPair());
+    return response.user;
+  }
+
+  @override
+  Future<List<SocialProvider>> oauthProviders() => _remote.oauthProviders();
+
+  @override
+  Future<MeView> oauthLogin({
+    required SocialProvider provider,
+    required String idToken,
+    String? nonce,
+    String? deviceName,
+    SecondFactor? secondFactor,
+  }) async {
+    final response = await _remote.oauthLogin(
+      provider: provider,
+      idToken: idToken,
+      nonce: nonce,
+      deviceName: deviceName,
+      secondFactor: secondFactor,
     );
     await _tokens.save(response.tokens.toTokenPair());
     return response.user;
@@ -112,6 +134,15 @@ class AuthRepositoryImpl implements AuthRepository {
       _remote.usernameAvailable(username);
 
   @override
-  Future<DateTime> deleteAccount({required String password}) =>
-      _remote.deleteAccount(password: password);
+  Future<DateTime> deleteAccount({
+    String? password,
+    SecondFactor? secondFactor,
+    String? emailCode,
+  }) => _remote.deleteAccount(
+    reauth: Reauth(
+      password: password,
+      secondFactor: secondFactor,
+      emailCode: emailCode,
+    ),
+  );
 }

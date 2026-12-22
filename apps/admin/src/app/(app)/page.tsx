@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { Permission } from '@nova/shared-contracts';
+import { Permission, hasPermission } from '@nova/shared-contracts';
 import { ChartSkeleton, CardGridSkeleton, PanelSkeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/ui/page-header';
 import { RangeSelect } from '@/components/ui/range-select';
-import { requirePermission } from '@/lib/auth/guards';
+import { requireSession } from '@/lib/auth/guards';
+import { firstAllowedHref } from '@/lib/nav/nav-config';
 import { parseRange } from '@/lib/date-range';
 import { getTranslator } from '@/i18n/server';
 import type { SearchParams } from '@/lib/table/params';
@@ -19,7 +21,11 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  await requirePermission(Permission.ANALYTICS_READ);
+  const session = await requireSession();
+  // Roles without analytics (e.g. support) land on the first area they may use instead of an error.
+  if (!hasPermission(session.user.role, Permission.ANALYTICS_READ)) {
+    redirect(firstAllowedHref(session.user.role) ?? '/no-access');
+  }
   const t = await getTranslator();
   const range = parseRange(await searchParams);
   const loading = t('common.loading');

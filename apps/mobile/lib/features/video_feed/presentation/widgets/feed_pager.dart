@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/analytics/event_tracker.dart';
 import 'package:nova_app/core/connectivity/connectivity_service.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -202,7 +202,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
         itemCount: state.items.length,
         previousIndex: _previousIndex,
         sinceLastPageChange: _pageInterval,
-        online: ref.read(isOnlineProvider).valueOrNull ?? true,
+        online: ref.read(isOnlineProvider).value ?? true,
         memoryPressure: _memoryPressure,
         currentBuffering: _starving,
         reachedEnd: state.hasReachedEnd,
@@ -585,7 +585,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
       ..listen(feedProvider(_kind), _onFeedChanged)
       ..listen(isOnlineProvider, (previous, next) {
         // Back online: top the window up again.
-        if (previous?.valueOrNull == false && next.valueOrNull == true) {
+        if (previous?.value == false && next.value == true) {
           _maybeLoadMore();
         }
       });

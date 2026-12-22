@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
@@ -222,9 +222,8 @@ class MessageBubble extends StatelessWidget {
         ? colors.primaryContainer
         : colors.surfaceContainerHighest;
     final foreground = isMine ? colors.onPrimaryContainer : colors.onSurface;
-    final time = DateFormat.jm(
-      context.l10n.localeName,
-    ).format(message.createdAt.toLocal());
+    final time = DateFormat.jm(context.l10n.localeName)
+        .format(message.createdAt.toLocal());
     final reply = message.replyTo;
 
     return Align(

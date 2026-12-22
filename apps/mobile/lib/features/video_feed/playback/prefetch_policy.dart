@@ -59,9 +59,8 @@ class PrefetchPlan {
       other is PrefetchPlan &&
       other.loadMore == loadMore &&
       other.playerOrder.length == playerOrder.length &&
-      Iterable<int>.generate(
-        playerOrder.length,
-      ).every((i) => other.playerOrder[i] == playerOrder[i]);
+      Iterable<int>.generate(playerOrder.length)
+          .every((i) => other.playerOrder[i] == playerOrder[i]);
 
   @override
   int get hashCode => Object.hash(loadMore, Object.hashAll(playerOrder));
@@ -118,11 +117,9 @@ class PrefetchPolicy {
     final count = inputs.itemCount;
     if (count == 0) return const PrefetchPlan(playerOrder: [], loadMore: false);
     final i = inputs.index.clamp(0, count - 1);
-    final backwards =
-        inputs.previousIndex != null && inputs.previousIndex! > i;
+    final backwards = inputs.previousIndex != null && inputs.previousIndex! > i;
     final interval = inputs.sinceLastPageChange;
-    final flinging =
-        !backwards && interval != null && interval < flingInterval;
+    final flinging = !backwards && interval != null && interval < flingInterval;
     final ahead = inputs.bufferAhead;
     final starving =
         inputs.currentBuffering || (ahead != null && ahead < healthyBuffer);

@@ -26,7 +26,7 @@ export class RealtimeIoAdapter extends IoAdapter {
       cors: { origin: config.corsOrigins, methods: ['GET', 'POST'] },
     } as ServerOptions) as Server;
     const connect = () => {
-      const connection = new Redis(config.redis.url, { maxRetriesPerRequest: null });
+      const connection = new Redis(config.redis.url, { maxRetriesPerRequest: null, protocol: 2 });
       connection.on('error', (err: Error) => this.log.warn(`Redis error: ${err.message}`));
       this.connections.push(connection);
       return connection;

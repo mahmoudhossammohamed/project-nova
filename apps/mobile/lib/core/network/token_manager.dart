@@ -12,6 +12,11 @@ enum SessionEvent {
   /// The API reported a suspended/banned account (`ACCOUNT_SUSPENDED` /
   /// `ACCOUNT_BANNED`); the session is kept but the UI must re-check `/me`.
   restricted,
+
+  /// A write was rejected with `ACCOUNT_PENDING_VERIFICATION` or
+  /// `ACCOUNT_RESTRICTED`: the session is fine, but the cached account
+  /// status is stale and `/me` must be re-fetched.
+  accountStateChanged,
 }
 
 /// Performs `POST /auth/refresh`. Supplied by the auth feature so `core`
@@ -28,8 +33,7 @@ typedef TokenRefresher = Future<TokenPair> Function(String refreshToken);
 ///   keep the tokens so a flaky network never logs the user out.
 class TokenManager {
   /// Creates a manager; [refresher] performs the network call.
-  TokenManager(this._store, {required TokenRefresher refresher})
-    : _refresher = refresher;
+  TokenManager(this._store, {required this._refresher});
 
   final TokenStore _store;
   final TokenRefresher _refresher;
@@ -68,6 +72,15 @@ class TokenManager {
 
   /// Announces that the account was restricted by the server.
   void reportRestricted() => _events.add(SessionEvent.restricted);
+
+  /// Reason of the latest `ACCOUNT_RESTRICTED` answer (kept in memory only).
+  String? restrictionReason;
+
+  /// Announces a read-only account state reported by a rejected write.
+  void reportAccountState({String? restrictionReason}) {
+    if (restrictionReason != null) this.restrictionReason = restrictionReason;
+    _events.add(SessionEvent.accountStateChanged);
+  }
 
   /// Obtains a usable token pair after the API answered 401 for
   /// [rejectedAccessToken].

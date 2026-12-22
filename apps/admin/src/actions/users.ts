@@ -7,6 +7,7 @@ import {
   banUserSchema,
   changeRoleSchema,
   restoreUserSchema,
+  restrictUserSchema,
   suspendUserSchema,
   userIdOnlySchema,
 } from '@/lib/validation/schemas';
@@ -27,6 +28,20 @@ export async function suspendUserAction(input: {
         : undefined,
     handler: async ({ id, reason, until }, { api }) => {
       await api.users.suspend(id, { reason, ...(until ? { until } : {}) });
+    },
+  });
+}
+
+export async function restrictUserAction(input: {
+  id: string;
+  reason: string;
+}): Promise<ActionResult> {
+  return runAction({
+    permission: Permission.USERS_SUSPEND,
+    schema: restrictUserSchema,
+    input,
+    handler: async ({ id, reason }, { api }) => {
+      await api.users.restrict(id, { reason });
     },
   });
 }

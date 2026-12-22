@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/core/pagination/cursor_page.dart';
@@ -17,13 +18,15 @@ import 'package:nova_app/shared/video/video_repository.dart';
 /// the previous values and returns the [AppFailure] so the screen can show it.
 /// A second tap on the same toggle while its request is in flight is ignored
 /// (no out-of-order responses, no double counting).
-class FeedNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<VideoView>, FeedSource>
+class FeedNotifier extends Notifier<PagedState<VideoView>>
     with PagedLoaderMixin<VideoView> {
+  FeedNotifier(this.arg);
+  final FeedSource arg;
+
   final Set<String> _pending = {};
 
   @override
-  PagedState<VideoView> build(FeedSource arg) {
+  PagedState<VideoView> build() {
     if (arg is FeedKind) ref.keepAlive();
     if (arg case VideoListSource(:final endpoint)) {
       final seed = ref.read(pagedVideosProvider(endpoint));
@@ -85,6 +88,7 @@ class FeedNotifier
     );
     try {
       final result = await _repo.setLiked(id, like: !wasLiked);
+      if (!ref.mounted) return null;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -94,6 +98,7 @@ class FeedNotifier
       );
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -124,6 +129,7 @@ class FeedNotifier
     );
     try {
       final result = await _repo.setSaved(id, save: !wasSaved);
+      if (!ref.mounted) return null;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -133,6 +139,7 @@ class FeedNotifier
       );
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       updateItem(
         id,
         (v) => v.copyWith(
@@ -173,7 +180,7 @@ class FeedNotifier
       await _repo.setFollowing(authorId, follow: !wasFollowing);
       return null;
     } on AppFailure catch (failure) {
-      apply(following: wasFollowing);
+      if (ref.mounted) apply(following: wasFollowing);
       return failure;
     } finally {
       _pending.remove('follow:$authorId');

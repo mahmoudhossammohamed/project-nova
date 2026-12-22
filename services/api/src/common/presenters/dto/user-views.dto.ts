@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole, UserStatus } from '../../../generated/prisma/client';
+import { AccountType, UserRole, UserStatus } from '../../../generated/prisma/client';
 
 /** `UserSummary.viewer` – how the signed-in viewer relates to the user. */
 export class UserViewerRelationDto {
@@ -86,6 +86,21 @@ export class MeViewDto {
   @ApiProperty({ enum: UserRole }) role!: UserRole;
   @ApiProperty({ enum: UserStatus }) status!: UserStatus;
   @ApiProperty() emailVerified!: boolean;
+  @ApiProperty({ description: 'A phone number was verified with a one-time code' })
+  phoneVerified!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '+20******67',
+    description: 'Masked verified phone number',
+  })
+  phoneMasked!: string | null;
+  @ApiProperty({ description: 'A TOTP second factor is enrolled' }) mfaEnabled!: boolean;
+  @ApiProperty({
+    enum: AccountType,
+    description: 'CREATOR / BUSINESS are granted by an approved verification, never self-assigned',
+  })
+  accountType!: AccountType;
   @ApiProperty() isPrivate!: boolean;
   @ApiProperty() isVerified!: boolean;
   @ApiProperty({ type: ProfileFieldsDto }) profile!: ProfileFieldsDto;

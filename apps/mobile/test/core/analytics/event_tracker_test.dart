@@ -21,16 +21,19 @@ class _Sink implements EventSink {
 
 void main() {
   var seq = 0;
-  EventTracker tracker(_Sink sink, {int batchSize = 50, int maxBuffered = 500}) =>
-      EventTracker(
-        sink: sink,
-        platform: 'android',
-        appVersion: () => '1.2.3',
-        now: () => DateTime.utc(2026, 1, 2, 3, 4, 5),
-        newId: () => 'id-${seq++}',
-        batchSize: batchSize,
-        maxBuffered: maxBuffered,
-      );
+  EventTracker tracker(
+    _Sink sink, {
+    int batchSize = 50,
+    int maxBuffered = 500,
+  }) => EventTracker(
+    sink: sink,
+    platform: 'android',
+    appVersion: () => '1.2.3',
+    now: () => DateTime.utc(2026, 1, 2, 3, 4, 5),
+    newId: () => 'id-${seq++}',
+    batchSize: batchSize,
+    maxBuffered: maxBuffered,
+  );
 
   setUp(() => seq = 0);
 

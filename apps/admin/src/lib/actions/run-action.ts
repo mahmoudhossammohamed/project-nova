@@ -13,8 +13,11 @@ import { getAdminApi } from '@/lib/api/server';
 import { actionFail, actionOk, type ActionError, type ActionResult } from './types';
 
 export interface RunActionOptions<S extends z.ZodType, R> {
-  /** The caller needs at least one of these permissions (UI hint mirrored from the API). */
-  permission: Permission | readonly Permission[];
+  /**
+   * The caller needs at least one of these permissions (UI hint mirrored from the API). Omit for
+   * self-service actions every staff member may perform (e.g. managing their own MFA).
+   */
+  permission?: Permission | readonly Permission[];
   schema: S;
   input: unknown;
   /** Role-dependent rules that cannot live in the schema; returns `{ field: i18nKey }` on failure. */
@@ -52,8 +55,8 @@ export async function runAction<S extends z.ZodType, R>(
       message: t.dynamic('errors.codes.SESSION_EXPIRED'),
     });
   }
-  const needed = Array.isArray(opts.permission) ? opts.permission : [opts.permission];
-  if (!needed.some((p: Permission) => hasPermission(session.user.role, p))) {
+  const needed = opts.permission === undefined ? [] : [opts.permission].flat();
+  if (needed.length > 0 && !needed.some((p: Permission) => hasPermission(session.user.role, p))) {
     return actionFail({ code: 'FORBIDDEN', message: t.dynamic('errors.codes.FORBIDDEN') });
   }
 

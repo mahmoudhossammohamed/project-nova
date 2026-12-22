@@ -22,6 +22,10 @@ abstract class AuthTokens with _$AuthTokens {
   factory AuthTokens.fromJson(Map<String, dynamic> json) =>
       _$AuthTokensFromJson(json);
 
+  /// Never prints the secrets (this value may end up in a log or crash report).
+  @override
+  String toString() => 'AuthTokens(***)';
+
   /// The persisted representation (with an absolute expiry).
   TokenPair toTokenPair({DateTime? now}) => TokenPair(
     accessToken: accessToken,

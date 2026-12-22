@@ -39,6 +39,7 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
     );
     try {
       final result = await repository.setLiked(id, like: !wasLiked);
+      if (!ref.mounted) return null;
       updateItem(
         id,
         (c) => c.copyWith(
@@ -48,6 +49,7 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
       );
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       updateItem(
         id,
         (c) => c.copyWith(
@@ -72,6 +74,7 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
       await repository.delete(id);
       return null;
     } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
       final items = [...state.items]
         ..insert(index.clamp(0, state.items.length), removed);
       state = state.copyWith(items: items);
@@ -84,13 +87,15 @@ mixin CommentActions on PagedLoaderMixin<CommentView> {
 const localCommentPrefix = 'local-';
 
 /// Top-level comments of one video in one sort order.
-class CommentsNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<CommentView>, CommentsKey>
+class CommentsNotifier extends Notifier<PagedState<CommentView>>
     with PagedLoaderMixin<CommentView>, CommentActions {
+  CommentsNotifier(this.arg);
+  final CommentsKey arg;
+
   int _localSeq = 0;
 
   @override
-  PagedState<CommentView> build(CommentsKey arg) => initPaging(ref);
+  PagedState<CommentView> build() => initPaging(ref);
 
   @override
   CommentsRepository get repository => ref.read(commentsRepositoryProvider);
@@ -127,6 +132,7 @@ class CommentsNotifier
     }
     try {
       final created = await repository.post(arg.videoId, body);
+      if (!ref.mounted) return null;
       if (me != null) {
         updateItem(localId, (_) => created);
       } else {
@@ -134,7 +140,7 @@ class CommentsNotifier
       }
       return null;
     } on AppFailure catch (failure) {
-      removeWhere((c) => c.id == localId);
+      if (ref.mounted) removeWhere((c) => c.id == localId);
       return failure;
     }
   }
@@ -147,11 +153,13 @@ class CommentsNotifier
 }
 
 /// Replies of one top-level comment (oldest first, loaded on demand).
-class RepliesNotifier
-    extends AutoDisposeFamilyNotifier<PagedState<CommentView>, String>
+class RepliesNotifier extends Notifier<PagedState<CommentView>>
     with PagedLoaderMixin<CommentView>, CommentActions {
+  RepliesNotifier(this.arg);
+  final String arg;
+
   @override
-  PagedState<CommentView> build(String arg) => initPaging(ref);
+  PagedState<CommentView> build() => initPaging(ref);
 
   @override
   CommentsRepository get repository => ref.read(commentsRepositoryProvider);
@@ -195,8 +203,9 @@ Future<AppFailure?> postReply(
     final created = await ref
         .read(commentsRepositoryProvider)
         .post(key.videoId, body, parentId: target.id);
+    if (!ref.context.mounted) return null;
     ref.read(commentsProvider(key).notifier).bumpReplies(topLevelId, 1);
-    if (ref.exists(repliesProvider(topLevelId))) {
+    if (ref.read(repliesProvider(topLevelId).exists)) {
       ref.read(repliesProvider(topLevelId).notifier).append(created);
     }
     return null;

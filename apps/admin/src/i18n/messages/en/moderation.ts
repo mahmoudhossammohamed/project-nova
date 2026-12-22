@@ -181,6 +181,7 @@ export const verification = {
     status: 'Status',
     submitted: 'Submitted',
     reviewer: 'Reviewer',
+    expires: 'Expires',
     review: 'Review',
   },
   empty: {
@@ -188,7 +189,18 @@ export const verification = {
     description: 'No request matches the current filters.',
   },
   actions: { review: 'Review', approve: 'Approve', reject: 'Reject' },
+  appeal: 'Appeal',
+  errors: {
+    selfReview:
+      'You cannot review your own request, or an appeal of a request you decided yourself. Another reviewer has to decide it.',
+  },
   dialogs: {
+    appealStatement: 'Appeal statement',
+    appealNotice: 'The applicant appealed an earlier rejection.',
+    expiresAt: 'Verification expires',
+    evidencePurged:
+      'The uploaded documents were deleted after the retention period and can no longer be opened.',
+    evidencePurgedAt: 'Documents deleted on',
     title: 'Verification request',
     submittedInfo: 'Submitted information',
     fullName: 'Full name',

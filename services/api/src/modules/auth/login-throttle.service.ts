@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { AppConfigService } from '../../config';
 import { ApiException } from '../../common/errors';
 import { RedisService } from '../../common/redis';
+import { SecurityEventsService } from '../../common/security';
 
 /** Per-account(+IP) failed-login limiter, in addition to the IP based `@ThrottlePreset('auth')`. */
 @Injectable()
@@ -13,6 +14,7 @@ export class LoginThrottleService {
   constructor(
     private readonly redis: RedisService,
     private readonly config: AppConfigService,
+    private readonly security: SecurityEventsService,
   ) {}
 
   static identifierKey(identifier: string): string {
@@ -51,6 +53,20 @@ export class LoginThrottleService {
     if (!lockedAccountIp && !lockedAccount) return;
     const key = lockedAccountIp ? keys.accountIp : keys.account;
     const ttl = await this.redis.client.ttl(key);
+    // one security event per lock-out window, not one per blocked attempt
+    const firstHit = await this.redis.client.set(
+      `auth:lockout-reported:${LoginThrottleService.identifierKey(identifier)}`,
+      '1',
+      'EX',
+      this.config.auth.loginFailureWindowSeconds,
+      'NX',
+    );
+    if (firstHit) {
+      await this.security.record('LOGIN_LOCKED_OUT', {
+        metadata: { identifierHash: LoginThrottleService.identifierKey(identifier) },
+        meta: { ip, userAgent: null },
+      });
+    }
     throw ApiException.tooManyRequests(
       ttl > 0 ? ttl : this.config.auth.loginFailureWindowSeconds,
       'Too many failed sign-in attempts, please try again later',

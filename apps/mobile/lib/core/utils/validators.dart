@@ -15,6 +15,8 @@ enum FieldIssue {
   passwordNeedsDigit,
   passwordMismatch,
   displayNameTooLong,
+  codeInvalid,
+  phoneInvalid,
 }
 
 /// Pure validators mirroring the API rules (`API_CONTRACT.md` §1
@@ -44,6 +46,30 @@ abstract final class Validators {
   static final _usernameEdge = RegExp(r'^[._]|[._]$');
   static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _digit = RegExp('[0-9]');
+  static final _sixDigits = RegExp(r'^\d{6}$');
+  static final _phoneSeparators = RegExp(r'[\s\-().]');
+  static final _e164 = RegExp(r'^\+[1-9]\d{6,14}$');
+
+  /// A 6-digit one-time/authenticator code (surrounding spaces ignored).
+  static FieldIssue? sixDigitCode(String? value) {
+    final code = value?.trim() ?? '';
+    if (code.isEmpty) return FieldIssue.required;
+    return _sixDigits.hasMatch(code) ? null : FieldIssue.codeInvalid;
+  }
+
+  /// An international (E.164) phone number; spaces, dashes and brackets are
+  /// ignored like the server does.
+  static FieldIssue? phone(String? value) {
+    final phone = value?.trim() ?? '';
+    if (phone.isEmpty) return FieldIssue.required;
+    return _e164.hasMatch(normalizePhone(phone))
+        ? null
+        : FieldIssue.phoneInvalid;
+  }
+
+  /// Removes the cosmetic separators of a phone number.
+  static String normalizePhone(String value) =>
+      value.trim().replaceAll(_phoneSeparators, '');
 
   /// Non-blank.
   static FieldIssue? required(String? value) =>

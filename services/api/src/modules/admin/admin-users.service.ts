@@ -11,19 +11,30 @@ import { VerificationService } from './verification.service';
 import type {
   AdminUserListQueryDto,
   BanUserDto,
+  RestrictUserDto,
   ChangeRoleDto,
   RestoreUserDto,
   SuspendUserDto,
 } from './dto/admin-users.dto';
 import type { UserRole } from '../../generated/prisma/client';
 
-const USER_SORTS: Record<string, (dir: 'asc' | 'desc') => Prisma.UserOrderByWithRelationInput> = {
-  createdAt: (d) => ({ createdAt: d }),
-  lastActiveAt: (d) => ({ lastActiveAt: { sort: d, nulls: 'last' } }),
-  followersCount: (d) => ({ profile: { followersCount: d } }),
-  videosCount: (d) => ({ profile: { videosCount: d } }),
-  username: (d) => ({ username: d }),
-};
+function userOrderBy(
+  sort: string | undefined,
+  d: 'asc' | 'desc',
+): Prisma.UserOrderByWithRelationInput {
+  switch (sort) {
+    case 'lastActiveAt':
+      return { lastActiveAt: { sort: d, nulls: 'last' } };
+    case 'followersCount':
+      return { profile: { followersCount: d } };
+    case 'videosCount':
+      return { profile: { videosCount: d } };
+    case 'username':
+      return { username: d };
+    default:
+      return { createdAt: d };
+  }
+}
 
 const rowSelect = {
   id: true,
@@ -90,14 +101,13 @@ export class AdminUsersService {
     };
     const { skip, take, page, pageSize } = adminPageArgs(query);
     const dir = query.order ?? 'desc';
-    const sort = USER_SORTS[query.sort ?? 'createdAt'] ?? USER_SORTS.createdAt;
     const [rows, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
         skip,
         take,
         select: rowSelect,
-        orderBy: [sort(dir), { id: dir }],
+        orderBy: [userOrderBy(query.sort, dir), { id: dir }],
       }),
       this.prisma.user.count({ where }),
     ]);
@@ -248,6 +258,14 @@ export class AdminUsersService {
 
   ban(actor: Actor, id: string, dto: BanUserDto, client: ClientInfo) {
     return this.mutate(id, (tx) => this.enforcement.applyBan(tx, actor, id, dto, { client }));
+  }
+
+  restrict(actor: Actor, id: string, dto: RestrictUserDto, client: ClientInfo) {
+    return this.mutate(id, (tx) => this.enforcement.applyRestrict(tx, actor, id, dto, { client }));
+  }
+
+  revokeSessions(actor: Actor, id: string, client: ClientInfo) {
+    return this.mutate(id, (tx) => this.enforcement.applyRevokeSessions(tx, actor, id, { client }));
   }
 
   restore(actor: Actor, id: string, dto: RestoreUserDto, client: ClientInfo) {

@@ -49,6 +49,15 @@ export class BanUserDto {
   reason!: string;
 }
 
+export class RestrictUserDto {
+  @ApiProperty({ minLength: 3, maxLength: 500, description: 'Shown to the user' })
+  @Trim()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}
+
 export class RestoreUserDto {
   @ApiPropertyOptional({ maxLength: 500, nullable: true, type: String })
   @IsOptional()

@@ -161,6 +161,7 @@ void main() {
           ..onJson('DELETE', '/me/devices/tok%2F1', 204)
           ..onJson('POST', '/auth/logout', 204);
         final container = ProviderContainer(
+          retry: (_, _) => null,
           overrides: [
             ...h.overrides,
             pushServiceProvider.overrideWithValue(_FakePush('tok/1')),
@@ -262,7 +263,9 @@ void main() {
         (_) => FakeResponse.json(200, meJson(status: 'SUSPENDED')),
       );
       c.read(tokenManagerProvider).reportRestricted();
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await eventually(
+        () => c.read(currentUserProvider)?.status == UserStatus.suspended,
+      );
 
       expect(c.read(currentUserProvider)?.status, UserStatus.suspended);
       expect(c.read(authStateProvider), isA<AuthAuthenticated>());

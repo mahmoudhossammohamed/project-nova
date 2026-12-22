@@ -4,8 +4,10 @@ import {
   NOTIFICATION_GROUPS,
   type NotificationGroup,
 } from '@nova/shared-contracts';
-import { Prisma, UserStatus } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database';
+import { PUBLIC_USER_STATUSES } from '../auth/account-status';
+import { FieldEncryptionService, maskPhone, PHONE_PURPOSE } from '../crypto';
 import { MediaUrlService } from '../media/media-url.service';
 import { NO_RELATION, RelationshipsService } from '../privacy/relationships.service';
 import { resolveUserAccess } from '../privacy/visibility.service';
@@ -109,6 +111,7 @@ export class UserPresenter {
     private readonly prisma: PrismaService,
     private readonly relationships: RelationshipsService,
     private readonly media: MediaUrlService,
+    private readonly encryption: FieldEncryptionService,
   ) {}
 
   /**
@@ -233,6 +236,13 @@ export class UserPresenter {
       role: user.role,
       status: user.status,
       emailVerified: user.emailVerifiedAt !== null,
+      phoneVerified: user.phoneVerifiedAt !== null,
+      phoneMasked:
+        user.phoneEncrypted && user.phoneVerifiedAt
+          ? maskPhone(this.encryption.decrypt(user.phoneEncrypted, PHONE_PURPOSE))
+          : null,
+      mfaEnabled: user.mfaEnabled,
+      accountType: user.accountType,
       isPrivate: user.isPrivate,
       isVerified: user.isVerified,
       profile: profileFields,
@@ -257,7 +267,7 @@ export class UserPresenter {
     const where: Prisma.FollowWhereInput = {
       followingId: targetId,
       follower: {
-        status: UserStatus.ACTIVE,
+        status: { in: PUBLIC_USER_STATUSES },
         followers: { some: { followerId: viewerId } },
         blocksMade: { none: { blockedId: viewerId } },
         blocksReceived: { none: { blockerId: viewerId } },

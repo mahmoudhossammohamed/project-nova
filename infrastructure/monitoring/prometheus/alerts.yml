@@ -103,3 +103,74 @@ groups:
         annotations:
           summary: WebSocket connections dropped by more than 70%
           description: Possible proxy/API restart or a regional outage.
+
+  - name: nova-security
+    rules:
+      - alert: NovaRefreshTokenReuse
+        expr: sum(increase(nova_security_events_total{event="REFRESH_REUSE"}[15m])) > 5
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: Refresh-token reuse detected more than 5 times in 15 minutes
+          description: Replayed refresh tokens indicate token theft or a client bug (see docs/security/INCIDENT_RESPONSE.md, playbook "token theft").
+
+      - alert: NovaLoginFailureSpike
+        expr: sum(rate(nova_security_events_total{event="LOGIN_FAILED"}[5m])) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Failed sign-ins above 2/s for 10 minutes
+          description: Credential stuffing or brute force. Check lock-outs and the top source IPs in the audit log.
+
+      - alert: NovaLoginLockoutsHigh
+        expr: sum(increase(nova_security_events_total{event="LOGIN_LOCKED_OUT"}[1h])) > 20
+        labels: { severity: warning }
+        annotations:
+          summary: More than 20 account lock-outs in an hour
+          description: Targeted or distributed password guessing.
+
+      - alert: NovaMfaFailures
+        expr: sum(increase(nova_security_events_total{event=~"MFA_FAILED|MFA_LOCKED_OUT"}[15m])) > 15
+        labels: { severity: warning }
+        annotations:
+          summary: Repeated second-factor failures
+          description: Someone may hold stolen passwords and is guessing codes.
+
+      - alert: NovaSuspiciousLogins
+        expr: sum(increase(nova_security_events_total{event="LOGIN_SUSPICIOUS"}[1h])) > 30
+        labels: { severity: warning }
+        annotations:
+          summary: Unusual number of new-device sign-ins
+          description: Possible credential leak; correlate with LOGIN_FAILED and MFA events.
+
+      - alert: NovaMalwareDetected
+        expr: sum(increase(nova_security_events_total{event="MALWARE_DETECTED"}[1h])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: A malicious upload was blocked
+          description: Review the `security.malware_detected` audit entries (uploader, purpose) and consider restricting the account.
+
+      - alert: NovaOtpAbuse
+        expr: sum(increase(nova_security_events_total{event="OTP_FAILED"}[15m])) > 50
+        labels: { severity: warning }
+        annotations:
+          summary: Many failed phone-code attempts
+          description: OTP guessing or SMS pumping; review SMS provider usage.
+
+      - alert: NovaSocialLoginFailures
+        expr: sum(increase(nova_security_events_total{event="OAUTH_FAILED"}[15m])) > 20
+        labels: { severity: warning }
+        annotations:
+          summary: Many rejected social-login tokens
+          description: Misconfigured client ids or forged ID tokens.
+
+      - alert: NovaRateLimitAbuse
+        expr: |
+          sum(rate(nova_http_requests_total{status="429"}[5m]))
+            / clamp_min(sum(rate(nova_http_requests_total[5m])), 1e-9) > 0.1
+          and sum(rate(nova_http_requests_total[5m])) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 10% of API responses are 429
+          description: Sustained abuse or a misbehaving client; inspect the top routes and IPs.

@@ -40,8 +40,8 @@ class UnreadMessagesNotifier extends Notifier<int> {
     ref
       ..onDispose(() => unawaited(sub.cancel()))
       ..listen(realtimeConnectionProvider, (prev, next) {
-        final was = prev?.valueOrNull?.isConnected ?? false;
-        final now = next.valueOrNull?.isConnected ?? false;
+        final was = prev?.value?.isConnected ?? false;
+        final now = next.value?.isConnected ?? false;
         if (!was && now) unawaited(refresh());
       });
     unawaited(Future<void>.microtask(refresh));
@@ -50,8 +50,10 @@ class UnreadMessagesNotifier extends Notifier<int> {
 
   /// Re-reads the total from the server.
   Future<void> refresh() async {
+    if (!ref.mounted) return;
     try {
-      state = await ref.read(chatRepositoryProvider).unreadMessageCount();
+      final count = await ref.read(chatRepositoryProvider).unreadMessageCount();
+      if (ref.mounted) state = count;
     } on AppFailure {
       // Keep the last known value.
     }
@@ -98,8 +100,8 @@ class ConversationsNotifier extends PagedNotifier<ConversationView> {
     ref
       ..onDispose(() => unawaited(sub.cancel()))
       ..listen(realtimeConnectionProvider, (prev, next) {
-        final was = prev?.valueOrNull?.isConnected ?? false;
-        final now = next.valueOrNull?.isConnected ?? false;
+        final was = prev?.value?.isConnected ?? false;
+        final now = next.value?.isConnected ?? false;
         if (!was && now && state.hasLoaded) unawaited(refresh());
       });
     return super.build();
@@ -133,10 +135,12 @@ class ConversationsNotifier extends PagedNotifier<ConversationView> {
     removeWhere((c) => c.id == id);
     try {
       await ref.read(chatRepositoryProvider).deleteConversation(id);
-      unawaited(ref.read(unreadMessagesProvider.notifier).refresh());
+      if (ref.mounted) {
+        unawaited(ref.read(unreadMessagesProvider.notifier).refresh());
+      }
       return true;
     } on AppFailure {
-      state = state.copyWith(items: before);
+      if (ref.mounted) state = state.copyWith(items: before);
       return false;
     }
   }

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Permission, hasPermission } from '@nova/shared-contracts';
 import { VerificationReview } from '@/components/verification/verification-review';
-import { StatusPill } from '@/components/ui/badge';
+import { Badge, StatusPill } from '@/components/ui/badge';
 import { LinkButton } from '@/components/ui/button';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { DateTime } from '@/components/ui/datetime';
@@ -77,7 +77,7 @@ export default async function VerificationPage({
       />
       <Suspense
         key={JSON.stringify(plainParams(sp))}
-        fallback={<TableSkeleton columns={5} label={t('common.loading')} />}
+        fallback={<TableSkeleton columns={6} label={t('common.loading')} />}
       >
         <VerificationTable
           sp={sp}
@@ -110,7 +110,12 @@ async function VerificationTable({ sp, canReview }: { sp: SearchParams; canRevie
     {
       key: 'status',
       header: t('verification.columns.status'),
-      cell: (r) => <StatusPill kind="verificationStatus" value={r.status} />,
+      cell: (r) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <StatusPill kind="verificationStatus" value={r.status} />
+          {r.isAppeal ? <Badge tone="brand">{t('verification.appeal')}</Badge> : null}
+        </span>
+      ),
     },
     {
       key: 'submitted',
@@ -118,6 +123,12 @@ async function VerificationTable({ sp, canReview }: { sp: SearchParams; canRevie
       sortKey: 'createdAt',
       hideBelow: 'sm',
       cell: (r) => <DateTime value={r.createdAt} />,
+    },
+    {
+      key: 'expires',
+      header: t('verification.columns.expires'),
+      hideBelow: 'lg',
+      cell: (r) => <DateTime value={r.expiresAt} dateOnly />,
     },
     {
       key: 'reviewer',

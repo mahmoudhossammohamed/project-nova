@@ -54,8 +54,7 @@ abstract final class ProfileEndpoints {
 }
 
 /// Incoming follow requests with optimistic accept/reject.
-class FollowRequestsNotifier
-    extends AutoDisposeNotifier<PagedState<FollowRequestView>>
+class FollowRequestsNotifier extends Notifier<PagedState<FollowRequestView>>
     with PagedLoaderMixin<FollowRequestView> {
   @override
   PagedState<FollowRequestView> build() => initPaging(ref);
@@ -87,6 +86,7 @@ class FollowRequestsNotifier
         await social.rejectRequest(request.id);
       }
     } on AppFailure {
+      if (!ref.mounted) rethrow;
       final items = [...state.items]
         ..insert(index.clamp(0, state.items.length), request);
       state = state.copyWith(items: items);

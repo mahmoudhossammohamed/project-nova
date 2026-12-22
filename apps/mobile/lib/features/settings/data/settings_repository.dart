@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nova_app/core/network/api_client.dart';
 import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/features/settings/domain/settings_models.dart';
+import 'package:nova_app/shared/models/reauth.dart';
 import 'package:nova_app/shared/models/settings_view.dart';
 
 /// Settings, security, notification preferences, export, verification
@@ -34,14 +35,24 @@ class SettingsRepository {
     );
   }
 
-  /// `POST /me/email/change`.
+  /// `POST /me/email/change`. [password] may be empty for accounts without
+  /// one (social sign-in); [secondFactor] is needed with two-step verification.
   Future<void> changeEmail({
     required String newEmail,
-    required String password,
+    String? password,
+    SecondFactor? secondFactor,
+    String? emailCode,
   }) async {
     await _api.post(
       '/me/email/change',
-      data: {'newEmail': newEmail, 'password': password},
+      data: {
+        'newEmail': newEmail,
+        ...Reauth(
+          password: password,
+          secondFactor: secondFactor,
+          emailCode: emailCode,
+        ).toJson(),
+      },
     );
   }
 
@@ -77,13 +88,27 @@ class SettingsRepository {
   /// `GET /me/data-export` – the raw JSON document.
   Future<Object?> dataExport() => _api.get('/me/data-export');
 
-  /// `GET /me/verification`; `null` when no request exists yet.
-  Future<VerificationStatus?> verification() async {
+  /// `GET /me/verification`: account type, levels and the latest request.
+  Future<VerificationOverview> verificationOverview() async {
     final body = await _api.get('/me/verification');
-    if (body == null) return null;
-    final json = asJsonObject(body);
-    if (json.isEmpty) return null;
-    return VerificationStatus.fromJson(json);
+    if (body == null) return const VerificationOverview();
+    return VerificationOverview.fromJson(asJsonObject(body));
+  }
+
+  /// The latest request; `null` when none exists yet.
+  Future<VerificationStatus?> verification() async =>
+      (await verificationOverview()).request;
+
+  /// `POST /me/verification/:id/appeal`: appeals a rejected request once
+  /// ([statement] is 10–1000 characters).
+  Future<void> appealVerification({
+    required String id,
+    required String statement,
+  }) async {
+    await _api.post(
+      '/me/verification/${Uri.encodeComponent(id)}/appeal',
+      data: {'statement': statement.trim()},
+    );
   }
 
   /// `POST /me/verification`.

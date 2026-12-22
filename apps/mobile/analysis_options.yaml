@@ -35,6 +35,5 @@ linter:
     - prefer_single_quotes
     - sort_constructors_first
     - unawaited_futures
-    - unnecessary_await_in_return
     - unnecessary_lambdas
     - use_super_parameters

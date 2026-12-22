@@ -233,12 +233,21 @@ export class AppealsService {
               )
             ).after,
           );
-        } else if (action.action === 'SUSPEND_USER' || action.action === 'BAN_USER') {
+        } else if (
+          action.action === 'SUSPEND_USER' ||
+          action.action === 'BAN_USER' ||
+          action.action === 'RESTRICT_USER'
+        ) {
           const user = await tx.user.findUnique({
             where: { id: appeal.userId },
             select: { status: true },
           });
-          const expected = action.action === 'BAN_USER' ? UserStatus.BANNED : UserStatus.SUSPENDED;
+          const expected =
+            action.action === 'BAN_USER'
+              ? UserStatus.BANNED
+              : action.action === 'RESTRICT_USER'
+                ? UserStatus.RESTRICTED
+                : UserStatus.SUSPENDED;
           if (user?.status === expected) {
             after.push(
               ...(

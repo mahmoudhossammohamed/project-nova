@@ -18,6 +18,9 @@ export const UNPREFIXED_ROUTES = [
   '.well-known/apple-app-site-association',
 ];
 
+/** Responses of these routes carry credentials or personal data (`Cache-Control: no-store`). */
+const NO_STORE_PATHS = /^\/api\/v\d+\/(auth|me|admin)(\/|$)/;
+
 const baseHelmet = helmet({
   // The API only serves JSON and media; a strict CSP is safe. Media may be embedded cross-origin.
   contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
@@ -58,6 +61,21 @@ export function configureApp(
     const handler = req.path.startsWith(`/${SWAGGER_PATH}`) ? swaggerHelmet : baseHelmet;
     (handler as unknown as (...args: unknown[]) => void)(req, res, next);
   });
+
+  // Credentials, tokens, account data: never cached by browsers, proxies or CDNs.
+  app.use(
+    (
+      req: { path: string },
+      res: { setHeader(name: string, value: string): void },
+      next: () => void,
+    ) => {
+      if (NO_STORE_PATHS.test(req.path)) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Pragma', 'no-cache');
+      }
+      next();
+    },
+  );
 
   const allowed = new Set(config.corsOrigins);
   app.enableCors({

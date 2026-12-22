@@ -1,22 +1,27 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
+import 'package:nova_app/core/errors/api_error_codes.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/form_validators.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
+import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/utils/form_submission.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/profile/data/profile_repository.dart';
+import 'package:nova_app/features/security/data/security_repository.dart';
+import 'package:nova_app/features/security/presentation/security_providers.dart';
 import 'package:nova_app/features/settings/data/settings_repository.dart';
 import 'package:nova_app/features/settings/domain/settings_models.dart';
 import 'package:nova_app/features/settings/presentation/settings_providers.dart';
 import 'package:nova_app/shared/widgets/async_value_view.dart';
+import 'package:nova_app/shared/widgets/reauth_fields.dart';
 
 /// Scaffold shared by the settings sub-screens.
 class SettingsPage extends StatelessWidget {
@@ -275,6 +280,7 @@ class SecuritySettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final me = ref.watch(currentUserProvider);
+    final phoneAvailable = ref.watch(phoneVerificationAvailableProvider);
     return SettingsPage(
       title: l10n.settingsSecurity,
       children: [
@@ -283,6 +289,38 @@ class SecuritySettingsScreen extends ConsumerWidget {
           title: Text(l10n.changePasswordTitle),
           onTap: () => context.push('/settings/security/password'),
         ),
+        ListTile(
+          leading: const Icon(Icons.verified_user_outlined),
+          title: Text(l10n.securityMfaTitle),
+          subtitle: me == null
+              ? null
+              : Text(me.mfaEnabled ? l10n.securityMfaOn : l10n.securityMfaOff),
+          trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+          onTap: () => context.push(AppRoutes.mfaSettings),
+        ),
+        // Hidden when the server has no SMS provider (FEATURE_DISABLED).
+        if (phoneAvailable || (me?.phoneVerified ?? false))
+          ListTile(
+            leading: const Icon(Icons.phone_iphone_rounded),
+            title: Text(l10n.securityPhoneTitle),
+            subtitle: me == null
+                ? null
+                : me.phoneVerified && me.phoneMasked != null
+                ? Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(me.phoneMasked!),
+                    ),
+                  )
+                : Text(
+                    me.phoneVerified
+                        ? l10n.settingsEmailVerified
+                        : l10n.securityPhoneNone,
+                  ),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+            onTap: () => context.push(AppRoutes.phoneSettings),
+          ),
         ListTile(
           leading: const Icon(Icons.alternate_email_rounded),
           title: Text(l10n.changeEmailTitle),
@@ -497,25 +535,52 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
     with FormSubmission<ChangeEmailScreen> {
   final _key = GlobalKey<FormState>();
   final _email = TextEditingController();
-  final _password = TextEditingController();
+  late final ReauthController _reauth = ReauthController(
+    needsSecondFactor: ref.read(currentUserProvider)?.mfaEnabled ?? false,
+  );
 
   @override
   void dispose() {
     _email.dispose();
-    _password.dispose();
+    _reauth.dispose();
     super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    final ok = await submit(
+      () => ref
+          .read(securityRepositoryProvider)
+          .requestEmailCode(action: 'email-change'),
+    );
+    if (ok && mounted) {
+      _reauth.clearCode();
+      NovaSnack.success(context, context.l10n.reauthEmailCodeSent);
+    }
   }
 
   Future<void> _save() async {
     if (!_key.currentState!.validate()) return;
+    final credentials = _reauth.toReauth();
     final ok = await submit(
       () => ref
           .read(settingsRepositoryProvider)
-          .changeEmail(newEmail: _email.text.trim(), password: _password.text),
+          .changeEmail(
+            newEmail: _email.text.trim(),
+            password: credentials.password,
+            secondFactor: credentials.secondFactor,
+            emailCode: credentials.emailCode,
+          ),
     );
     if (ok && mounted) {
       NovaSnack.success(context, context.l10n.changeEmailSent);
       context.pop();
+    } else if (!ok && mounted) {
+      final error = failure;
+      if (error is UnauthorizedFailure && error.isMfaRequired) {
+        _reauth.secondFactorVisible = true;
+      } else if (error != null && error.code == ApiErrorCode.mfaInvalid) {
+        _reauth.clearCode();
+      }
     }
   }
 
@@ -545,12 +610,17 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen>
                       validator: v.email,
                       errorText: serverError('newEmail'),
                     ),
-                    NovaTextField(
-                      label: l10n.changeEmailPassword,
-                      controller: _password,
-                      obscure: true,
-                      validator: v.required,
-                      errorText: serverError('password'),
+                    ReauthFields(
+                      controller: _reauth,
+                      enabled: !isSubmitting,
+                      passwordLabel: l10n.changeEmailPassword,
+                      passwordError: serverError('password'),
+                      codeError:
+                          serverError('emailCode') ??
+                          serverError('mfaCode') ??
+                          serverError('recoveryCode'),
+                      onRequestEmailCode: _sendCode,
+                      onSubmit: _save,
                     ),
                     const SizedBox(height: NovaSpacing.lg),
                     NovaButton(
@@ -581,15 +651,18 @@ class VerificationScreen extends ConsumerStatefulWidget {
 class _VerificationScreenState extends ConsumerState<VerificationScreen>
     with FormSubmission<VerificationScreen> {
   final _key = GlobalKey<FormState>();
+  final _appealKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _statement = TextEditingController();
   final _links = TextEditingController();
+  final _appeal = TextEditingController();
 
   @override
   void dispose() {
     _name.dispose();
     _statement.dispose();
     _links.dispose();
+    _appeal.dispose();
     super.dispose();
   }
 
@@ -608,34 +681,109 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen>
             links: links,
           ),
     );
-    if (ok && mounted) ref.invalidate(verificationStatusProvider);
+    if (ok && mounted) ref.invalidate(verificationOverviewProvider);
+  }
+
+  Future<void> _sendAppeal(String id) async {
+    if (!_appealKey.currentState!.validate()) return;
+    final ok = await submit(
+      () => ref
+          .read(settingsRepositoryProvider)
+          .appealVerification(id: id, statement: _appeal.text),
+    );
+    if (ok && mounted) {
+      NovaSnack.success(context, context.l10n.verificationAppealSent);
+      _appeal.clear();
+      ref.invalidate(verificationOverviewProvider);
+    }
+  }
+
+  /// 10–1000 characters, like the API.
+  String? _appealValidator(String? value) {
+    final length = value?.trim().length ?? 0;
+    return length < 10 ? context.l10n.validationTooShort(10) : null;
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final status = ref.watch(verificationStatusProvider);
+    final overview = ref.watch(verificationOverviewProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.verificationTitle)),
       body: SafeArea(
         child: MaxContentWidth(
           maxWidth: NovaSizes.maxFormWidth,
-          child: AsyncValueView<VerificationStatus?>(
-            value: status,
-            onRetry: () => ref.invalidate(verificationStatusProvider),
-            data: (current) {
+          child: AsyncValueView<VerificationOverview>(
+            value: overview,
+            onRetry: () => ref.invalidate(verificationOverviewProvider),
+            data: (data) {
+              final current = data.request;
+              final levels = _VerificationLevelsRow(levels: data.levels);
               final blocking =
                   current != null &&
                   (current.status == 'PENDING' || current.status == 'APPROVED');
               if (blocking) {
-                return EmptyState(
-                  icon: current.status == 'APPROVED'
-                      ? Icons.verified_rounded
-                      : Icons.hourglass_top_rounded,
-                  title: current.status == 'APPROVED'
-                      ? l10n.verificationApproved
-                      : l10n.verificationPending,
-                  message: current.note,
+                return Column(
+                  children: [
+                    Padding(padding: NovaSpacing.page, child: levels),
+                    Expanded(
+                      child: EmptyState(
+                        icon: current.status == 'APPROVED'
+                            ? Icons.verified_rounded
+                            : Icons.hourglass_top_rounded,
+                        title: current.status == 'APPROVED'
+                            ? l10n.verificationApproved
+                            : current.isAppeal
+                            ? l10n.verificationAppealPending
+                            : l10n.verificationPending,
+                        message: current.note,
+                      ),
+                    ),
+                  ],
+                );
+              }
+              final rejection = current == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: NovaSpacing.md),
+                      child: Text(
+                        '${l10n.verificationRejected}${current.note == null ? '' : ' — ${current.note}'}',
+                        style: TextStyle(color: context.colors.error),
+                      ),
+                    );
+              if (current != null && current.canAppeal && current.id != null) {
+                return Form(
+                  key: _appealKey,
+                  child: ListView(
+                    padding: NovaSpacing.page,
+                    children: [
+                      levels,
+                      const SizedBox(height: NovaSpacing.md),
+                      ?rejection,
+                      if (hasGeneralFailure)
+                        NovaBanner.failure(context, failure!),
+                      Text(
+                        l10n.verificationAppealTitle,
+                        style: context.text.titleMedium,
+                      ),
+                      const SizedBox(height: NovaSpacing.xs),
+                      Text(l10n.verificationAppealIntro),
+                      NovaTextField(
+                        label: l10n.verificationAppealStatement,
+                        controller: _appeal,
+                        maxLines: 4,
+                        maxLength: 1000,
+                        errorText: serverError('statement'),
+                        validator: _appealValidator,
+                      ),
+                      const SizedBox(height: NovaSpacing.lg),
+                      NovaButton(
+                        label: l10n.verificationAppealSubmit,
+                        isLoading: isSubmitting,
+                        onPressed: () => _sendAppeal(current.id!),
+                      ),
+                    ],
+                  ),
                 );
               }
               return Form(
@@ -643,14 +791,9 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen>
                 child: ListView(
                   padding: NovaSpacing.page,
                   children: [
-                    if (current != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: NovaSpacing.md),
-                        child: Text(
-                          '${l10n.verificationRejected}${current.note == null ? '' : ' — ${current.note}'}',
-                          style: TextStyle(color: context.colors.error),
-                        ),
-                      ),
+                    levels,
+                    const SizedBox(height: NovaSpacing.md),
+                    ?rejection,
                     if (hasGeneralFailure)
                       NovaBanner.failure(context, failure!),
                     Text(l10n.verificationIntro),
@@ -686,6 +829,43 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The levels the account has reached (e-mail, phone, creator, business,
+/// badge) as a row of chips; levels not reached yet are dimmed.
+class _VerificationLevelsRow extends StatelessWidget {
+  const _VerificationLevelsRow({required this.levels});
+
+  final VerificationLevels levels;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final items = [
+      (l10n.verificationLevelEmail, levels.email),
+      (l10n.verificationLevelPhone, levels.phone),
+      (l10n.verificationLevelCreator, levels.creator),
+      (l10n.verificationLevelBusiness, levels.business),
+      (l10n.verificationLevelBadge, levels.badge),
+    ];
+    return Wrap(
+      spacing: NovaSpacing.sm,
+      runSpacing: NovaSpacing.xs,
+      children: [
+        for (final (label, reached) in items)
+          Chip(
+            avatar: Icon(
+              reached
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 18,
+              color: reached ? context.nova.verified : null,
+            ),
+            label: Text(label),
+          ),
+      ],
     );
   }
 }

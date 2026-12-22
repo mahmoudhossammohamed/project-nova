@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, RequireFeature, RequirePermissions } from '../../common/auth';
 import { ClientMeta, type RequestMetadata } from '../../common/audit';
 import {
+  AppealVerificationDto,
   ApproveVerificationDto,
   RejectVerificationDto,
   SubmitVerificationDto,
@@ -30,6 +31,21 @@ export class VerificationController {
   @ApiOperation({ summary: 'Request verification (one pending request at a time)' })
   submit(@CurrentUser('id') userId: string, @Body() dto: SubmitVerificationDto) {
     return this.verification.submit(userId, dto);
+  }
+
+  @Post('me/verification/:id/appeal')
+  @HttpCode(201)
+  @RequireFeature(APP_SETTING_KEYS.VERIFICATION_ENABLED)
+  @ApiOperation({
+    summary: 'Appeal a rejected request (once, within the appeal window)',
+    description: 'Creates a new pending request that a different reviewer has to decide.',
+  })
+  appeal(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AppealVerificationDto,
+  ) {
+    return this.verification.appeal(userId, id, dto.statement);
   }
 
   @Get('admin/verification-requests')

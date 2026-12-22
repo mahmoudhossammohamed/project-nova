@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ApiError, SessionExpiredError } from '@/lib/api/errors';
 import { makeSession } from '@/test/factories';
-import { suspendUserAction, banUserAction } from '@/actions/users';
+import { suspendUserAction, banUserAction, restrictUserAction } from '@/actions/users';
+import {
+  disableMfaAction,
+  enableMfaAction,
+  regenerateRecoveryCodesAction,
+} from '@/actions/security';
 import { runAction } from './run-action';
 
 const mocks = vi.hoisted(() => ({
@@ -31,7 +36,7 @@ const schema = z.object({
   id: z.string().min(1),
   reason: z.string().min(3, 'validation.reasonMin'),
 });
-const role = (r: 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN' | 'USER') =>
+const role = (r: 'SUPPORT' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN' | 'USER') =>
   makeSession({ user: { ...makeSession().user, role: r } });
 
 beforeEach(() => {
@@ -115,6 +120,29 @@ describe('runAction', () => {
       },
     });
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('maps MFA_ENROLLMENT_REQUIRED to a dedicated code and message the UI can redirect on', async () => {
+    mocks.getSession.mockResolvedValue(role('ADMIN'));
+    const res = await runAction({
+      permission: Permission.USERS_BAN,
+      schema,
+      input: { id: 'u1', reason: 'abuse' },
+      handler: async () => {
+        throw new ApiError(403, 'MFA_ENROLLMENT_REQUIRED', 'enrol first');
+      },
+    });
+    expect(res).toMatchObject({
+      ok: false,
+      error: { code: 'MFA_ENROLLMENT_REQUIRED', message: expect.stringMatching(/two-factor/i) },
+    });
+  });
+
+  it('lets any staff role run self-service actions that declare no permission', async () => {
+    mocks.getSession.mockResolvedValue(role('SUPPORT'));
+    const handler = vi.fn(async () => 'done');
+    const res = await runAction({ schema: z.object({}), input: {}, handler });
+    expect(res).toEqual({ ok: true, data: 'done' });
   });
 
   it('maps an expired session raised by the API client', async () => {
@@ -204,5 +232,89 @@ describe('user actions', () => {
     mocks.getSession.mockResolvedValue(role('ADMIN'));
     expect((await banUserAction({ id: 'u1', reason: 'spam network' })).ok).toBe(true);
     expect(ban).toHaveBeenCalledTimes(1);
+  });
+
+  it('restricts through POST /admin/users/:id/restrict for moderators and admins, not support', async () => {
+    const restrict = vi.fn(async () => undefined);
+    mocks.getAdminApi.mockResolvedValue({ users: { restrict } });
+    mocks.getSession.mockResolvedValue(role('SUPPORT'));
+    expect(await restrictUserAction({ id: 'u1', reason: 'spam links' })).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+    expect(restrict).not.toHaveBeenCalled();
+
+    mocks.getSession.mockResolvedValue(role('MODERATOR'));
+    expect(await restrictUserAction({ id: 'u1', reason: 'x' })).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', fieldErrors: { reason: expect.any(String) } },
+    });
+    expect((await restrictUserAction({ id: 'u1', reason: 'spam links' })).ok).toBe(true);
+    expect(restrict).toHaveBeenCalledWith('u1', { reason: 'spam links' });
+  });
+});
+
+describe('security actions', () => {
+  it('sends the password with exactly one second factor, normalising the code', async () => {
+    const disable = vi.fn(async () => undefined);
+    const regenerate = vi.fn(async () => ({ recoveryCodes: ['a-b', 'c-d'] }));
+    mocks.getAdminApi.mockResolvedValue({ mfa: { disable, regenerateRecoveryCodes: regenerate } });
+    mocks.getSession.mockResolvedValue(role('SUPPORT'));
+
+    expect((await disableMfaAction({ password: 'pw', mfaCode: '123 456' })).ok).toBe(true);
+    expect(disable).toHaveBeenLastCalledWith({ password: 'pw', mfaCode: '123456' });
+
+    const res = await regenerateRecoveryCodesAction({
+      password: 'pw',
+      recoveryCode: ' abcd-efgh ',
+    });
+    expect(res).toEqual({ ok: true, data: { recoveryCodes: ['a-b', 'c-d'] } });
+    expect(regenerate).toHaveBeenLastCalledWith({ password: 'pw', recoveryCode: 'abcd-efgh' });
+  });
+
+  it('rejects missing or malformed factors without calling the API', async () => {
+    const disable = vi.fn();
+    mocks.getAdminApi.mockResolvedValue({ mfa: { disable } });
+    mocks.getSession.mockResolvedValue(role('ADMIN'));
+    expect(await disableMfaAction({ password: 'pw' })).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', fieldErrors: { mfaCode: expect.any(String) } },
+    });
+    expect(await disableMfaAction({ password: 'pw', mfaCode: '12345' })).toMatchObject({
+      ok: false,
+      error: { fieldErrors: { mfaCode: expect.any(String) } },
+    });
+    expect(await disableMfaAction({ password: '', mfaCode: '123456' })).toMatchObject({
+      ok: false,
+      error: { fieldErrors: { password: expect.any(String) } },
+    });
+    expect(disable).not.toHaveBeenCalled();
+  });
+
+  it('enables MFA with a normalised six-digit code and returns the recovery codes once', async () => {
+    const enable = vi.fn(async () => ({ recoveryCodes: ['r1'] }));
+    mocks.getAdminApi.mockResolvedValue({ mfa: { enable } });
+    mocks.getSession.mockResolvedValue(role('SUPPORT'));
+    expect(await enableMfaAction({ code: '654 321' })).toEqual({
+      ok: true,
+      data: { recoveryCodes: ['r1'] },
+    });
+    expect(enable).toHaveBeenCalledWith({ code: '654321' });
+    expect((await enableMfaAction({ code: 'abc' })).ok).toBe(false);
+  });
+
+  it('surfaces a wrong code as MFA_INVALID with a readable message', async () => {
+    mocks.getAdminApi.mockResolvedValue({
+      mfa: {
+        enable: async () => {
+          throw new ApiError(401, 'MFA_INVALID', 'invalid');
+        },
+      },
+    });
+    mocks.getSession.mockResolvedValue(role('ADMIN'));
+    expect(await enableMfaAction({ code: '123456' })).toMatchObject({
+      ok: false,
+      error: { code: 'MFA_INVALID', message: expect.stringMatching(/not valid/i) },
+    });
   });
 });

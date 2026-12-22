@@ -51,13 +51,41 @@ x-api-env: &api-env
   # Caddy is the single trusted proxy hop in front of the API.
   TRUST_PROXY: '1'
   SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
-  DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB is required}?schema=public
+  # The API connects as the least-privilege runtime role when APP_DB_USER/APP_DB_PASSWORD are set (recommended,
+  # see docs/security/DATA_PROTECTION.md §5); otherwise it falls back to the owner role used by migrations.
+  DATABASE_URL: postgresql://${APP_DB_USER:-${POSTGRES_USER:?POSTGRES_USER is required}}:${APP_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB is required}?schema=public
   DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
   REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
   QUEUE_PREFIX: ${QUEUE_PREFIX:-nova}
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required (openssl rand -base64 48)}
   INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required (openssl rand -base64 48)}
   MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET:?MEDIA_SIGNING_SECRET is required (openssl rand -base64 48)}
+  # Field encryption (MFA secrets, phone numbers): "<id>:<base64 32 bytes>", first key encrypts, all decrypt.
+  DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS:?DATA_ENCRYPTION_KEYS is required (k1:$(openssl rand -base64 32))}
+  DATA_BLIND_INDEX_KEY: ${DATA_BLIND_INDEX_KEY:?DATA_BLIND_INDEX_KEY is required (openssl rand -base64 48)}
+  # Verify-only secrets of retired JWT keys during a rotation (comma separated); empty when not rotating.
+  JWT_ACCESS_SECRET_PREVIOUS: ${JWT_ACCESS_SECRET_PREVIOUS:-}
+  # Empty = on in production (staff need an enrolled second factor for /admin routes).
+  STAFF_REQUIRE_MFA: ${STAFF_REQUIRE_MFA:-}
+  AUTH_REQUIRE_VERIFIED_EMAIL: ${AUTH_REQUIRE_VERIFIED_EMAIL:-false}
+  SECURITY_NEW_DEVICE_ALERTS: ${SECURITY_NEW_DEVICE_ALERTS:-true}
+  AUDIT_LOG_RETENTION_DAYS: ${AUDIT_LOG_RETENTION_DAYS:-730}
+  # Phone verification: leave SMS_PROVIDER empty to switch the feature off (the console provider is refused).
+  SMS_PROVIDER: ${SMS_PROVIDER:-}
+  TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+  TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+  TWILIO_FROM: ${TWILIO_FROM:-}
+  # Social sign-in is enabled per provider by listing the OAuth client ids (ID-token audiences).
+  OAUTH_GOOGLE_CLIENT_IDS: ${OAUTH_GOOGLE_CLIENT_IDS:-}
+  OAUTH_APPLE_CLIENT_IDS: ${OAUTH_APPLE_CLIENT_IDS:-}
+  OAUTH_OIDC_ISSUER: ${OAUTH_OIDC_ISSUER:-}
+  OAUTH_OIDC_CLIENT_IDS: ${OAUTH_OIDC_CLIENT_IDS:-}
+  VERIFICATION_VALIDITY_DAYS: ${VERIFICATION_VALIDITY_DAYS:-365}
+  VERIFICATION_EVIDENCE_RETENTION_DAYS: ${VERIFICATION_EVIDENCE_RETENTION_DAYS:-30}
+  # Antivirus scan of uploads: "clamav" (the bundled clamd service) or an explicit "none".
+  MALWARE_SCAN_PROVIDER: ${MALWARE_SCAN_PROVIDER:?MALWARE_SCAN_PROVIDER is required (clamav | none)}
+  CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+  CLAMAV_PORT: ${CLAMAV_PORT:-3310}
   STORAGE_PROVIDER: ${STORAGE_PROVIDER:?STORAGE_PROVIDER is required (s3 recommended; local = single node)}
   STORAGE_ALLOW_LOCAL_IN_PRODUCTION: ${STORAGE_ALLOW_LOCAL_IN_PRODUCTION:-false}
   STORAGE_LOCAL_DIR: /data/media
@@ -104,6 +132,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      APP_DB_USER: ${APP_DB_USER:-}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
     volumes:
       - nova_postgres:/var/lib/postgresql/data
       - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -123,7 +153,7 @@ services:
 
   redis:
     <<: *hardening
-    image: ${REDIS_IMAGE:-redis:7.4-alpine}
+    image: ${REDIS_IMAGE:-redis:8.12-alpine}
     read_only: true
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
@@ -169,6 +199,25 @@ services:
     deploy:
       resources:
         limits: { cpus: '1.0', memory: 512M }
+
+  # Antivirus daemon for upload scanning (MALWARE_SCAN_PROVIDER=clamav). Signature database lives in a volume and is
+  # refreshed by freshclam inside the container. Reachable only from the private data network.
+  clamav:
+    <<: *hardening
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4}
+    volumes:
+      - nova_clamav:/var/lib/clamav
+    # `egress` lets freshclam download signature updates; the daemon port is only reachable on `data`.
+    networks: [data, egress]
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/clamdcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 3G }
 
   api:
     <<: *node-hardening
@@ -307,7 +356,7 @@ services:
   # TLS termination + reverse proxy: the ONLY published ports of the stack.
   caddy:
     <<: *hardening
-    image: ${CADDY_IMAGE:-caddy:2.10-alpine}
+    image: ${CADDY_IMAGE:-caddy:2.11-alpine}
     read_only: true
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
@@ -345,7 +394,7 @@ services:
   prometheus:
     <<: *hardening
     profiles: ['monitoring']
-    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.5.0}
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0}
     read_only: true
     user: '65534:65534'
     # The scrape token is written at start-up so that it never lives in a file inside the repository.
@@ -375,7 +424,7 @@ services:
   grafana:
     <<: *hardening
     profiles: ['monitoring']
-    image: ${GRAFANA_IMAGE:-grafana/grafana-oss:12.1.0}
+    image: ${GRAFANA_IMAGE:-grafana/grafana-oss:13.0.2}
     read_only: true
     user: '472:472'
     tmpfs:
@@ -413,6 +462,7 @@ volumes:
   nova_postgres:
   nova_redis:
   nova_media:
+  nova_clamav:
   nova_worker_work:
   nova_caddy_data:
   nova_caddy_config:

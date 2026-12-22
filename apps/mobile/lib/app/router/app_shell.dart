@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/routing/routes.dart';
+import 'package:nova_app/features/auth/presentation/widgets/account_status_banner.dart';
 import 'package:nova_app/features/inbox/inbox_providers.dart';
 import 'package:nova_app/features/push/push_lifecycle.dart';
 import 'package:nova_app/features/settings/settings_sync.dart';
@@ -60,7 +61,9 @@ class AppShell extends ConsumerWidget {
         if (!didPop) navigationShell.goBranch(0);
       },
       child: Scaffold(
-        body: OfflineBannerScope(child: navigationShell),
+        body: AccountStatusScope(
+          child: OfflineBannerScope(child: navigationShell),
+        ),
         bottomNavigationBar: NovaBottomBar(
           selected: ShellBranches.destinationAt(currentIndex),
           inboxBadgeCount: ref.watch(unreadInboxCountProvider),

@@ -45,6 +45,11 @@ describe('role based navigation', () => {
     expect(ids('SUPER_ADMIN')).toEqual(all);
   });
 
+  it('shows support agents only the user and content lookups their permissions allow', () => {
+    expect(ids('SUPPORT')).toEqual(['users', 'videos', 'comments', 'hashtags']);
+    expect(firstAllowedHref('SUPPORT')).toBe('/users');
+  });
+
   it('hides everything from regular users and drops empty sections', () => {
     expect(filterNav('USER')).toEqual([]);
     expect(firstAllowedHref('USER')).toBeNull();

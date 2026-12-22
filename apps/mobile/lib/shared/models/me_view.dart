@@ -16,6 +16,8 @@ enum UserRole {
   admin,
   @JsonValue('SUPER_ADMIN')
   superAdmin,
+  @JsonValue('SUPPORT')
+  support,
 }
 
 /// Account status (`UserStatus` in the Prisma schema).
@@ -31,6 +33,29 @@ enum UserStatus {
   pendingDeletion,
   @JsonValue('DELETED')
   deleted,
+
+  /// Signed in but read-only until the e-mail address is confirmed (only when
+  /// the server requires verified e-mails); writes answer
+  /// `403 ACCOUNT_PENDING_VERIFICATION`.
+  @JsonValue('PENDING_VERIFICATION')
+  pendingVerification,
+
+  /// Staff-imposed read-only mode; writes answer `403 ACCOUNT_RESTRICTED`.
+  /// The user can still read, appeal and sign out.
+  @JsonValue('RESTRICTED')
+  restricted,
+}
+
+/// Kind of account (`AccountType` in the Prisma schema); `CREATOR` and
+/// `BUSINESS` are granted by an approved verification.
+@JsonEnum(alwaysCreate: true)
+enum AccountType {
+  @JsonValue('PERSONAL')
+  personal,
+  @JsonValue('CREATOR')
+  creator,
+  @JsonValue('BUSINESS')
+  business,
 }
 
 /// Aggregate counters shown on the own profile.
@@ -65,6 +90,14 @@ abstract class MeView with _$MeView {
     @Default(UserStatus.active)
     UserStatus status,
     @Default(false) bool emailVerified,
+    @Default(false) bool phoneVerified,
+
+    /// Masked verified phone number (e.g. `+20******67`), if any.
+    String? phoneMasked,
+    @Default(false) bool mfaEnabled,
+    @JsonKey(unknownEnumValue: AccountType.personal)
+    @Default(AccountType.personal)
+    AccountType accountType,
     @Default(false) bool isPrivate,
     @Default(false) bool isVerified,
     @Default(SettingsView()) SettingsView settings,
@@ -85,4 +118,10 @@ abstract class MeView with _$MeView {
   /// Suspended/banned accounts may only reach account/status screens.
   bool get isRestricted =>
       status == UserStatus.suspended || status == UserStatus.banned;
+
+  /// Signed in but read-only until the e-mail address is confirmed.
+  bool get isPendingVerification => status == UserStatus.pendingVerification;
+
+  /// Staff-imposed read-only mode: browsing works, writes are rejected.
+  bool get isReadOnlyRestricted => status == UserStatus.restricted;
 }

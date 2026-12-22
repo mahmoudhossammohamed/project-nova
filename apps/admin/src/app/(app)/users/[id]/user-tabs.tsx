@@ -75,6 +75,30 @@ export async function UserOverviewTab({ user }: { user: AdminUserDetail }) {
                   label: t('users.detail.emailVerified'),
                   value: user.emailVerified ? t('common.yes') : t('common.no'),
                 },
+                ...(user.phoneVerified !== null
+                  ? [
+                      {
+                        label: t('users.detail.phoneVerified'),
+                        value: user.phoneVerified ? t('common.yes') : t('common.no'),
+                      },
+                    ]
+                  : []),
+                ...(user.mfaEnabled !== null
+                  ? [
+                      {
+                        label: t('users.detail.mfaEnabled'),
+                        value: user.mfaEnabled ? t('common.yes') : t('common.no'),
+                      },
+                    ]
+                  : []),
+                ...(user.accountType !== null
+                  ? [
+                      {
+                        label: t('users.detail.accountType'),
+                        value: t.dynamic(`enums.accountType.${user.accountType}`, user.accountType),
+                      },
+                    ]
+                  : []),
                 {
                   label: t('users.columns.status'),
                   value: <StatusPill kind="userStatus" value={user.status} />,
@@ -108,10 +132,21 @@ export async function UserOverviewTab({ user }: { user: AdminUserDetail }) {
           <CardBody>
             {verification ? (
               <div className="space-y-2 text-sm">
-                <StatusPill kind="verificationStatus" value={verification.status} />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusPill kind="verificationStatus" value={verification.status} />
+                  {verification.isAppeal ? (
+                    <Badge tone="brand">{t('verification.appeal')}</Badge>
+                  ) : null}
+                </div>
                 <p>
                   <DateTime value={verification.createdAt} />
                 </p>
+                {verification.expiresAt ? (
+                  <p className="text-muted">
+                    {t('verification.dialogs.expiresAt')}:{' '}
+                    <DateTime value={verification.expiresAt} dateOnly />
+                  </p>
+                ) : null}
                 {verification.reviewNote ? (
                   <p className="text-muted">{verification.reviewNote}</p>
                 ) : null}

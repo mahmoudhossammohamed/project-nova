@@ -16,6 +16,9 @@ import {
   contentAnalyticsSchema,
   dashboardOverviewSchema,
   growthSchema,
+  mfaRecoveryCodesSchema,
+  mfaSetupSchema,
+  mfaStatusSchema,
   moderationActionSchema,
   moderationCaseDetailSchema,
   moderationCaseRowSchema,
@@ -48,6 +51,13 @@ export interface RuleInput {
   action: RuleAction;
   severity: number;
   isActive: boolean;
+}
+
+/** Re-authentication body of `POST /auth/mfa/disable` and `/auth/mfa/recovery-codes`. */
+export interface MfaReauthInput {
+  password: string;
+  mfaCode?: string;
+  recoveryCode?: string;
 }
 
 export interface CaseResolveInput {
@@ -107,6 +117,8 @@ export function createAdminApi(client: ApiClient) {
         client.request({ method: 'POST', path: `/admin/users/${seg(id)}/suspend`, body }),
       ban: (id: string, body: { reason: string }) =>
         client.request({ method: 'POST', path: `/admin/users/${seg(id)}/ban`, body }),
+      restrict: (id: string, body: { reason: string }) =>
+        client.request({ method: 'POST', path: `/admin/users/${seg(id)}/restrict`, body }),
       restore: (id: string, body: { reason?: string }) =>
         client.request({ method: 'POST', path: `/admin/users/${seg(id)}/restore`, body }),
       changeRole: (id: string, body: { role: UserRole }) =>
@@ -231,6 +243,28 @@ export function createAdminApi(client: ApiClient) {
     },
     audit: {
       list: (q: Query) => getPage(client, '/admin/audit-logs', auditLogSchema, q),
+    },
+    /** `/auth/mfa*`: the signed-in staff user's own second factor (no admin permission needed). */
+    mfa: {
+      status: () => client.request({ path: '/auth/mfa', schema: mfaStatusSchema }),
+      setup: () =>
+        client.request({ method: 'POST', path: '/auth/mfa/setup', schema: mfaSetupSchema }),
+      enable: (body: { code: string }) =>
+        client.request({
+          method: 'POST',
+          path: '/auth/mfa/enable',
+          body,
+          schema: mfaRecoveryCodesSchema,
+        }),
+      disable: (body: MfaReauthInput) =>
+        client.request({ method: 'POST', path: '/auth/mfa/disable', body }),
+      regenerateRecoveryCodes: (body: MfaReauthInput) =>
+        client.request({
+          method: 'POST',
+          path: '/auth/mfa/recovery-codes',
+          body,
+          schema: mfaRecoveryCodesSchema,
+        }),
     },
     settings: {
       list: () => client.request({ path: '/admin/settings', schema: settingsListSchema }),

@@ -34,6 +34,18 @@ export interface RequestOptions<T> {
   schema?: z.ZodType<T>;
 }
 
+/**
+ * `401 MFA_REQUIRED` / `MFA_INVALID` answer a second-factor challenge on a valid session (e.g. wrong
+ * code while turning MFA off); they must not be mistaken for an expired access token.
+ */
+async function isMfaChallenge(res: Response): Promise<boolean> {
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { code?: unknown } | null;
+  return typeof body?.code === 'string' && body.code.startsWith('MFA_');
+}
+
 export class ApiClient {
   constructor(private readonly cfg: ApiClientConfig) {}
 
@@ -46,11 +58,11 @@ export class ApiClient {
     if (session.accessExpiresAt - now() <= skew) session = await this.refresh(session);
 
     let res = await this.send(session, opts);
-    if (res.status === 401) {
+    if (res.status === 401 && !(await isMfaChallenge(res))) {
       // Token revoked or expired between our check and the API: rotate once and retry.
       session = await this.refresh(session);
       res = await this.send(session, opts);
-      if (res.status === 401) {
+      if (res.status === 401 && !(await isMfaChallenge(res))) {
         await this.cfg.store.clear().catch(() => undefined);
         throw new SessionExpiredError();
       }

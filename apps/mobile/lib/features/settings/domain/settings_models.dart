@@ -101,22 +101,125 @@ class NotificationPrefs {
   };
 }
 
-/// Verification request status (shape not fixed by the contract; parsed
-/// tolerantly).
+/// A verification request as shown to its owner (`request` of
+/// `GET /me/verification`; shape parsed tolerantly).
 class VerificationStatus {
   /// Creates a status.
-  const VerificationStatus({required this.status, this.note});
+  const VerificationStatus({
+    required this.status,
+    this.id,
+    this.note,
+    this.isAppeal = false,
+    this.canAppeal = false,
+    this.expiresAt,
+  });
 
   /// Decodes the API JSON.
   factory VerificationStatus.fromJson(Map<String, dynamic> json) =>
       VerificationStatus(
         status: ((json['status'] as String?) ?? 'PENDING').toUpperCase(),
+        id: json['id']?.toString(),
         note: (json['reviewNote'] ?? json['note'] ?? json['reason']) as String?,
+        isAppeal: json['isAppeal'] == true,
+        canAppeal: json['canAppeal'] == true,
+        expiresAt: json['expiresAt'] is String
+            ? DateTime.tryParse(json['expiresAt'] as String)
+            : null,
       );
+
+  /// Request id (target of `POST /me/verification/:id/appeal`).
+  final String? id;
 
   /// `PENDING`, `APPROVED`, `REJECTED` or `REVOKED`.
   final String status;
 
   /// Reviewer note when present.
   final String? note;
+
+  /// This request is itself an appeal of an earlier rejection.
+  final bool isAppeal;
+
+  /// A rejected request can still be appealed (once, within the window).
+  final bool canAppeal;
+
+  /// When the request or granted verification lapses, if it does.
+  final DateTime? expiresAt;
+}
+
+/// Verification levels reached by the account (`levels` of
+/// `GET /me/verification`).
+class VerificationLevels {
+  /// Creates the levels.
+  const VerificationLevels({
+    this.email = false,
+    this.phone = false,
+    this.creator = false,
+    this.business = false,
+    this.badge = false,
+  });
+
+  /// Decodes the API JSON; absent levels count as not reached.
+  factory VerificationLevels.fromJson(Map<String, dynamic> json) =>
+      VerificationLevels(
+        email: json['email'] == true,
+        phone: json['phone'] == true,
+        creator: json['creator'] == true,
+        business: json['business'] == true,
+        badge: json['badge'] == true,
+      );
+
+  /// E-mail address confirmed.
+  final bool email;
+
+  /// Phone number confirmed.
+  final bool phone;
+
+  /// Approved creator account.
+  final bool creator;
+
+  /// Approved business account.
+  final bool business;
+
+  /// Verified badge granted.
+  final bool badge;
+}
+
+/// `GET /me/verification`: account type, levels and the latest request.
+class VerificationOverview {
+  /// Creates an overview.
+  const VerificationOverview({
+    this.accountType = 'PERSONAL',
+    this.levels = const VerificationLevels(),
+    this.request,
+  });
+
+  /// Decodes the API JSON. A body without `request`/`levels` is the older
+  /// flat shape (the request itself, or empty when none exists).
+  factory VerificationOverview.fromJson(Map<String, dynamic> json) {
+    if (!json.containsKey('request') && !json.containsKey('levels')) {
+      return VerificationOverview(
+        request: json.isEmpty ? null : VerificationStatus.fromJson(json),
+      );
+    }
+    final levels = json['levels'];
+    final request = json['request'];
+    return VerificationOverview(
+      accountType: (json['accountType'] as String?) ?? 'PERSONAL',
+      levels: levels is Map<String, dynamic>
+          ? VerificationLevels.fromJson(levels)
+          : const VerificationLevels(),
+      request: request is Map<String, dynamic>
+          ? VerificationStatus.fromJson(request)
+          : null,
+    );
+  }
+
+  /// `PERSONAL`, `CREATOR` or `BUSINESS`.
+  final String accountType;
+
+  /// Levels reached so far.
+  final VerificationLevels levels;
+
+  /// The latest request, `null` when none was ever filed.
+  final VerificationStatus? request;
 }
