@@ -134,7 +134,7 @@ jobs:
           docker compose config -q
           docker compose --profile app --profile s3 config -q
           docker compose --env-file .env.production.example -f docker-compose.prod.yml config -q
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build ${{ matrix.image }} (no push)
         uses: docker/build-push-action@v6
         with:
