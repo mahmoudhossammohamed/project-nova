@@ -46,6 +46,7 @@ jobs:
         with:
           category: /language:javascript-typescript
           upload: ${{ steps.scanning.outputs.upload }}
+          upload-database: ${{ steps.scanning.outputs.upload == 'always' }}
           output: ${{ runner.temp }}/codeql-results
       - name: Fail on high/critical security or error-level findings (when results are not uploaded)
         if: steps.scanning.outputs.upload == 'never'
