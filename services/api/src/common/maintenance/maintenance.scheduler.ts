@@ -6,7 +6,11 @@ import { AppConfigService } from '../../config';
 import { MAINTENANCE_SCHEDULES } from './maintenance.schedules';
 import { MaintenanceService } from './maintenance.service';
 
-/** Registers the repeatable jobs on boot (`upsertJobScheduler`: idempotent, safe with many instances). */
+/**
+ * Registers the repeatable jobs on boot (`upsertJobScheduler`: idempotent, safe with many instances).
+ * Registration runs in the background: BullMQ connections queue commands until Redis is reachable, so
+ * awaiting it here would keep the HTTP server (and its health probes) from starting during a Redis outage.
+ */
 @Injectable()
 export class MaintenanceScheduler implements OnApplicationBootstrap {
   private readonly logger = new Logger(MaintenanceScheduler.name);
@@ -16,12 +20,12 @@ export class MaintenanceScheduler implements OnApplicationBootstrap {
     private readonly config: AppConfigService,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  onApplicationBootstrap(): void {
     if (!this.config.maintenanceEnabled) {
       this.logger.log('Maintenance scheduling disabled (MAINTENANCE_ENABLED=false)');
       return;
     }
-    await this.registerSchedules();
+    void this.registerSchedules();
   }
 
   async registerSchedules(): Promise<string[]> {

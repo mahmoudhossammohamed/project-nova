@@ -26,6 +26,8 @@ export class ActivityTracker {
   ) {}
 
   async touch(userId: string, now: Date = new Date()): Promise<void> {
+    // Without the Redis throttle every request would write to the database; skip until it is back.
+    if (!this.redis.available) return;
     try {
       const day = utcDay(now);
       const [firstToday, firstRecently] = await Promise.all([

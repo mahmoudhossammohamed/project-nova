@@ -44,15 +44,17 @@ export class AccountStateService {
   ): Promise<{ state: AccountState | null; sessionRevoked: boolean }> {
     let cached: AccountState | null = null;
     let sessionRevoked = false;
-    try {
-      const [rawState, rawRevoked] = await this.redis.client.mget(
-        stateKey(userId),
-        revokedKey(sessionId),
-      );
-      if (rawState) cached = JSON.parse(rawState) as AccountState;
-      sessionRevoked = rawRevoked !== null;
-    } catch (err) {
-      this.logger.warn(`account state cache unavailable: ${(err as Error).message}`);
+    if (this.redis.available) {
+      try {
+        const [rawState, rawRevoked] = await this.redis.client.mget(
+          stateKey(userId),
+          revokedKey(sessionId),
+        );
+        if (rawState) cached = JSON.parse(rawState) as AccountState;
+        sessionRevoked = rawRevoked !== null;
+      } catch (err) {
+        this.logger.warn(`account state cache unavailable: ${(err as Error).message}`);
+      }
     }
     let state = cached ?? (await this.loadAndCache(userId));
     if (state && this.isSuspensionExpired(state)) state = await this.liftExpiredSuspension(userId);
@@ -118,7 +120,7 @@ export class AccountStateService {
 
   private async loadAndCache(userId: string): Promise<AccountState | null> {
     const state = await this.load(userId);
-    if (state) {
+    if (state && this.redis.available) {
       try {
         await this.redis.client.set(
           stateKey(userId),

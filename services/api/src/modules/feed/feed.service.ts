@@ -5,7 +5,12 @@ import type { Locale } from '../../common/http/locale';
 import { clampLimit, decodeCursor, encodeCursor } from '../../common/pagination';
 import { VisibilityService } from '../../common/privacy';
 import { RedisService } from '../../common/redis';
-import { CircuitBreaker, CircuitOpenError, TimeoutError, withTimeout } from '../../common/resilience';
+import {
+  CircuitBreaker,
+  CircuitOpenError,
+  TimeoutError,
+  withTimeout,
+} from '../../common/resilience';
 import { TelemetryService } from '../../common/telemetry';
 import { PrismaService } from '../../database';
 import type { Prisma } from '../../generated/prisma/client';
@@ -139,6 +144,7 @@ export class FeedService {
     const now = new Date();
     const { ids, fallback } = await this.rankOrFallback(viewerId, now);
     const snapshot: Snapshot = { v: viewerId, ids };
+    if (!this.redis.available) return snapshot;
     try {
       await this.redis.client.set(
         snapshotKey(id),
@@ -154,6 +160,7 @@ export class FeedService {
   }
 
   private async cachedSnapshot(id: string): Promise<string | null> {
+    if (!this.redis.available) return null;
     try {
       return await this.redis.client.get(snapshotKey(id));
     } catch (err) {

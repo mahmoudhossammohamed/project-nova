@@ -21,11 +21,13 @@ function fakeRedis() {
       return keys.length;
     }),
   };
+  const service = { client, available: true };
   return {
-    service: { client } as unknown as RedisService,
+    service: service as unknown as RedisService,
     client,
     store,
     fail: (on: boolean) => (failing = on),
+    disconnect: (down: boolean) => (service.available = !down),
   };
 }
 
@@ -105,5 +107,13 @@ describe('CacheService', () => {
     await expect(cache.get('k:2')).resolves.toBeUndefined();
     await expect(cache.del('k:2')).resolves.toBeUndefined();
     expect(await counterValue(telemetry, 'error')).toBe(2);
+  });
+
+  it('skips Redis entirely while the connection is known to be down', async () => {
+    redis.disconnect(true);
+    await expect(cache.remember('k:3', 30, async () => 'fresh')).resolves.toBe('fresh');
+    expect(redis.client.get).not.toHaveBeenCalled();
+    expect(redis.client.set).not.toHaveBeenCalled();
+    expect(await counterValue(telemetry, 'error')).toBe(1);
   });
 });

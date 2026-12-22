@@ -77,7 +77,13 @@ export class CacheService {
     return Math.max(1, Math.round(ttlSeconds * jitter));
   }
 
-  private async read(key: string): Promise<{ found: boolean; value?: unknown; negative?: boolean }> {
+  private async read(
+    key: string,
+  ): Promise<{ found: boolean; value?: unknown; negative?: boolean }> {
+    if (!this.redis.available) {
+      this.requests.inc({ namespace: this.ns(key), result: 'error' });
+      return { found: false };
+    }
     try {
       const raw = await this.redis.client.get(this.k(key));
       if (raw === null) return { found: false };
@@ -106,8 +112,14 @@ export class CacheService {
   }
 
   private async write(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+    if (!this.redis.available) return;
     try {
-      await this.redis.client.set(this.k(key), JSON.stringify(value), 'EX', Math.max(1, ttlSeconds));
+      await this.redis.client.set(
+        this.k(key),
+        JSON.stringify(value),
+        'EX',
+        Math.max(1, ttlSeconds),
+      );
     } catch (err) {
       this.logger.warn(`cache set failed for ${key}: ${(err as Error).message}`);
     }

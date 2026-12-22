@@ -27,14 +27,25 @@ export class LoginThrottleService {
     };
   }
 
-  /** Throws `429 RATE_LIMITED` (with `Retry-After`) while the identifier is locked out. */
+  /**
+   * Throws `429 RATE_LIMITED` (with `Retry-After`) while the identifier is locked out. Fails *closed*
+   * with `503` when Redis is unavailable: without the failure counters password guessing would be
+   * unlimited, so sign-in pauses during the outage (existing sessions keep working).
+   */
   async assertAllowed(identifier: string, ip: string | null): Promise<void> {
     const max = this.config.auth.loginMaxFailedAttempts;
     const keys = this.keys(identifier, ip);
-    const [accountIp, account] = await Promise.all([
-      this.redis.client.get(keys.accountIp),
-      this.redis.client.get(keys.account),
-    ]);
+    if (!this.redis.available) throw ApiException.serviceUnavailable();
+    let accountIp: string | null;
+    let account: string | null;
+    try {
+      [accountIp, account] = await Promise.all([
+        this.redis.client.get(keys.accountIp),
+        this.redis.client.get(keys.account),
+      ]);
+    } catch {
+      throw ApiException.serviceUnavailable();
+    }
     const lockedAccountIp = Number(accountIp ?? 0) >= max;
     const lockedAccount = Number(account ?? 0) >= max * LoginThrottleService.ACCOUNT_FACTOR;
     if (!lockedAccountIp && !lockedAccount) return;

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ApiException } from '../../common/errors';
 import { FeaturePortsService } from '../../common/ports';
 import type { ReportInputDto } from '../../common/ports/report.dto';
@@ -31,6 +31,8 @@ const viewKey = (videoId: string, who: string): string => `video:view:${videoId}
 /** Likes, saves, shares, views and reports of videos the caller is allowed to see. */
 @Injectable()
 export class VideoInteractionsService {
+  private readonly logger = new Logger(VideoInteractionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly visibility: VisibilityService,
@@ -208,13 +210,22 @@ export class VideoInteractionsService {
         .update(clientIp ?? 'unknown')
         .digest('hex')
         .slice(0, 24)}`;
-    const first = await this.redis.client.set(
-      viewKey(videoId, who),
-      '1',
-      'EX',
-      VIEW_DEDUPE_SECONDS,
-      'NX',
-    );
+    // Without the dedupe key a view cannot be counted safely (replays would inflate counters), so during
+    // a Redis outage views are acknowledged but not counted: counter integrity over completeness.
+    if (!this.redis.available) return;
+    let first: string | null;
+    try {
+      first = await this.redis.client.set(
+        viewKey(videoId, who),
+        '1',
+        'EX',
+        VIEW_DEDUPE_SECONDS,
+        'NX',
+      );
+    } catch (err) {
+      this.logger.warn(`view not counted (dedupe unavailable): ${String(err)}`);
+      return;
+    }
     if (first !== 'OK') return;
     try {
       await this.prisma.$transaction(async (tx) => {

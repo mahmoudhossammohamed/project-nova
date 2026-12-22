@@ -17,6 +17,7 @@ describe('FeedService resilience', () => {
 
   const build = () => {
     const redis = {
+      available: true,
       client: {
         get: jest.fn(async (key: string) => {
           if (redisDown) throw new Error('ECONNREFUSED');
