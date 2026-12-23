@@ -103,7 +103,7 @@ class _DraftEditorState extends ConsumerState<_DraftEditor> {
     return ListView(
       padding: NovaSpacing.page,
       children: [
-        if (status == ProcessingStatus.failed)
+        if (status.isFailure)
           Padding(
             padding: const EdgeInsets.only(bottom: NovaSpacing.md),
             child: NovaBanner(
@@ -144,7 +144,7 @@ class _DraftEditorState extends ConsumerState<_DraftEditor> {
         NovaButton(
           label: l10n.createPublish,
           isLoading: _saving,
-          onPressed: _saving || status == ProcessingStatus.failed
+          onPressed: _saving || status.isFailure
               ? null
               : () => unawaited(_save(publish: true)),
         ),

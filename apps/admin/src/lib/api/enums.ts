@@ -13,9 +13,11 @@ export const VISIBILITIES = ['PUBLIC', 'FOLLOWERS', 'PRIVATE'] as const;
 export const PROCESSING_STATUSES = [
   'PENDING_UPLOAD',
   'UPLOADED',
+  'QUEUED',
   'PROCESSING',
   'READY',
   'FAILED',
+  'REJECTED',
 ] as const;
 export const MODERATION_STATUSES = ['ACTIVE', 'PENDING_REVIEW', 'REMOVED'] as const;
 export const MEDIA_PURPOSES = [

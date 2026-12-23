@@ -19,6 +19,14 @@ export interface VideoProcessingProgress {
 export interface VideoProcessingResult {
   status: 'READY' | 'FAILED';
   error?: string;
+  /**
+   * With `FAILED`: the input itself is unacceptable (corrupt, unsupported, too long…) and retrying
+   * the same file can never succeed → the video becomes `REJECTED` instead of `FAILED`.
+   * Optional so older workers keep working (they only ever produce `FAILED`).
+   */
+  rejected?: boolean;
+  /** Machine-readable reason for a rejection/failure (e.g. `UNSUPPORTED_CODEC`); for analytics. */
+  failureReason?: string;
   durationMs?: number;
   width?: number;
   height?: number;

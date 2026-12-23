@@ -126,6 +126,17 @@ describe('analytics computed from real data', () => {
     });
     await stamp(v1.id, 60);
     await stamp(v2.id, 120);
+    const stages = (id: string, queuedS: number, procS: number) =>
+      ctx.prisma.$executeRaw`UPDATE videos SET "processingQueuedAt" = now() - interval '1 hour',
+          "processingStartedAt" = now() - interval '1 hour' + ${queuedS} * interval '1 second',
+          "processingCompletedAt" = now() - interval '1 hour' + ${queuedS + procS} * interval '1 second'
+          WHERE id = ${id}::uuid`;
+    await stages(v1.id, 10, 60);
+    await stages(v2.id, 20, 100);
+    await ctx.prisma.video.update({
+      where: { id: v3.id },
+      data: { processingCompletedAt: new Date() },
+    });
     for (const [purpose, size] of [
       ['AVATAR', 1000],
       ['AVATAR', 500],
@@ -170,6 +181,13 @@ describe('analytics computed from real data', () => {
     ]);
     expect(processing.averageDurationSeconds).toBe(90);
     expect(processing.failuresLast24h).toBe(1);
+    expect(processing.last30Days).toEqual({
+      finished: 3,
+      failureRate: 0.3333,
+      rejectionRate: 0,
+      queueWaitSeconds: { p50: 15, p95: 19.5 },
+      processingSeconds: { p50: 80, p95: 98 },
+    });
     expect(processing.recentFailures[0]).toMatchObject({
       videoId: v3.id,
       error: 'ffmpeg exploded',
@@ -178,6 +196,84 @@ describe('analytics computed from real data', () => {
     const content = (await mod.get('/admin/analytics/content').expect(200)).body;
     expect(content.topCategories[0]).toMatchObject({ slug: null, videos: 2 });
     expect(content.topVideos[0]).toMatchObject({ id: v1.id, views: 7 });
+  });
+
+  it('playback quality follows the documented metric definitions', async () => {
+    const staff = await createStaff(ctx);
+    const user = await createLoggedInUser(ctx);
+    const today = ago(0, 1);
+    const yesterday = ago(1);
+    let n = 0;
+    const ev = (
+      type: string,
+      session: string,
+      video: string,
+      properties: Record<string, unknown> = {},
+      platform = 'ios',
+      occurredAt = today,
+    ) => ({
+      id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+      type,
+      platform,
+      occurredAt,
+      sessionId: session,
+      videoId: video,
+      properties: properties as object,
+    });
+    const [va, vb, vc] = [
+      '10000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000002',
+      '10000000-0000-4000-8000-000000000003',
+    ];
+    await ctx.prisma.analyticsEvent.createMany({
+      data: [
+        // 4 distinct (session, video) impressions; the duplicate impression must not inflate the denominator.
+        ev('video_impression', 's1', va),
+        ev('video_impression', 's1', va),
+        ev('video_impression', 's1', vb),
+        ev('video_impression', 's2', va),
+        ev('video_impression', 's2', vc, {}, 'android'),
+        ev('video_view_start', 's1', va, { startupMs: 100 }),
+        ev('video_view_start', 's1', vb, { startupMs: 300 }),
+        ev('video_view_start', 's2', vc, { startupMs: 500 }, 'android'),
+        ev('video_completed', 's1', va, { watchedMs: 9000, durationMs: 9000 }),
+        ev('video_skipped', 's1', vb, { watchedMs: 1200, durationMs: 9000 }),
+        ev('video_skipped', 's2', vc, { watchedMs: 7000, durationMs: 9000 }, 'android'),
+        ev('playback_error', 's2', va, { code: 'NET', fatal: true }),
+        ev('playback_error', 's2', va, { code: 'STALL', fatal: false }),
+        ev('video_view_start', 's3', va, { startupMs: 900 }, 'ios', yesterday),
+        // Outside the range: ignored.
+        ev('video_view_start', 's4', va, { startupMs: 9999 }, 'ios', ago(40)),
+      ],
+    });
+
+    await as(ctx, user).get('/admin/analytics/playback').expect(403);
+    const body = (
+      await as(ctx, staff.moderator)
+        .get(`/admin/analytics/playback?from=${dayStr(1)}&to=${dayStr(0)}`)
+        .expect(200)
+    ).body;
+    expect(body.totals).toEqual({
+      impressions: 4,
+      viewStarts: 4,
+      startRate: 0.75, // s3 has no impression → 3 of 4 impressed pairs started
+      completionRate: 0.25,
+      skipRate: 0.25, // only the 1.2 s skip counts as a quick skip
+      playbackErrors: 2,
+      playbackFailureRate: 0.2, // 1 fatal ÷ (4 starts + 1 fatal)
+      startupMs: { p50: 400, p95: 840 },
+    });
+    expect(body.byPlatform.map((p: { platform: string }) => p.platform)).toEqual([
+      'android',
+      'ios',
+    ]);
+    expect(body.series).toHaveLength(2);
+    expect(body.series[0]).toMatchObject({ day: dayStr(1), viewStarts: 1, startRate: null });
+    expect(body.series[1]).toMatchObject({ day: dayStr(0), viewStarts: 3 });
+
+    await as(ctx, staff.moderator)
+      .get(`/admin/analytics/playback?from=${dayStr(0)}&to=${dayStr(1)}`)
+      .expect(400);
   });
 
   it('moderation analytics reflect cases, reports and resolutions', async () => {

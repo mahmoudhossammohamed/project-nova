@@ -97,4 +97,18 @@ export class ApiException extends HttpException {
       `Feature "${feature}" is disabled`,
     );
   }
+
+  /** A dependency the operation cannot safely run without is down (clients should retry later). */
+  static serviceUnavailable(
+    message = 'Service temporarily unavailable, please try again shortly',
+    retryAfterSeconds = 30,
+  ) {
+    return new ApiException(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      ErrorCode.SERVICE_UNAVAILABLE,
+      message,
+      undefined,
+      { 'Retry-After': String(Math.max(1, Math.ceil(retryAfterSeconds))) },
+    );
+  }
 }

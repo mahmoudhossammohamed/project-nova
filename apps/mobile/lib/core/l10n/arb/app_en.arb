@@ -554,6 +554,8 @@
   "feedPlay": "Play video",
   "feedMoreOptions": "More options",
   "feedReportVideo": "Report video",
+  "feedNotInterested": "Not interested",
+  "feedNotInterestedDone": "Got it. You’ll see fewer videos like this.",
   "feedVideoError": "This video couldn’t be played.",
   "feedLoadingVideo": "Loading video",
   "feedLoadingMore": "Loading more videos",

@@ -135,6 +135,7 @@ export class AccountPurgeService {
     await this.collectStorageArtifacts(tx, userId, artifacts);
     await this.adjustCounters(tx, userId);
     await this.clearLooseReferences(tx, userId);
+    await this.anonymiseAnalytics(tx, userId);
     await tx.$executeRaw`
       DELETE FROM conversations WHERE id IN (
         SELECT "conversationId" FROM conversation_participants WHERE "userId" = ${userId}::uuid)`;
@@ -164,6 +165,22 @@ export class AccountPurgeService {
   }
 
   // ---------------------------------------------------------------------------------------------
+
+  /**
+   * `analytics_events` has no foreign keys (append-only, survives content deletion). Unlink the user:
+   * drop the user and session ids (session ids could re-identify through timing) and strip references
+   * to the user from other people's events. Aggregates stay correct; nothing points back to the person.
+   */
+  private async anonymiseAnalytics(tx: PrismaTx, userId: string): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE analytics_events SET "userId" = NULL, "sessionId" = NULL
+      WHERE "userId" = ${userId}::uuid`;
+    await tx.$executeRaw`
+      UPDATE analytics_events
+      SET properties = properties - 'targetUserId' - 'profileUserId'
+      WHERE type IN ('follow_created', 'follow_removed', 'profile_opened')
+        AND (properties->>'targetUserId' = ${userId} OR properties->>'profileUserId' = ${userId})`;
+  }
 
   private async collectStorageArtifacts(
     tx: PrismaTx,

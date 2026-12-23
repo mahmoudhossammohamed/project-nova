@@ -15,6 +15,13 @@ import type { RankedVideo, RankingRequest, RankingStrategy } from './ranking-str
 
 const DAY_MS = 86_400_000;
 const TOP_AFFINITY_CATEGORIES = 3;
+/** Bound on the negative-feedback memory read per ranking (index: video_feedback(userId, createdAt)). */
+const MAX_FEEDBACK_ROWS = 500;
+interface NegativeFeedback {
+  videoIds: ReadonlySet<string>;
+  authorIds: ReadonlySet<string>;
+}
+const NO_FEEDBACK: NegativeFeedback = { videoIds: new Set(), authorIds: new Set() };
 const candidateSelect = {
   id: true,
   authorId: true,
@@ -47,9 +54,13 @@ export class BaselineRankingStrategy implements RankingStrategy {
   async rank(request: RankingRequest): Promise<RankedVideo[]> {
     const { viewerId, now } = request;
     const w = this.weights;
-    const [followedAuthorIds, affinity] = viewerId
-      ? await Promise.all([this.followedAuthors(viewerId), this.affinityOf(viewerId, now)])
-      : [new Set<string>(), new Map<string, number>()];
+    const [followedAuthorIds, affinity, feedback] = viewerId
+      ? await Promise.all([
+          this.followedAuthors(viewerId),
+          this.affinityOf(viewerId, now),
+          this.negativeFeedback(viewerId),
+        ])
+      : [new Set<string>(), new Map<string, number>(), NO_FEEDBACK];
 
     const candidates = await this.candidates(viewerId, now, followedAuthorIds, affinity);
     if (candidates.length === 0) return [];
@@ -59,8 +70,29 @@ export class BaselineRankingStrategy implements RankingStrategy {
       this.watchStats(ids, now),
     ]);
 
-    const signals: RankingSignals = { followedAuthorIds, affinity, watch, seenIds };
+    const signals: RankingSignals = {
+      followedAuthorIds,
+      affinity,
+      watch,
+      seenIds,
+      notInterestedIds: feedback.videoIds,
+      notInterestedAuthorIds: feedback.authorIds,
+    };
     return diversify(scoreCandidates(candidates, signals, w, now), w, request.size);
+  }
+
+  /** Most recent "Not interested" marks (bounded): hidden videos + demoted creators. */
+  private async negativeFeedback(viewerId: string): Promise<NegativeFeedback> {
+    const rows = await this.prisma.videoFeedback.findMany({
+      where: { userId: viewerId },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_FEEDBACK_ROWS,
+      select: { videoId: true, video: { select: { authorId: true } } },
+    });
+    return {
+      videoIds: new Set(rows.map((row) => row.videoId)),
+      authorIds: new Set(rows.map((row) => row.video.authorId)),
+    };
   }
 
   private async followedAuthors(viewerId: string): Promise<Set<string>> {

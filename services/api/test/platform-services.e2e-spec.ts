@@ -187,6 +187,8 @@ describe('Throttling presets (e2e)', () => {
         THROTTLE_AUTH_TTL_SECONDS: '60',
         THROTTLE_SENSITIVE_LIMIT: '2',
         THROTTLE_SENSITIVE_TTL_SECONDS: '60',
+        THROTTLE_EVENTS_LIMIT: '2',
+        THROTTLE_EVENTS_TTL_SECONDS: '60',
       },
     });
   });
@@ -220,6 +222,24 @@ describe('Throttling presets (e2e)', () => {
     await forgot('203.0.113.20').expect(202);
     await forgot('203.0.113.20').expect(429);
     await forgot('203.0.113.21').expect(202);
+  });
+
+  it('limits public event ingestion per user, else per IP, with its own preset', async () => {
+    const send = (ip: string, token?: string) => {
+      const req = ctx.http.post('/api/v1/events').set('x-forwarded-for', ip);
+      return (token ? auth(req, token) : req).send({ platform: 'web', events: [{}] });
+    };
+    await send('203.0.113.30').expect(202);
+    await send('203.0.113.30').expect(202);
+    const limited = await send('203.0.113.30').expect(429);
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    await send('203.0.113.31').expect(202);
+
+    // A signed-in user has one bucket wherever they connect from.
+    const viewer = await createLoggedInUser(ctx);
+    await send('203.0.113.30', viewer.accessToken).expect(202);
+    await send('203.0.113.32', viewer.accessToken).expect(202);
+    await send('203.0.113.33', viewer.accessToken).expect(429);
   });
 
   it('limits sensitive routes per signed-in user, not per IP', async () => {

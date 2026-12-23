@@ -45,7 +45,8 @@ refresh(R1) again──► REUSE DETECTED: all tokens of family F revoked → 40
   so two concurrent refreshes with the same token cannot both succeed – the loser is treated as reuse.
 - **Reuse** (an already-rotated token is presented) revokes the **whole family** and writes an
   `auth.refresh_token_reuse` audit entry. The session's still-valid access tokens are cut off immediately
-  through the Redis marker `auth:sess-revoked:<sid>` (TTL = access TTL + 60 s).
+  through the Redis marker `auth:sess-revoked:<sid>` (TTL = access TTL + 60 s). While Redis is down, and for one
+  marker lifetime after it returns, the session's refresh-token family is checked in PostgreSQL instead.
 - There is **no grace window** for a client that lost the response of a successful refresh: it must log in
   again. (A grace window would weaken theft detection; mobile clients should serialise refreshes.)
 - Each refresh stores `deviceName`, `ipAddress`, `userAgent` and updates `lastUsedAt`.
@@ -65,7 +66,8 @@ refresh(R1) again──► REUSE DETECTED: all tokens of family F revoked → 40
   Failed attempts are counted per `identifier+IP` (`LOGIN_MAX_FAILED_ATTEMPTS`, default 5 per
   `LOGIN_FAILURE_WINDOW_SECONDS`, default 15 min) and per account across all IPs (4× the limit); a lockout
   answers `429 RATE_LIMITED` + `Retry-After`. The route is additionally covered by the per-IP `auth` throttle.
-  Successful login resets the counters.
+  Successful login resets the counters. Without Redis (down, or full and refusing writes) sign-in, MFA and
+  e-mail-code checks answer `503`.
 - **PENDING_DELETION accounts** that log in **cancel the deletion** (status back to ACTIVE, an
   `account-deletion-cancelled` mail is sent, audit `account.deletion_cancelled`).
 - **Email verification** – `POST /auth/verify-email {token}`; `POST /auth/resend-verification` invalidates the

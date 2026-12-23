@@ -116,12 +116,27 @@ export class VideosService {
     return this.assets.refreshTarget(userId, videoId);
   }
 
-  /** Verifies the uploaded object and enqueues processing. Idempotent; a `FAILED` video can be retried. */
+  /**
+   * Verifies the uploaded object and enqueues processing. Idempotent; a `FAILED` video can be
+   * retried, a `REJECTED` one cannot (the file itself is unacceptable → `409`).
+   * State machine: PENDING_UPLOAD → UPLOADED (object verified) → QUEUED (job accepted by the
+   * queue) → PROCESSING (first worker progress) → READY | FAILED | REJECTED.
+   */
   async completeUpload(userId: string, videoId: string, locale: Locale): Promise<VideoViewDto> {
     const video = await this.findOwned(userId, videoId);
     const status = video.processingStatus;
-    if (status === ProcessingStatus.PROCESSING || status === ProcessingStatus.READY) {
+    if (
+      status === ProcessingStatus.QUEUED ||
+      status === ProcessingStatus.PROCESSING ||
+      status === ProcessingStatus.READY
+    ) {
       return this.viewOf(videoId, userId, locale);
+    }
+    if (status === ProcessingStatus.REJECTED) {
+      throw ApiException.conflict(
+        'This file cannot be processed; upload a different video',
+        ErrorCode.VIDEO_NOT_READY,
+      );
     }
 
     const asset = await this.assets.complete(userId, videoId);
@@ -161,10 +176,15 @@ export class VideosService {
       this.logger.error(`Could not enqueue video ${videoId}: ${String(err)}`);
       throw new ApiException(
         503,
-        'SERVICE_UNAVAILABLE',
+        ErrorCode.SERVICE_UNAVAILABLE,
         'Processing is temporarily unavailable, retry shortly',
       );
     }
+    // conditional: the worker may already have moved it to PROCESSING
+    await this.prisma.video.updateMany({
+      where: { id: videoId, processingStatus: ProcessingStatus.UPLOADED },
+      data: { processingStatus: ProcessingStatus.QUEUED, processingQueuedAt: new Date() },
+    });
     return this.viewOf(videoId, userId, locale);
   }
 
@@ -175,13 +195,18 @@ export class VideosService {
     const progress =
       status === ProcessingStatus.READY
         ? 100
-        : status === ProcessingStatus.PENDING_UPLOAD || status === ProcessingStatus.UPLOADED
+        : status === ProcessingStatus.PENDING_UPLOAD ||
+            status === ProcessingStatus.UPLOADED ||
+            status === ProcessingStatus.QUEUED
           ? 0
           : Math.min(99, Math.max(0, Math.round(stored)));
     return {
       processingStatus: status,
       progress,
-      error: status === ProcessingStatus.FAILED ? video.processingError : null,
+      error:
+        status === ProcessingStatus.FAILED || status === ProcessingStatus.REJECTED
+          ? video.processingError
+          : null,
     };
   }
 
@@ -244,7 +269,10 @@ export class VideosService {
   async publish(userId: string, videoId: string, locale: Locale): Promise<VideoViewDto> {
     const video = await this.findOwned(userId, videoId);
     if (video.publishedAt) return this.viewOf(videoId, userId, locale);
-    if (video.processingStatus === ProcessingStatus.FAILED) {
+    if (
+      video.processingStatus === ProcessingStatus.FAILED ||
+      video.processingStatus === ProcessingStatus.REJECTED
+    ) {
       throw ApiException.conflict(
         'Processing failed; upload the video again',
         ErrorCode.VIDEO_NOT_READY,

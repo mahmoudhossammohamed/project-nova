@@ -202,6 +202,30 @@ class FeedNotifier extends Notifier<PagedState<VideoView>>
     id,
     (v) => v.copyWith(stats: v.stats.copyWith(shares: shares)),
   );
+
+  /// "Not interested": removes video [id] from this list right away and
+  /// tells the API, which hides it from the ranked feed and demotes its
+  /// creator. On failure the video is put back where it was.
+  Future<AppFailure?> notInterested(String id) async {
+    final index = state.items.indexWhere((v) => v.id == id);
+    if (index < 0 || !_pending.add('hide:$id')) return null;
+    final video = state.items[index];
+    removeWhere((v) => v.id == id);
+    try {
+      await _repo.setNotInterested(id, notInterested: true);
+      return null;
+    } on AppFailure catch (failure) {
+      if (!ref.mounted) return failure;
+      if (_find(id) == null) {
+        final items = [...state.items];
+        items.insert(index.clamp(0, items.length), video);
+        state = state.copyWith(items: items);
+      }
+      return failure;
+    } finally {
+      _pending.remove('hide:$id');
+    }
+  }
 }
 
 /// The three Home feeds are kept alive so switching tabs keeps position and

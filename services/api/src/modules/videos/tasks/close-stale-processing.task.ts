@@ -9,7 +9,7 @@ import { RedisService } from '../../../common/redis';
 import { PrismaService } from '../../../database';
 import { ProcessingStatus } from '../../../generated/prisma/client';
 
-/** A video stuck in UPLOADED/PROCESSING this long is marked FAILED so the owner can retry. */
+/** A video stuck in UPLOADED/QUEUED/PROCESSING this long is marked FAILED so the owner can retry. */
 export const STALE_PROCESSING_MS = 60 * 60 * 1000;
 export const STALE_ERROR = 'Processing timed out';
 
@@ -43,12 +43,15 @@ export class CloseStaleProcessingTask implements MaintenanceTaskHandler {
     const result = await this.prisma.video.updateMany({
       where: {
         deletedAt: null,
-        processingStatus: { in: [ProcessingStatus.UPLOADED, ProcessingStatus.PROCESSING] },
+        processingStatus: {
+          in: [ProcessingStatus.UPLOADED, ProcessingStatus.QUEUED, ProcessingStatus.PROCESSING],
+        },
         updatedAt: { lt: cutoff },
       },
       data: {
         processingStatus: ProcessingStatus.FAILED,
         processingError: STALE_ERROR,
+        processingCompletedAt: now,
         publishRequested: false,
       },
     });

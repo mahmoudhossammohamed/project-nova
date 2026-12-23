@@ -134,6 +134,8 @@ API and worker use one row (the worker additionally requires `REDIS_URL`).
 | `THROTTLE_SENSITIVE_LIMIT` | no | `10` | API | no | Requests per window for sensitive actions |
 | `THROTTLE_REPORT_TTL_SECONDS` | no | `3600` | API | no | Window for user reports |
 | `THROTTLE_REPORT_LIMIT` | no | `30` | API | no | Reports per window and user |
+| `THROTTLE_EVENTS_TTL_SECONDS` | no | `60` | API | no | Window for `POST /events` |
+| `THROTTLE_EVENTS_LIMIT` | no | `60` | API | no | `POST /events` requests per window and user (per IP when anonymous) |
 | `NOTIFY_FOLLOWERS_ON_PUBLISH` | no | `true` | API | no | Notify followers when a video becomes public |
 | `MAINTENANCE_ENABLED` | no | `true` | API | no | Run the repeatable maintenance jobs (purge, cleanup). Keep exactly one effective scheduler per deployment |
 | `MAIL_QUEUE_ENABLED` | no | `true` | API | no | Send mail through the BullMQ `mail` queue |

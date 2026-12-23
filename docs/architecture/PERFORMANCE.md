@@ -3,6 +3,9 @@
 Measured on a 2-vCPU / 7 GB dev machine (shared with other processes), PostgreSQL 16 and Redis local, API running `node dist/main.js`
 in development mode. Numbers are indicative; the machine was noisy, so differences under ~30 % are not significant.
 
+> Sequential, per-endpoint measurements and query plans. For concurrent load (mixed, hot-video, spike), the CPU
+> profile and Redis-outage failure injection, see [BENCHMARKS.md](BENCHMARKS.md).
+
 ## Reproducing
 
 ```bash

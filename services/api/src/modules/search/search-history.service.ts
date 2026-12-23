@@ -9,6 +9,7 @@ import type {
   SearchTrendingDto,
 } from './dto/search.dto';
 import { escapeLike, SearchService } from './search.service';
+import { EventsService } from '../events/events.service';
 
 export const HISTORY_MAX_PER_USER = 50;
 /** Trending/suggestion window and retention of raw `SearchEvent`s. */
@@ -26,11 +27,18 @@ export class SearchHistoryService {
     private readonly visibility: VisibilityService,
     private readonly users: UserPresenter,
     private readonly search: SearchService,
+    private readonly events: EventsService,
   ) {}
 
   /** Upserts the history row (bumping it to the top), adds a trending event and trims old history. */
   async record(userId: string, query: string): Promise<void> {
     if (query.length < MIN_RECORD_LENGTH) return;
+    // Analytics only gets the length: the query text stays in the privacy-scoped search tables.
+    this.events.emitServer({
+      type: 'search_performed',
+      userId,
+      properties: { queryLength: query.length },
+    });
     await this.prisma.$transaction([
       this.prisma.searchHistory.upsert({
         where: { userId_query: { userId, query } },
