@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -51,6 +52,17 @@ export class ProcessingResultDto {
   @ApiProperty({ enum: ['READY', 'FAILED'] }) @IsIn(['READY', 'FAILED']) status!:
     'READY' | 'FAILED';
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) error?: string;
+  @ApiPropertyOptional({
+    description: 'With FAILED: the input is unacceptable (retrying cannot help) → REJECTED',
+  })
+  @IsOptional()
+  @IsBoolean()
+  rejected?: boolean;
+  @ApiPropertyOptional({ example: 'UNSUPPORTED_CODEC' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  failureReason?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) durationMs?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) width?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) height?: number;

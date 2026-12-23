@@ -11,9 +11,45 @@ export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   readonly client: Redis;
   private readonly extra = new Set<Redis>();
+  private connected = true;
+  private closing = false;
+  private restoredAt = 0;
 
   constructor(private readonly config: AppConfigService) {
     this.client = this.createConnection();
+    this.client.on('ready', () => {
+      if (!this.connected) {
+        this.logger.log('Redis connection restored');
+        this.restoredAt = Date.now();
+      }
+      this.connected = true;
+    });
+    const lost = () => {
+      if (this.connected && !this.closing) {
+        this.logger.warn('Redis connection lost: degrading to fallbacks');
+      }
+      this.connected = false;
+    };
+    this.client.on('close', lost);
+    this.client.on('end', lost);
+  }
+
+  /**
+   * `false` while the primary connection is down. Fail-open callers (cache, throttling, activity…) check
+   * it to skip Redis immediately instead of waiting for ioredis' per-command retries (~1 s each), which
+   * would otherwise add that latency to every request during an outage. Optimistically `true` until the
+   * first connection attempt fails, so commands issued during boot are queued as usual.
+   */
+  get available(): boolean {
+    return this.connected;
+  }
+
+  /**
+   * `true` when connected and no outage ended within the last `ms`. Writes attempted during an outage are
+   * lost, so a missing key younger than that proves nothing.
+   */
+  connectedFor(ms: number): boolean {
+    return this.connected && Date.now() - this.restoredAt >= ms;
   }
 
   /** Creates an additional connection to the same Redis (pub/sub, blocking commands…). It is closed on shutdown. */
@@ -52,6 +88,7 @@ export class RedisService implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.closing = true;
     await Promise.allSettled([this.client, ...this.extra].map((c) => c.quit()));
   }
 }

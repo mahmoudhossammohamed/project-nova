@@ -77,7 +77,8 @@ class _DraftTile extends StatelessWidget {
   String _status(AppLocalizations l10n) =>
       switch (ProcessingStatus.parse(video.processingStatus)) {
         ProcessingStatus.ready => l10n.draftStatusReady,
-        ProcessingStatus.failed => l10n.draftStatusFailed,
+        ProcessingStatus.failed ||
+        ProcessingStatus.rejected => l10n.draftStatusFailed,
         ProcessingStatus.pendingUpload => l10n.draftStatusPendingUpload,
         _ => l10n.draftStatusProcessing,
       };

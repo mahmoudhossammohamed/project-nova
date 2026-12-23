@@ -5,6 +5,7 @@ import { isPublicStatus } from '../../common/auth/account-status';
 import { FeaturePortsService } from '../../common/ports';
 import { PrismaService } from '../../database';
 import { FollowRequestStatus, UserStatus } from '../../generated/prisma/client';
+import { EventsService } from '../events/events.service';
 import type { FollowStatusDto } from './dto/social.dto';
 import { adjustFollowCounters, lockUserPair } from './social.internal';
 
@@ -25,6 +26,7 @@ export class FollowService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ports: FeaturePortsService,
+    private readonly events: EventsService,
   ) {}
 
   /** Idempotent. Private targets get a pending `FollowRequest` instead of a `Follow`. */
@@ -100,6 +102,13 @@ export class FollowService {
       return { status: 'REQUESTED', created: inserted.count + renewed > 0, requestId: request.id };
     });
 
+    if (outcome.created && outcome.status === 'FOLLOWING') {
+      this.events.emitServer({
+        type: 'follow_created',
+        userId: actorId,
+        properties: { targetUserId: targetId },
+      });
+    }
     if (outcome.created) {
       await this.ports.notify(
         outcome.status === 'FOLLOWING'
@@ -126,7 +135,7 @@ export class FollowService {
   /** Unfollows or cancels a pending request. Idempotent. */
   async unfollow(actorId: string, targetId: string): Promise<void> {
     if (actorId === targetId) return;
-    await this.prisma.$transaction(async (tx) => {
+    const unfollowed = await this.prisma.$transaction(async (tx) => {
       await lockUserPair(tx, actorId, targetId);
       const removed = await tx.follow.deleteMany({
         where: { followerId: actorId, followingId: targetId },
@@ -136,7 +145,15 @@ export class FollowService {
         where: { requesterId: actorId, targetId, status: FollowRequestStatus.PENDING },
         data: { status: FollowRequestStatus.CANCELED, respondedAt: new Date() },
       });
+      return removed.count === 1;
     });
+    if (unfollowed) {
+      this.events.emitServer({
+        type: 'follow_removed',
+        userId: actorId,
+        properties: { targetUserId: targetId },
+      });
+    }
   }
 
   /** The signed-in user removes `followerId` from their followers. Idempotent. */

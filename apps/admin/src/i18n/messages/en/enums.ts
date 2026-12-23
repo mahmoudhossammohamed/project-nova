@@ -20,9 +20,11 @@ export const enums = {
   processing: {
     PENDING_UPLOAD: 'Awaiting upload',
     UPLOADED: 'Uploaded',
+    QUEUED: 'Queued',
     PROCESSING: 'Processing',
     READY: 'Ready',
     FAILED: 'Failed',
+    REJECTED: 'Rejected',
   },
   moderationStatus: { ACTIVE: 'Active', PENDING_REVIEW: 'Pending review', REMOVED: 'Removed' },
   targetType: {

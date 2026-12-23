@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ErrorCode } from '@nova/shared-contracts';
 import { createHash, randomBytes } from 'node:crypto';
 import { AppConfigService } from '../../../config';
@@ -14,7 +14,7 @@ import {
 } from '../../../common/crypto';
 import { ApiException } from '../../../common/errors';
 import { MailService } from '../../../common/mail';
-import { RedisService } from '../../../common/redis';
+import { RedisService, execAll, failClosed, readAttemptCounters } from '../../../common/redis';
 import { SecurityEventsService } from '../../../common/security';
 import { PasswordService } from '../password.service';
 import { SessionService } from '../session.service';
@@ -52,6 +52,8 @@ export function hashRecoveryCode(code: string): string {
  */
 @Injectable()
 export class MfaService {
+  private readonly logger = new Logger(MfaService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
@@ -283,9 +285,9 @@ export class MfaService {
   }
 
   private async assertNotLocked(userId: string): Promise<void> {
-    const attempts = Number((await this.redis.client.get(failKey(userId))) ?? 0);
+    const [attempts] = await readAttemptCounters(this.redis, failKey(userId));
     if (attempts < this.config.auth.loginMaxFailedAttempts) return;
-    const ttl = await this.redis.client.ttl(failKey(userId));
+    const ttl = await failClosed(this.redis, () => this.redis.client.ttl(failKey(userId)));
     throw ApiException.tooManyRequests(
       ttl > 0 ? ttl : this.config.auth.loginFailureWindowSeconds,
       'Too many failed verification attempts, please try again later',
@@ -294,18 +296,27 @@ export class MfaService {
 
   private async recordFailure(userId: string, meta: RequestMetadata): Promise<void> {
     const key = failKey(userId);
-    const pipeline = this.redis.client.pipeline();
-    pipeline.incr(key);
-    pipeline.expire(key, this.config.auth.loginFailureWindowSeconds, 'NX');
-    const results = await pipeline.exec();
+    const [count] = await failClosed(this.redis, () =>
+      execAll(
+        this.redis.client
+          .pipeline()
+          .incr(key)
+          .expire(key, this.config.auth.loginFailureWindowSeconds, 'NX'),
+      ),
+    );
     await this.security.record('MFA_FAILED', { actorId: userId, meta });
-    if (Number(results?.[0]?.[1]) === this.config.auth.loginMaxFailedAttempts) {
+    if (Number(count) === this.config.auth.loginMaxFailedAttempts) {
       await this.security.record('MFA_LOCKED_OUT', { actorId: userId, meta });
     }
   }
 
+  /** Best effort after a success: a counter left behind only makes the limit stricter. */
   private async clearFailures(userId: string): Promise<void> {
-    await this.redis.client.del(failKey(userId));
+    try {
+      await this.redis.client.del(failKey(userId));
+    } catch (err) {
+      this.logger.warn(`MFA failure counter not cleared: ${(err as Error).message}`);
+    }
   }
 
   private async afterFactorChange(

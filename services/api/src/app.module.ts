@@ -20,6 +20,7 @@ import { QueuesModule } from './common/queues';
 import { RealtimeModule } from './common/realtime';
 import { RedisModule } from './common/redis';
 import { FeatureFlagGuard, SettingsModule } from './common/settings';
+import { TelemetryModule } from './common/telemetry';
 import { AppThrottlerGuard, ThrottlingModule } from './common/throttling';
 import { ConfigModule } from './config';
 import { DatabaseModule } from './database';
@@ -30,6 +31,7 @@ import { UsersModule } from './modules/users/users.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { CommentsModule } from './modules/comments/comments.module';
 import { DiscoverModule } from './modules/discover/discover.module';
+import { EventsModule } from './modules/events/events.module';
 import { FeedModule } from './modules/feed/feed.module';
 import { InternalModule } from './modules/internal/internal.module';
 import { MediaModule } from './modules/media/media.module';
@@ -49,6 +51,7 @@ import { VideosModule } from './modules/videos/videos.module';
     // infrastructure (all global)
     ConfigModule,
     LoggingModule,
+    TelemetryModule,
     DatabaseModule,
     RedisModule,
     QueuesModule,
@@ -86,6 +89,7 @@ import { VideosModule } from './modules/videos/videos.module';
     ModerationModule,
     AdminModule,
     AnalyticsModule,
+    EventsModule,
     MediaModule,
     CategoriesModule,
     DiscoverModule,

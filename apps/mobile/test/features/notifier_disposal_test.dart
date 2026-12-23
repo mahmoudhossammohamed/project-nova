@@ -13,6 +13,8 @@ import 'package:nova_app/features/projects/presentation/projects_providers.dart'
 import 'package:nova_app/features/search/presentation/search_providers.dart';
 import 'package:nova_app/features/settings/presentation/settings_providers.dart';
 import 'package:nova_app/features/video_create/presentation/controllers/create_controller.dart';
+import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
+import 'package:nova_app/shared/video/feed_source.dart';
 
 import '../support/fake_http_adapter.dart';
 import '../support/fixtures.dart';
@@ -155,6 +157,22 @@ void main() {
     final pending = container.read(draftsProvider.notifier).delete('v1');
     await closeScreen(sub);
     expect(container.read(draftsProvider.exists), isFalse);
+    response.complete(FakeResponse.offline());
+    expect(await pending, isA<OfflineFailure>());
+  });
+
+  test('not interested returns the failure after disposal', () async {
+    h.http.onJson('GET', '/videos/v1', 200, {
+      'id': 'v1',
+      'author': {'id': 'u1', 'username': 'ada', 'displayName': 'Ada'},
+    });
+    hold('POST', '/videos/v1/not-interested');
+    final provider = feedProvider(const SingleVideoSource('v1'));
+    final sub = container.listen(provider, (_, _) {});
+    await eventually(() => container.read(provider).hasLoaded);
+    final pending = container.read(provider.notifier).notInterested('v1');
+    await closeScreen(sub);
+    expect(container.read(provider.exists), isFalse);
     response.complete(FakeResponse.offline());
     expect(await pending, isA<OfflineFailure>());
   });

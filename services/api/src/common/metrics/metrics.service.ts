@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom-client';
 import { QueuesService, ALL_QUEUE_NAMES } from '../queues';
 import { RealtimeService } from '../realtime';
+import { TelemetryService } from '../telemetry';
 
 const QUEUE_STATES = ['waiting', 'active', 'delayed', 'failed'] as const;
 
@@ -20,6 +21,7 @@ export class MetricsService implements OnModuleDestroy {
   constructor(
     private readonly queues: QueuesService,
     private readonly realtime: RealtimeService,
+    private readonly telemetry: TelemetryService,
   ) {
     collectDefaultMetrics({ register: this.registry, prefix: 'nova_' });
 
@@ -88,7 +90,7 @@ export class MetricsService implements OnModuleDestroy {
   }
 
   render(): Promise<string> {
-    return this.registry.metrics();
+    return Registry.merge([this.registry, this.telemetry.registry]).metrics();
   }
 
   onModuleDestroy(): void {

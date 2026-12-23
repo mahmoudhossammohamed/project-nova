@@ -343,7 +343,7 @@ export class AdminAnalyticsService {
    */
   async processing() {
     return this.cached('processing', async () => {
-      const [byStatus, avg, failures24, recent] = await Promise.all([
+      const [byStatus, avg, failures24, recent, stages] = await Promise.all([
         this.prisma.$queryRaw<Array<{ status: string; count: bigint }>>`
           SELECT "processingStatus"::text AS status, count(*)::bigint AS count FROM videos
            WHERE "deletedAt" IS NULL GROUP BY 1 ORDER BY 1`,
@@ -366,13 +366,49 @@ export class AdminAnalyticsService {
             updatedAt: true,
           },
         }),
+        // Stage durations of jobs finished in the last 30 days; NULL timestamps (pre-migration rows) are skipped.
+        this.prisma.$queryRaw<
+          Array<{
+            finished: bigint;
+            rejected: bigint;
+            failed: bigint;
+            queue_p50: number | null;
+            queue_p95: number | null;
+            proc_p50: number | null;
+            proc_p95: number | null;
+          }>
+        >`
+          SELECT count(*)::bigint AS finished,
+                 count(*) FILTER (WHERE "processingStatus" = 'REJECTED')::bigint AS rejected,
+                 count(*) FILTER (WHERE "processingStatus" = 'FAILED')::bigint AS failed,
+                 percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM ("processingStartedAt" - "processingQueuedAt")))
+                   FILTER (WHERE "processingStartedAt" IS NOT NULL AND "processingQueuedAt" IS NOT NULL) AS queue_p50,
+                 percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM ("processingStartedAt" - "processingQueuedAt")))
+                   FILTER (WHERE "processingStartedAt" IS NOT NULL AND "processingQueuedAt" IS NOT NULL) AS queue_p95,
+                 percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM ("processingCompletedAt" - "processingStartedAt")))
+                   FILTER (WHERE "processingStatus" = 'READY' AND "processingStartedAt" IS NOT NULL) AS proc_p50,
+                 percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM ("processingCompletedAt" - "processingStartedAt")))
+                   FILTER (WHERE "processingStatus" = 'READY' AND "processingStartedAt" IS NOT NULL) AS proc_p95
+            FROM videos
+           WHERE "processingCompletedAt" >= now() - interval '30 days'`,
       ]);
       const minis = await this.users.byIds(recent.map((v) => v.authorId));
+      const s = stages[0];
+      const finished = num(s?.finished);
+      const seconds = (v: number | null | undefined) =>
+        v === null || v === undefined ? null : Number(Number(v).toFixed(1));
       return {
         byStatus: byStatus.map((r) => ({ status: r.status, count: num(r.count) })),
         averageDurationSeconds:
           avg[0]?.avg === null || avg[0] === undefined ? null : Number(avg[0].avg.toFixed(1)),
         failuresLast24h: num(failures24[0]?.n),
+        last30Days: {
+          finished,
+          failureRate: finished ? Number((num(s?.failed) / finished).toFixed(4)) : null,
+          rejectionRate: finished ? Number((num(s?.rejected) / finished).toFixed(4)) : null,
+          queueWaitSeconds: { p50: seconds(s?.queue_p50), p95: seconds(s?.queue_p95) },
+          processingSeconds: { p50: seconds(s?.proc_p50), p95: seconds(s?.proc_p95) },
+        },
         recentFailures: recent.map((v) => ({
           videoId: v.id,
           caption: v.caption,
@@ -380,6 +416,123 @@ export class AdminAnalyticsService {
           error: v.processingError,
           failedAt: v.updatedAt.toISOString(),
         })),
+      };
+    });
+  }
+
+  // ───────────────────────────── playback quality (analytics_events) ─────────────────────────────
+
+  /**
+   * Client playback quality over an inclusive UTC day range, computed from the raw `analytics_events`
+   * store (90-day retention). Definitions follow docs/architecture/EVENTS.md §5. Rates are `null`
+   * when their denominator is zero, never a misleading 0.
+   */
+  async playback(query: DateRangeQueryDto) {
+    const { from, to } = this.range(query);
+    return this.cached(`playback:${from}:${to}`, async () => {
+      const start = new Date(`${from}T00:00:00.000Z`);
+      const end = new Date(Date.parse(`${to}T00:00:00.000Z`) + DAY_MS);
+      type Row = {
+        impressed_pairs: bigint;
+        started_pairs: bigint;
+        starts: bigint;
+        completions: bigint;
+        quick_skips: bigint;
+        errors: bigint;
+        fatal_errors: bigint;
+        startup_p50: number | null;
+        startup_p95: number | null;
+      };
+      // One pass over the (type, occurredAt) index; grouped by day and by platform with GROUPING SETS.
+      // `p` holds one row per impressed (day, session, video) pair, flagged when that pair also started.
+      const rows = await this.prisma.$queryRaw<
+        Array<Row & { day: string | null; platform: string | null }>
+      >`
+        WITH e AS (
+          SELECT type, platform, "sessionId", "videoId", properties,
+                 to_char("occurredAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+                 CASE WHEN jsonb_typeof(properties->'startupMs') = 'number'
+                      THEN (properties->>'startupMs')::float8 END AS startup_ms,
+                 CASE WHEN jsonb_typeof(properties->'watchedMs') = 'number'
+                      THEN (properties->>'watchedMs')::float8 END AS watched_ms
+            FROM analytics_events
+           WHERE type IN ('video_impression', 'video_view_start', 'video_completed', 'video_skipped', 'playback_error')
+             AND "occurredAt" >= ${start} AND "occurredAt" < ${end}
+        ),
+        p AS (
+          SELECT day, platform, bool_or(type = 'video_view_start') AS started
+            FROM e
+           WHERE type IN ('video_impression', 'video_view_start')
+             AND "sessionId" IS NOT NULL AND "videoId" IS NOT NULL
+           GROUP BY day, platform, "sessionId", "videoId"
+          HAVING bool_or(type = 'video_impression')
+        ),
+        u AS (
+          SELECT day, platform, type, properties, startup_ms, watched_ms, NULL::boolean AS started FROM e
+          UNION ALL
+          SELECT day, platform, 'pair', '{}'::jsonb, NULL, NULL, started FROM p
+        )
+        SELECT day, platform,
+               count(*) FILTER (WHERE type = 'pair')::bigint AS impressed_pairs,
+               count(*) FILTER (WHERE type = 'pair' AND started)::bigint AS started_pairs,
+               count(*) FILTER (WHERE type = 'video_view_start')::bigint AS starts,
+               count(*) FILTER (WHERE type = 'video_completed')::bigint AS completions,
+               count(*) FILTER (WHERE type = 'video_skipped' AND watched_ms < 3000)::bigint AS quick_skips,
+               count(*) FILTER (WHERE type = 'playback_error')::bigint AS errors,
+               count(*) FILTER (WHERE type = 'playback_error' AND properties->>'fatal' = 'true')::bigint AS fatal_errors,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY startup_ms)
+                 FILTER (WHERE type = 'video_view_start' AND startup_ms IS NOT NULL) AS startup_p50,
+               percentile_cont(0.95) WITHIN GROUP (ORDER BY startup_ms)
+                 FILTER (WHERE type = 'video_view_start' AND startup_ms IS NOT NULL) AS startup_p95
+          FROM u
+         GROUP BY GROUPING SETS ((), (day), (platform))
+         ORDER BY day NULLS FIRST, platform NULLS FIRST`;
+
+      const ratio = (n: bigint, d: bigint) =>
+        num(d) > 0 ? Number((num(n) / num(d)).toFixed(4)) : null;
+      const ms = (v: number | null) => (v === null ? null : Math.round(Number(v)));
+      const shape = (r: Row) => {
+        const starts = num(r.starts);
+        const fatal = num(r.fatal_errors);
+        return {
+          impressions: num(r.impressed_pairs),
+          viewStarts: starts,
+          startRate: ratio(r.started_pairs, r.impressed_pairs),
+          completionRate: ratio(r.completions, r.starts),
+          skipRate: ratio(r.quick_skips, r.starts),
+          playbackErrors: num(r.errors),
+          playbackFailureRate:
+            starts + fatal > 0 ? Number((fatal / (starts + fatal)).toFixed(4)) : null,
+          startupMs: { p50: ms(r.startup_p50), p95: ms(r.startup_p95) },
+        };
+      };
+      const empty: Row = {
+        impressed_pairs: 0n,
+        started_pairs: 0n,
+        starts: 0n,
+        completions: 0n,
+        quick_skips: 0n,
+        errors: 0n,
+        fatal_errors: 0n,
+        startup_p50: null,
+        startup_p95: null,
+      };
+      const total = rows.find((r) => r.day === null && r.platform === null) ?? empty;
+      const byDay = new Map(
+        rows.filter((r) => r.day !== null).map((r) => [r.day as string, r] as const),
+      );
+      const days: string[] = [];
+      for (let t = start.getTime(); t < end.getTime(); t += DAY_MS) {
+        days.push(new Date(t).toISOString().slice(0, 10));
+      }
+      return {
+        from,
+        to,
+        totals: shape(total),
+        byPlatform: rows
+          .filter((r) => r.platform !== null && r.day === null)
+          .map((r) => ({ platform: r.platform as string, ...shape(r) })),
+        series: days.map((day) => ({ day, ...shape(byDay.get(day) ?? empty) })),
       };
     });
   }

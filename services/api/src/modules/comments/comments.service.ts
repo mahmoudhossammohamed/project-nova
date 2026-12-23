@@ -17,6 +17,7 @@ import {
   type CreateCommentDto,
 } from './dto/comment.dto';
 import { extractMentions } from './mentions';
+import { EventsService } from '../events/events.service';
 
 const commentSelect = (viewerId: string | null) =>
   ({
@@ -71,6 +72,7 @@ export class CommentsService {
     private readonly presenter: UserPresenter,
     private readonly ports: FeaturePortsService,
     private readonly audit: AuditService,
+    private readonly events: EventsService,
   ) {}
 
   // ────────────────────────────── reads ──────────────────────────────
@@ -211,6 +213,12 @@ export class CommentsService {
         await tx.comment.update({ where: { id: topId }, data: { repliesCount: { increment: 1 } } });
       }
       return created;
+    });
+    this.events.emitServer({
+      type: 'comment_created',
+      userId: user.id,
+      videoId,
+      properties: { isReply: topId !== null },
     });
 
     await this.notifyCreated({

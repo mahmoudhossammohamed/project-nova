@@ -38,7 +38,7 @@ describe('admin: video reprocess and activity tracking', () => {
     expect(ctx.jobs).toHaveLength(1);
     expect(ctx.jobs[0].data).toMatchObject({ videoId: video.id, sourceKey: video.sourceKey });
     const after = await ctx.prisma.video.findUniqueOrThrow({ where: { id: video.id } });
-    expect([after.processingStatus, after.processingError]).toEqual(['UPLOADED', null]);
+    expect([after.processingStatus, after.processingError]).toEqual(['QUEUED', null]);
     expect(await ctx.prisma.auditLog.count({ where: { action: 'admin.video.reprocess' } })).toBe(2); // attempts are audited, including the one the queue rejected
   });
 

@@ -95,7 +95,7 @@ describe('Videos (e2e)', () => {
       let status = await auth(ctx.http.get(`${API}/videos/${id}/status`), owner.accessToken).expect(
         200,
       );
-      expect(status.body.processingStatus).toBe('UPLOADED');
+      expect(status.body.processingStatus).toBe('QUEUED');
 
       await internal(`videos/${id}/processing-progress`, {
         progress: 40,

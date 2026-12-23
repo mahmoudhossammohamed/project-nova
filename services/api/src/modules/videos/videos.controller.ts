@@ -29,6 +29,7 @@ import {
   CreateVideoDto,
   CreateVideoResponseDto,
   LikeStateDto,
+  NotInterestedStateDto,
   SaveStateDto,
   ShareResultDto,
   ShareVideoDto,
@@ -245,6 +246,30 @@ export class VideosController {
     @Param() { id }: VideoIdParamDto,
   ): Promise<SaveStateDto> {
     return this.interactions.unsave(userId, id);
+  }
+
+  @Post(':id/not-interested')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Hide from For You and down-rank similar content (idempotent)',
+  })
+  @ApiOkResponse({ type: NotInterestedStateDto })
+  @ApiErrorResponse(404, 'Not found or not visible')
+  notInterested(
+    @CurrentUser('id') userId: string,
+    @Param() { id }: VideoIdParamDto,
+  ): Promise<NotInterestedStateDto> {
+    return this.interactions.notInterested(userId, id);
+  }
+
+  @Delete(':id/not-interested')
+  @ApiOperation({ summary: 'Undo "not interested" (idempotent)' })
+  @ApiOkResponse({ type: NotInterestedStateDto })
+  undoNotInterested(
+    @CurrentUser('id') userId: string,
+    @Param() { id }: VideoIdParamDto,
+  ): Promise<NotInterestedStateDto> {
+    return this.interactions.undoNotInterested(userId, id);
   }
 
   @OptionalAuth()

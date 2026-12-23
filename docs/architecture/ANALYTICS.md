@@ -29,7 +29,9 @@ Dates are UTC; range endpoints take inclusive `from`/`to`.
 | `storage`    | `byPurpose` from uploaded `MediaAsset` rows, plus `processedVideoBytes`/`processedVideos` (READY, non-deleted `Video.sizeBytes`); `totalBytes` is the sum |
 | `processing` | videos per `processingStatus`, failures in the last 24 h, latest failures                                                                                 |
 
-**Limitation – processing duration.** `Video` has no processing start/finish timestamps, so `averageDurationSeconds`
-approximates `updatedAt − createdAt` for READY videos. Add dedicated worker timestamps for exact figures.
+**Processing duration.** `last30Days.queueWaitSeconds` (`processingQueuedAt → processingStartedAt`) and
+`processingSeconds` (`processingStartedAt → processingCompletedAt`) give exact p50/p95 stage times from the worker
+timestamps. Rows created before those columns existed have NULL timestamps and are skipped. The legacy
+`averageDurationSeconds` is still the `updatedAt − createdAt` approximation and is kept for compatibility.
 
 **Caching.** Heavy aggregates are cached in Redis for 60 s, so the dashboard may lag by up to a minute.

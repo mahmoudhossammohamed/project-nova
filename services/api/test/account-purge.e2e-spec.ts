@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { JOBS } from '@nova/shared-contracts';
 import { MaintenanceService } from '../src/common/maintenance';
 import { AccountPurgeService } from '../src/modules/users/account-purge.service';
@@ -521,6 +522,32 @@ describe('account purge (delete-expired-accounts)', () => {
     expect((await purger.purge(waiting.user.id)).outcome).toBe('skipped'); // not due and not forced
     expect((await purger.purge(waiting.user.id, { force: true })).outcome).toBe('deleted');
     expect(await ctx.prisma.auditLog.count({ where: { action: 'account.purged' } })).toBe(2);
+  });
+
+  it('anonymises behavioural analytics instead of keeping a link to the purged person', async () => {
+    const victim = await createUser(ctx, { username: 'gone' });
+    const other = await createUser(ctx, { username: 'stays' });
+    const base = { platform: 'server', occurredAt: new Date(), schemaVersion: 1 };
+    await ctx.prisma.analyticsEvent.createMany({
+      data: [
+        { ...base, id: randomUUID(), type: 'like_created', userId: victim.user.id, sessionId: 's' },
+        {
+          ...base,
+          id: randomUUID(),
+          type: 'follow_created',
+          userId: other.user.id,
+          properties: { targetUserId: victim.user.id },
+        },
+        { ...base, id: randomUUID(), type: 'like_created', userId: other.user.id },
+      ],
+    });
+
+    expect((await purger.purge(victim.user.id, { force: true })).outcome).toBe('deleted');
+    const rows = await ctx.prisma.analyticsEvent.findMany({ orderBy: { type: 'asc' } });
+    expect(rows).toHaveLength(3); // aggregates stay correct
+    expect(rows.filter((r) => r.userId === victim.user.id)).toHaveLength(0);
+    expect(rows.find((r) => r.type === 'follow_created')?.properties).toEqual({});
+    expect(rows.filter((r) => r.userId === null).map((r) => r.sessionId)).toEqual([null]);
   });
 
   it('handles concurrent runs for one account safely', async () => {

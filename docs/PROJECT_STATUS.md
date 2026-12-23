@@ -1,6 +1,21 @@
 # PROJECT_NOVA – Project Status
 
-_Last updated: after the CI baseline and dependency upgrade pass (December 2026), merged with the security, identity & access workstream (see "Security & identity workstream" below). Detailed, evidence-based status: [`RELEASE_READINESS.md`](RELEASE_READINESS.md); findings: [`FINAL_TECHNICAL_AUDIT.md`](FINAL_TECHNICAL_AUDIT.md)._
+_Last updated: after merging the scalability and data-platform branch with `main` and hardening it (see "Data platform merge and hardening" below), December 2026. Detailed, evidence-based status: [`RELEASE_READINESS.md`](RELEASE_READINESS.md); findings: [`FINAL_TECHNICAL_AUDIT.md`](FINAL_TECHNICAL_AUDIT.md)._
+
+## Data platform merge and hardening
+
+The scalability and data-engineering branch (see its section below) was merged with `main` (Flutter 3.50 / Riverpod 3 and the security & identity work), then:
+
+- `security.yml` pins `trivy-action` to the v0.35.0 commit (older tags were compromised, GHSA-69fq-xp46-6x23).
+- The events migration is now `20261223000000`, so it runs after `security_identity`.
+- `POST /events` has its own rate limit (`THROTTLE_EVENTS_*`) and a 64 kB body limit.
+- Without Redis, and just after it returns, revoked sessions are checked in PostgreSQL; login, MFA and e-mail-code checks answer 503.
+- Events queued before an account purge are stored without that account's id.
+- "Not interested" in the app no longer touches a disposed provider.
+
+Latest local runs (Windows, Node 22, Flutter 3.50.4, PostgreSQL 18, Redis 8): API unit 321, API e2e 472 (39 suites), admin 257, Flutter 507 (+3 skipped smoke tests), lint clean. Worker (103/108) and storage (46/48) failures on this machine are Windows path and file-lock differences; CI runs them on Linux.
+
+Follow-up: ADR numbers 0008 and 0009 are each used twice after the merge.
 
 ## Mobile polish workstream
 
@@ -34,7 +49,7 @@ Latest runs: API unit 265, API e2e 449 (37 suites), admin 257, Flutter 470 (+3 s
 
 | Check                           | Result                                                                                            |
 | ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| API unit tests                  | 182 pass                                                                                          |
+| API unit tests                  | 234 pass (after the scalability programme; was 182)                                               |
 | API e2e (real Postgres + Redis) | 352 pass (3 consecutive full runs green after integration fixes)                                  |
 | Worker (real FFmpeg + Redis)    | 107 pass                                                                                          |
 | Storage                         | 48 pass + S3 integration against SeaweedFS                                                        |
@@ -69,6 +84,19 @@ Dependency upgrade outcome:
 - Merged: GitHub Actions bumps (setup-node 7, login 4, metadata 6, upload-artifact 7, codeql-action 4, dependency-review 5, setup-buildx 4, checkout 7, setup-java 6, build-push 7; #1, #3, #5, #7, #10, #28–#32), the grouped pub minor/patch update (#33), postcss, caddy 2.11, prometheus 3.17, grafana 13, redis 8 (CI service image too), ioredis 6 (`protocol: 2` keeps RESP2 behaviour for BullMQ, the Socket.IO adapter and rate limiting), and the Flutter majors (go_router 18, flutter_riverpod 3, freezed 4, plus intl and video_player) via #25.
 - Not merged, by design: **PostgreSQL 16 → 19** (#2). A new major can't read the existing `nova_postgres` data volume. The upgrade needs a planned `pg_dumpall` → fresh 19 volume → restore → Prisma migrations + e2e → cutover in a maintenance window, keeping the old volume for rollback. **`@types/node` 26** (#11): must match the Node major we run (22). Bump it together with CI, Dockerfiles and `engines`.
 - `.github/dependabot.yml`: weekly schedule, minor/patch updates grouped per ecosystem, at most 5 open PRs per ecosystem, majors for `postgres` and `@types/node` ignored (#26).
+
+## Scalability and data-engineering programme
+
+Follow-up to Phase 4: data architecture, caching, events, feed resilience, analytics, load testing, reliability and
+cost. Start at [`architecture/ROADMAP.md`](architecture/ROADMAP.md), which lists findings, what was done and the
+prioritised next work.
+
+| Area                                                       | Evidence                                                                                                                                                                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Load (mixed, hot-video, spike; 25–40 concurrent users)     | 0 server errors; p50/p95/p99 per operation in [`architecture/BENCHMARKS.md`](architecture/BENCHMARKS.md)                                                                                                               |
+| Redis outage (failure injection)                           | Bootstrap, feeds, detail, likes, comments, views and events keep working; sign-in, MFA and e-mail codes fail closed with 503 ([ADR 0008](decisions/0008-redis-degradation-policy.md))                                  |
+| Architecture docs                                          | [`DATA_ARCHITECTURE`](architecture/DATA_ARCHITECTURE.md), [`CACHING`](architecture/CACHING.md), [`RELIABILITY`](architecture/RELIABILITY.md), [`CAPACITY_AND_COST`](architecture/CAPACITY_AND_COST.md), ADRs 0008–0012 |
+| Mobile (adaptive prefetch, batched events, not-interested) | Written with unit tests; analyzed and tested with Flutter 3.50.4 after the merge with `main`                                                                                                                           |
 
 ## What still needs humans or credentials
 

@@ -36,6 +36,16 @@ export interface FeedWeights {
   snapshotTtlSeconds: number;
   /** Seen-video memory (days) used to exclude/penalise already viewed videos. */
   seenWindowDays: number;
+  /** Subtracted from videos of creators the viewer marked "Not interested" on. */
+  notInterestedAuthorPenalty: number;
+  /** Subtracted per earlier video of the same category inside the snapshot (topic diversity). */
+  categoryRepeatPenalty: number;
+  /** Every N-th slot goes to the best exploration (trending/fresh-only) candidate; 0 disables. */
+  explorationEvery: number;
+  /** Ranking budget (ms); beyond it the feed serves the non-personalised fallback. */
+  rankingTimeoutMs: number;
+  /** TTL (s) of a fallback snapshot: short so personalisation returns quickly after recovery. */
+  fallbackSnapshotTtlSeconds: number;
 }
 
 export const DEFAULT_FEED_WEIGHTS: FeedWeights = {
@@ -58,6 +68,11 @@ export const DEFAULT_FEED_WEIGHTS: FeedWeights = {
   trendingWindowDays: 30,
   snapshotTtlSeconds: 900,
   seenWindowDays: 30,
+  notInterestedAuthorPenalty: 0.3,
+  categoryRepeatPenalty: 0.05,
+  explorationEvery: 8,
+  rankingTimeoutMs: 1500,
+  fallbackSnapshotTtlSeconds: 60,
 };
 
 export const FEED_WEIGHTS = Symbol('FEED_WEIGHTS');
@@ -69,6 +84,8 @@ export const AFFINITY_EVENT_WEIGHTS = {
   like: 1,
   save: 1.5,
   share: 1,
+  /** Negative: "Not interested" cools the category down (the score is floored at 0). */
+  notInterested: -2,
 } as const;
 export const AFFINITY_MAX = 50;
 

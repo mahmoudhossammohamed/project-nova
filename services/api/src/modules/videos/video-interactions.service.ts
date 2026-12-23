@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ApiException } from '../../common/errors';
 import { FeaturePortsService } from '../../common/ports';
 import type { ReportInputDto } from '../../common/ports/report.dto';
@@ -13,10 +13,12 @@ import {
   ReportTargetType,
   type ShareChannel,
 } from '../../generated/prisma/client';
+import { EventsService } from '../events/events.service';
 import { AFFINITY_EVENT_WEIGHTS } from '../feed/feed.config';
 import { AffinityService } from './affinity.service';
 import type {
   LikeStateDto,
+  NotInterestedStateDto,
   SaveStateDto,
   ShareResultDto,
   VideoViewEventDto,
@@ -29,6 +31,8 @@ const viewKey = (videoId: string, who: string): string => `video:view:${videoId}
 /** Likes, saves, shares, views and reports of videos the caller is allowed to see. */
 @Injectable()
 export class VideoInteractionsService {
+  private readonly logger = new Logger(VideoInteractionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly visibility: VisibilityService,
@@ -36,6 +40,7 @@ export class VideoInteractionsService {
     private readonly affinity: AffinityService,
     private readonly ports: FeaturePortsService,
     private readonly config: AppConfigService,
+    private readonly events: EventsService,
   ) {}
 
   /** Published video visible to the viewer (blocks, privacy and moderation enforced) or `404`. */
@@ -67,6 +72,7 @@ export class VideoInteractionsService {
       }
       return result.count === 1;
     });
+    if (created) this.events.emitServer({ type: 'like_created', userId, videoId });
     if (created && video.authorId !== userId) {
       await this.ports.notify({
         type: NotificationType.VIDEO_LIKE,
@@ -81,7 +87,7 @@ export class VideoInteractionsService {
 
   async unlike(userId: string, videoId: string): Promise<LikeStateDto> {
     const video = await this.findVisible(userId, videoId);
-    await this.prisma.$transaction(async (tx) => {
+    const removed = await this.prisma.$transaction(async (tx) => {
       const result = await tx.videoLike.deleteMany({ where: { userId, videoId } });
       if (result.count === 1) {
         await tx.video.updateMany({
@@ -94,7 +100,9 @@ export class VideoInteractionsService {
         });
         await this.affinity.bump(userId, video.categoryId, -AFFINITY_EVENT_WEIGHTS.like, tx);
       }
+      return result.count === 1;
     });
+    if (removed) this.events.emitServer({ type: 'like_removed', userId, videoId });
     return { liked: false, likesCount: await this.counter(videoId, 'likesCount') };
   }
 
@@ -102,7 +110,7 @@ export class VideoInteractionsService {
 
   async save(userId: string, videoId: string): Promise<SaveStateDto> {
     const video = await this.findVisible(userId, videoId);
-    await this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
       const result = await tx.videoSave.createMany({
         data: { userId, videoId },
         skipDuplicates: true,
@@ -111,7 +119,9 @@ export class VideoInteractionsService {
         await tx.video.update({ where: { id: videoId }, data: { savesCount: { increment: 1 } } });
         await this.affinity.bump(userId, video.categoryId, AFFINITY_EVENT_WEIGHTS.save, tx);
       }
+      return result.count === 1;
     });
+    if (saved) this.events.emitServer({ type: 'bookmark_created', userId, videoId });
     return { saved: true, savesCount: await this.counter(videoId, 'savesCount') };
   }
 
@@ -128,6 +138,56 @@ export class VideoInteractionsService {
       }
     });
     return { saved: false, savesCount: await this.counter(videoId, 'savesCount') };
+  }
+
+  // ───────────────────────────── negative feedback ─────────────────────────────
+
+  /**
+   * "Not interested": hides the video from this viewer's For You feed (also inside cached snapshots),
+   * down-weights its author in ranking and lowers the category affinity. Idempotent.
+   */
+  async notInterested(userId: string, videoId: string): Promise<NotInterestedStateDto> {
+    const video = await this.findVisible(userId, videoId);
+    if (video.authorId === userId) {
+      throw ApiException.badRequest('You cannot hide your own video');
+    }
+    const hidden = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.videoFeedback.createMany({
+        data: { userId, videoId },
+        skipDuplicates: true,
+      });
+      if (result.count === 1) {
+        await this.affinity.bump(
+          userId,
+          video.categoryId,
+          AFFINITY_EVENT_WEIGHTS.notInterested,
+          tx,
+        );
+      }
+      return result.count === 1;
+    });
+    if (hidden) this.events.emitServer({ type: 'not_interested', userId, videoId });
+    return { notInterested: true };
+  }
+
+  /** Undo. The affinity decrease is reverted too, so a quick undo leaves no trace. */
+  async undoNotInterested(userId: string, videoId: string): Promise<NotInterestedStateDto> {
+    const video = await this.prisma.video.findUnique({
+      where: { id: videoId },
+      select: { categoryId: true },
+    });
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.videoFeedback.deleteMany({ where: { userId, videoId } });
+      if (result.count === 1 && video) {
+        await this.affinity.bump(
+          userId,
+          video.categoryId,
+          -AFFINITY_EVENT_WEIGHTS.notInterested,
+          tx,
+        );
+      }
+    });
+    return { notInterested: false };
   }
 
   // ───────────────────────────── views / shares / reports ─────────────────────────────
@@ -150,13 +210,22 @@ export class VideoInteractionsService {
         .update(clientIp ?? 'unknown')
         .digest('hex')
         .slice(0, 24)}`;
-    const first = await this.redis.client.set(
-      viewKey(videoId, who),
-      '1',
-      'EX',
-      VIEW_DEDUPE_SECONDS,
-      'NX',
-    );
+    // Without the dedupe key a view cannot be counted safely (replays would inflate counters), so during
+    // a Redis outage views are acknowledged but not counted: counter integrity over completeness.
+    if (!this.redis.available) return;
+    let first: string | null;
+    try {
+      first = await this.redis.client.set(
+        viewKey(videoId, who),
+        '1',
+        'EX',
+        VIEW_DEDUPE_SECONDS,
+        'NX',
+      );
+    } catch (err) {
+      this.logger.warn(`view not counted (dedupe unavailable): ${String(err)}`);
+      return;
+    }
     if (first !== 'OK') return;
     try {
       await this.prisma.$transaction(async (tx) => {
@@ -196,6 +265,12 @@ export class VideoInteractionsService {
       if (viewerId) {
         await this.affinity.bump(viewerId, video.categoryId, AFFINITY_EVENT_WEIGHTS.share, tx);
       }
+    });
+    this.events.emitServer({
+      type: 'share_created',
+      userId: viewerId,
+      videoId,
+      properties: { channel },
     });
     return {
       sharesCount: await this.counter(videoId, 'sharesCount'),
