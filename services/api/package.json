@@ -21,6 +21,7 @@
     "prisma:migrate:verify": "node scripts/verify-migrations.mjs",
     "prisma:seed": "tsx prisma/seed.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
+    "seed:phone": "tsx scripts/seed-phone-demo.ts",
     "openapi:export": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js",
     "openapi:check": "tsc -p tsconfig.build.json && node dist/openapi/export-openapi.js --check"
   },

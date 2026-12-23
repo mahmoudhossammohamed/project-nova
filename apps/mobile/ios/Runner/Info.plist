@@ -31,6 +31,8 @@
 	<true/>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>NOVA uses your local network only to reach a test server on the same Wi-Fi.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>NOVA uses the camera only when you choose to record a video.</string>
 	<key>NSMicrophoneUsageDescription</key>

@@ -319,6 +319,7 @@ Inbox badge: `unreadInboxCountProvider` (`features/inbox/inbox_providers.dart`) 
    `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000`.
 3. Cleartext HTTP is allowed only by the **debug** Android manifest (`android/app/src/debug`); release builds must
    use HTTPS. On iOS `Info.plist` only enables `NSAllowsLocalNetworking` (localhost/LAN development).
+   To test on a real iPhone from Windows, see [IPHONE_TEST.md](IPHONE_TEST.md).
 4. E-mail links (verification/reset) arrive in Mailpit (<http://localhost:8025>); open them on the device/simulator
    (`xcrun simctl openurl booted "nova://verify-email?token=…"`, `adb shell am start -a android.intent.action.VIEW -d …`)
    once the native link registration of the store-prep task exists, or paste the token into the in-app screens.
