@@ -230,6 +230,26 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Ada Updated'), findsOneWidget);
     });
+
+    testWidgets('editing sends only the changed fields', (tester) async {
+      final h = await openSettings(tester);
+      h.http.onJson('PATCH', '/me/profile', 200, meJson());
+      await tester.tap(find.text('Edit profile'));
+      await settle(tester);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Analytical engines.'),
+        'Difference engines.',
+      );
+      await tester.ensureVisible(find.text('Save'));
+      await settle(tester);
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+
+      expect(h.http.requestsTo('PATCH', '/me/profile').single.data, {
+        'bio': 'Difference engines.',
+      });
+    });
   });
 
   group('Onboarding', () {

@@ -10,6 +10,7 @@ import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/pagination/paged_state.dart';
+import 'package:nova_app/core/performance/app_timings.dart';
 import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/features/chat/presentation/share/share_to_chat_sheet.dart';
@@ -76,6 +77,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   late final VideoControllerPool _pool = ref.read(videoPoolProvider);
   late final ViewReporter _reporter;
   late final EventTracker _events = ref.read(eventTrackerProvider);
+  late final AppTimings _timings = ref.read(appTimingsProvider);
   late final PageController _controller;
   late int _index;
   bool _userPaused = false;
@@ -87,6 +89,9 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   ViewTracker? _tracker;
   PooledPlayer? _watched;
   PlayerSnapshot _lastSnapshot = PlayerSnapshot.idle;
+
+  /// Videos whose links were fetched again (once each, until retried).
+  final Set<String> _linksTried = {};
 
   // Adaptive prefetch inputs.
   int? _previousIndex;
@@ -229,7 +234,33 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     _attach(_pool[items[_index].id]);
     _ensureTracker();
     _applyActive();
+    // Home feed videos are all playable, unless saved without their links.
+    if (_kind is FeedKind &&
+        !items[_index].playback.isPlayable &&
+        !ref.read(feedProvider(_kind)).isRevalidating) {
+      _refreshLinks(items[_index].id);
+    }
     if (mounted) setState(() {});
+  }
+
+  /// Saved or expired links: ask for the video again, once per video.
+  void _refreshLinks(String id) {
+    if (!_linksTried.add(id)) return;
+    unawaited(
+      _notifier.refreshVideo(id).then((refreshed) {
+        // Offline: try again when the window next changes.
+        if (!refreshed) _linksTried.remove(id);
+      }),
+    );
+  }
+
+  /// Retry, with fresh links in case the old ones expired.
+  Future<void> _retryPlayback(String id) async {
+    _linksTried.add(id);
+    await _notifier.refreshVideo(id);
+    if (!mounted) return;
+    _syncWindow(); // new links replace the failed player
+    if (_pool[id]?.value.hasError ?? false) await _pool.retry(id);
   }
 
   void _maybeLoadMore() {
@@ -266,6 +297,10 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     final tracker = _tracker;
     if (player == null || tracker == null) return;
     final snap = player.value;
+    if (snap.hasError) _refreshLinks(player.id);
+    if (snap.isInitialized && !snap.hasError && snap.position > Duration.zero) {
+      _timings.firstFrame(player.id);
+    }
     final length = snap.duration;
     if (length > Duration.zero &&
         _lastSnapshot.position > length * 0.8 &&
@@ -435,6 +470,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
 
   void _onPageChanged(int page) {
     if (page >= _items.length) return;
+    if (page != _index) _timings.swiped(_items[page].id);
     final now = DateTime.now();
     final last = _lastPageChangeAt;
     _pageInterval = last == null ? null : now.difference(last);
@@ -573,7 +609,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
         unawaited(context.push<void>(AppRoutes.user(video.author.username))),
     onHashtag: (tag) => unawaited(context.push<void>(AppRoutes.hashtag(tag))),
     onMore: video.viewer.isOwner ? null : () => unawaited(_more(video)),
-    onRetry: () => unawaited(_pool.retry(video.id)),
+    onRetry: () => unawaited(_retryPlayback(video.id)),
     onSeekEnd: (position) => unawaited(_pool[video.id]?.seekTo(position)),
   );
 
@@ -584,8 +620,11 @@ class _FeedPagerState extends ConsumerState<FeedPager>
     ref
       ..listen(feedProvider(_kind), _onFeedChanged)
       ..listen(isOnlineProvider, (previous, next) {
-        // Back online: top the window up again.
+        // Back online: retry what failed and top the window up again.
         if (previous?.value == false && next.value == true) {
+          _linksTried.clear();
+          _pool.retryFailed();
+          if (_notifier.revalidationFailed) unawaited(_notifier.retry());
           _maybeLoadMore();
         }
       });

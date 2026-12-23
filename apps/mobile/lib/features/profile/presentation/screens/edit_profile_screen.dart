@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -65,6 +66,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
   late List<({TextEditingController platform, TextEditingController url})>
   _links;
   late final String _originalUsername;
+  late final Map<String, String> _initialFields;
   Timer? _debounce;
   int _checkId = 0;
   UsernameStatus _usernameStatus = UsernameStatus.idle;
@@ -92,6 +94,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
           url: TextEditingController(text: l.url),
         ),
     ];
+    _initialFields = {
+      for (final MapEntry(:key, :value) in _fields().entries)
+        key: jsonEncode(value),
+    };
   }
 
   @override
@@ -183,6 +189,27 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
     return text.isEmpty ? null : text;
   }
 
+  /// The editable profile fields as they would be sent.
+  Map<String, Object?> _fields() => {
+    'displayName': _name.text.trim(),
+    'bio': _nullIfBlank(_bio.text),
+    'location': _nullIfBlank(_location.text),
+    'website': _nullIfBlank(_website.text),
+    'professionalTitle': _nullIfBlank(_title.text),
+    'skills': _skills,
+    'interests': _interests,
+    'socialLinks': [
+      for (final l in _links)
+        if (l.url.text.trim().isNotEmpty)
+          SocialLink(
+            platform: l.platform.text.trim().isEmpty
+                ? 'link'
+                : l.platform.text.trim(),
+            url: l.url.text.trim(),
+          ).toJson(),
+    ],
+  };
+
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -193,25 +220,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen>
     final username = _username.text.trim().toLowerCase();
     final ok = await submit(() async {
       final repo = ref.read(profileRepositoryProvider);
-      await repo.updateProfile({
-        'displayName': _name.text.trim(),
-        'bio': _nullIfBlank(_bio.text),
-        'location': _nullIfBlank(_location.text),
-        'website': _nullIfBlank(_website.text),
-        'professionalTitle': _nullIfBlank(_title.text),
-        'skills': _skills,
-        'interests': _interests,
-        'socialLinks': [
-          for (final l in _links)
-            if (l.url.text.trim().isNotEmpty)
-              SocialLink(
-                platform: l.platform.text.trim().isEmpty
-                    ? 'link'
-                    : l.platform.text.trim(),
-                url: l.url.text.trim(),
-              ).toJson(),
-        ],
-      });
+      // Only what was edited: the form may be older than the server's copy
+      // (it can open from the profile saved on this device).
+      final changes = {
+        for (final MapEntry(:key, :value) in _fields().entries)
+          if (jsonEncode(value) != _initialFields[key]) key: value,
+      };
+      if (changes.isNotEmpty) await repo.updateProfile(changes);
       if (username != _originalUsername) await repo.changeUsername(username);
       await ref.read(authControllerProvider.notifier).refreshMe();
       ref.invalidate(profileProvider(_originalUsername));

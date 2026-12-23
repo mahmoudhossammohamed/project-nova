@@ -140,6 +140,9 @@ class PooledPlayer extends ChangeNotifier
 
   Future<void> _retry() async {
     if (_disposed) return;
+    final failed = _handle;
+    _handle = null;
+    if (failed != null) unawaited(_disposeHandle(failed));
     _initFuture = null;
     _started = false;
     _setValue(PlayerSnapshot.idle);
@@ -207,6 +210,13 @@ class VideoControllerPool {
       }
     }
     for (final request in wanted) {
+      final held = _players[request.id];
+      // A player that failed on old (expired) links starts over on new ones.
+      if (held != null &&
+          held.value.hasError &&
+          !listEquals(held._sources, request.sources)) {
+        unawaited(_players.remove(request.id)!._release());
+      }
       _players.putIfAbsent(
         request.id,
         () => PooledPlayer._(
@@ -248,6 +258,13 @@ class VideoControllerPool {
 
   /// Retries a failed initialisation.
   Future<void> retry(String id) async => _players[id]?._retry();
+
+  /// Retries every failed player (the network came back).
+  void retryFailed() {
+    for (final player in _players.values) {
+      if (player.value.hasError) unawaited(player._retry());
+    }
+  }
 
   /// Mutes / unmutes every player, including ones created later.
   void setMuted({required bool muted}) {

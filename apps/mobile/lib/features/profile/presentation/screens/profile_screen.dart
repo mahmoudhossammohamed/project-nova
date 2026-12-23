@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/routing/routes.dart';
+import 'package:nova_app/core/storage/account_snapshot.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/utils/external_link.dart';
@@ -199,6 +202,10 @@ class _MoreMenu extends ConsumerWidget {
     try {
       if (block) {
         await social.block(profile.id);
+        // The saved feed may still hold their videos.
+        unawaited(
+          ref.read(accountSnapshotProvider).remove(AccountSnapshot.feed),
+        );
       } else {
         await social.unblock(profile.id);
       }

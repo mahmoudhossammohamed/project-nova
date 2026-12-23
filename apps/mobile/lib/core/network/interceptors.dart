@@ -116,7 +116,7 @@ class AuthInterceptor extends Interceptor {
       final code = envelope?.code;
       if (code == ApiErrorCode.accountSuspended ||
           code == ApiErrorCode.accountBanned) {
-        tokens.reportRestricted();
+        tokens.reportRestricted(banned: code == ApiErrorCode.accountBanned);
       } else if (code == ApiErrorCode.accountPendingVerification ||
           code == ApiErrorCode.accountRestricted) {
         // Read-only states: the session stays; only `/me` must be re-read.

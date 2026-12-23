@@ -47,6 +47,22 @@ Future<FetchedImage> fetchImageOverHttp(Uri url) async {
   );
 }
 
+/// Signed URLs give temporary access to private media: they are never written
+/// to disk.
+bool isSignedMediaUrl(Uri uri) {
+  final query = uri.queryParameters;
+  return query.containsKey('sig') ||
+      query.containsKey('Signature') ||
+      query.containsKey('X-Amz-Signature');
+}
+
+/// [url] when it may be saved on the device, `null` when it is signed or
+/// unreadable.
+String? savableMediaUrl(String? url) {
+  final uri = url == null ? null : Uri.tryParse(url);
+  return uri == null || isSignedMediaUrl(uri) ? null : url;
+}
+
 /// Drops every cached picture, in memory and on disk (on sign-out).
 Future<void> clearImageCaches() {
   PaintingBinding.instance.imageCache
@@ -126,7 +142,7 @@ class ImageDiskCache {
   Future<Uint8List> _load(String url) async {
     final generation = _generation;
     final uri = Uri.parse(url);
-    final store = _isSigned(uri) ? null : await _open();
+    final store = isSignedMediaUrl(uri) ? null : await _open();
     final key = _keyOf(url);
     final cached = store?.entries[key];
     if (store != null && cached != null && _now().isBefore(cached.expires)) {
@@ -155,14 +171,6 @@ class ImageDiskCache {
       }
       rethrow;
     }
-  }
-
-  /// Signed URLs give temporary access to private media: keep it off disk.
-  static bool _isSigned(Uri uri) {
-    final query = uri.queryParameters;
-    return query.containsKey('sig') ||
-        query.containsKey('Signature') ||
-        query.containsKey('X-Amz-Signature');
   }
 
   /// 64-bit FNV-1a: a stable, filesystem-safe file name for a URL.

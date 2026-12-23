@@ -48,6 +48,17 @@ abstract interface class AuthRepository {
   /// (the stored session is kept).
   Future<MeView?> restoreSession();
 
+  /// The profile saved on this device for the stored session's account, so
+  /// the app can open before `GET /me` answers; `null` when there is none.
+  Future<MeView?> savedUser();
+
+  /// Saves [user] for [savedUser]. Suspended, banned and closing accounts are
+  /// never saved: their saved data is deleted instead.
+  Future<void> saveUser(MeView user);
+
+  /// Deletes everything saved for the account (profile, first feed page).
+  Future<void> clearSavedData();
+
   /// `GET /me`.
   Future<MeView> fetchMe();
 

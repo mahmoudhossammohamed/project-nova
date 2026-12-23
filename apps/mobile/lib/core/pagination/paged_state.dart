@@ -14,6 +14,9 @@ enum PagedPhase {
 
   /// The next page is loading (show a footer spinner).
   loadingMore,
+
+  /// A saved page is on screen while the first page is fetched behind it.
+  revalidating,
 }
 
 /// Immutable snapshot of a cursor-paginated list. See `PagedLoaderMixin`.
@@ -55,6 +58,9 @@ class PagedState<T> {
 
   /// Next page loading.
   bool get isLoadingMore => phase == PagedPhase.loadingMore;
+
+  /// The saved page on screen is being refreshed.
+  bool get isRevalidating => phase == PagedPhase.revalidating;
 
   /// Something is in flight.
   bool get isBusy => phase != PagedPhase.idle;
