@@ -185,10 +185,13 @@ void main() {
       );
     final gate = slowFeed(h, [videoJson('b1')]);
     final auth = c.read(authControllerProvider.notifier);
+    final requested = h.http.requestsTo('GET', '/feed/for-you').length;
 
     unawaited(auth.logout());
     await settle(tester);
     expect(h.snapshots.documents, isEmpty);
+    // Signed out: nothing reloads the feed without a session.
+    expect(h.http.requestsTo('GET', '/feed/for-you'), hasLength(requested));
     unawaited(auth.login(identifier: 'grace', password: 'secret-pass-1'));
     await settle(tester);
     expect(find.byType(HomeScreen), findsOneWidget);

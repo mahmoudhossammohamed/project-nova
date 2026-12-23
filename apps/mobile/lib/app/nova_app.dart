@@ -35,8 +35,10 @@ class NovaApp extends ConsumerWidget {
         unawaited(clearImageCaches());
       }
     });
-    // So do the feeds held in memory: a new account starts from scratch.
-    ref.listen(currentUserProvider.select((user) => user?.id), (_, _) {
+    // So do the feeds held in memory: the next account starts from scratch.
+    // Reset at sign-in, so nothing reloads a feed without a session.
+    ref.listen(currentUserProvider.select((user) => user?.id), (_, next) {
+      if (next == null) return;
       ref
         ..invalidate(feedProvider)
         ..invalidate(feedPositionProvider);
