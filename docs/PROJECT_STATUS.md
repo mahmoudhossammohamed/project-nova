@@ -113,8 +113,6 @@ Also from the CI pass:
 
 F-06 CDN signing for restricted videos on S3, F-07 FCM wiring in app, F-08 Android release signing/app id placeholder, F-09 `minAppVersion` gate, F-10 in-app notice for suspended users, F-14 internal-token dev default drift. Details in the audit.
 
-Mobile: `FeedPager.dispose` reads a lazy `ref` field, so closing a viewer before any view was reported throws `StateError` while disposing (`feed_pager.dart`, `_reporter`).
-
 ## Decisions & assumptions
 
 See `ARCHITECTURE.md` and `decisions/`.
