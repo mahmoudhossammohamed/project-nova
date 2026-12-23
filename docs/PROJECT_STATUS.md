@@ -17,6 +17,10 @@ Latest local runs (Windows, Node 22, Flutter 3.50.4, PostgreSQL 18, Redis 8): AP
 
 Follow-up: ADR numbers 0008 and 0009 are each used twice after the merge.
 
+## Mobile polish workstream
+
+Images are cached on disk (100 MB, cleared on sign-out) and decoded at display size; the feed keeps the poster until the first frame; content-shaped skeletons replace full-screen spinners; press feedback, haptics, double-tap to like, one motion scale with a grid-to-viewer cover flight, small-phone / large-text fixes, clearer empty and error states, and narrower rebuilds. Latest mobile run: analyze clean, 545 tests pass (+3 skipped smoke tests). No speed measurements were taken, and nothing was run on a physical device.
+
 ## Security & identity workstream
 
 MFA enrollment and phone verification require a verified inbox. Password reset and verified OAuth claims (including concurrent registration) remove untrusted factors and pending email changes, without stripping verified accounts of MFA. Passwordless accounts without MFA must confirm email changes and deletion with a single-use code sent to the current address.

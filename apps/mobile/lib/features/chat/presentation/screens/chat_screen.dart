@@ -106,7 +106,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     }
     if (!chat.hasLoaded) {
-      return const Center(child: CircularProgressIndicator());
+      return const NovaChatSkeleton();
     }
     if (chat.messages.isEmpty) {
       return EmptyState(
@@ -230,6 +230,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: NovaMotion.sheet,
       builder: (sheet) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -435,6 +436,7 @@ class _ComposerState extends ConsumerState<_Composer> {
   void _send() {
     final value = _text.text;
     if (value.trim().isEmpty) return;
+    HapticFeedback.lightImpact();
     _text.clear();
     setState(() => _hasText = false);
     _controller.sendText(value);
@@ -445,6 +447,7 @@ class _ComposerState extends ConsumerState<_Composer> {
     final choice = await showModalBottomSheet<(bool, LocalMediaSource)>(
       context: context,
       showDragHandle: true,
+      sheetAnimationStyle: NovaMotion.sheet,
       builder: (sheet) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

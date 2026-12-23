@@ -142,6 +142,16 @@ other family is the fallback so mixed text renders correctly.
 **Theme mode / locale** persist through `AppPreferences` (`nova.pref.themeMode`, `nova.pref.locale`,
 `nova.pref.onboardingSeen`).
 
+**Motion**: animations take their timing from `NovaMotion` (150 / 200 / 300 ms). Pages keep the platform transition
+at 300 ms (`nova_page_transitions.dart`); sheets pass `sheetAnimationStyle: NovaMotion.sheet`. The cover tapped in a
+video grid flies into the full-screen viewer and back (`video/video_hero.dart`). Under "reduce motion", implicit and
+route animations run at 5 % of their length, but scroll animations don't: check `MediaQuery.disableAnimationsOf` and
+jump instead.
+
+**Text size and states**: content scales freely with the system setting; compact navigation (bottom bar, feed tabs,
+story names) stops at `NovaSizes.maxChromeTextScale` (1.3), and avatar initials don't scale. Empty and error states
+offer one action where there is a next step (`EmptyState`, `ErrorState`).
+
 **Components** (barrel `core/design_system/design_system.dart`; each has dartdoc and widget tests):
 
 | Widget                                                                                                 | Notes                                                                                                                                                                        |
@@ -152,14 +162,15 @@ other family is the fallback so mixed text renders correctly.
 | `NovaAvatar`                                                                                           | network image → initials fallback; `isVerified` badge with a spoken label                                                                                                    |
 | `NovaBottomBar`                                                                                        | 5 destinations (`NovaDestination`), prominent centre Create, `inboxBadgeCount`, RTL-aware                                                                                    |
 | `NovaShimmer`, `NovaSkeleton*`                                                                         | loaders without extra packages (use `pump(Duration)` in tests – they animate forever)                                                                                        |
+| `NovaFeedSkeleton`, `NovaProfileSkeleton`, `NovaChatSkeleton`, …                                       | content-shaped loading placeholders (feed, story, media, chat, profile, rows, form, detail, stats), one shimmer each                                                         |
 | `EmptyState`, `ErrorState`                                                                             | `ErrorState(failure:, onRetry:)` maps failures to copy and shows the support reference                                                                                       |
 | `OfflineBanner`, `OfflineBannerView`, `OfflineBannerScope`                                             | driven by `isOnlineProvider`                                                                                                                                                 |
 | `NovaBanner`                                                                                           | inline status; `NovaBanner.failure(context, failure, onRetry:)`                                                                                                              |
 | `NovaSnack`, `showNovaDialog`, `showNovaConfirmDialog`, `showNovaMessageDialog`, `showNovaBottomSheet` | feedback helpers (`context:` is a named parameter)                                                                                                                           |
-| `NovaNetworkImage`                                                                                     | placeholder/error handling, decode-size aware                                                                                                                                |
+| `NovaNetworkImage`                                                                                     | disk-cached (100 MB LRU, cleared on sign-out), decoded at display size, soft fade over any earlier decode; `fullResolution` for zoomable viewers                             |
 | `MaxContentWidth`, `WindowSize`                                                                        | breakpoints and centred max-width column for tablets                                                                                                                         |
 | `PagedListView<T>`                                                                                     | list for `PagedState<T>` (skeleton, refresh, footer spinner/retry, end-of-list)                                                                                              |
-| `VideoThumbnailCard`                                                                                   | aspect-ratio-safe cover, duration badge, view count                                                                                                                          |
+| `VideoThumbnailCard`                                                                                   | aspect-ratio-safe cover, duration badge, view count, optional `heroTag` to fly into the viewer                                                                               |
 | `VideoActionRail`                                                                                      | like/comment/save/share with counts; pass `isLiked`/`likeCount` from optimistic state; semantics labels use compact counts                                                   |
 | `VideoCreatorOverlay`                                                                                  | avatar, @username, follow button, caption with `#hashtag`/`@mention` tap callbacks, sound line, expand/collapse                                                              |
 | `VideoProgressBar`                                                                                     | seek bar (drag + accessibility increase/decrease), no player dependency                                                                                                      |
@@ -382,7 +393,9 @@ current video initialises right away (neighbours wait until it is ready/failed) 
 first, MP4 is the fallback on the same `PooledPlayer`. The pager pauses on app background, when `TickerMode` is off
 (inactive shell branch) and when `/` is not the top route; mute is persisted (`AppPreferences.feedMuted`). Views are
 reported once per viewing (`ViewTracker`: ≥ 1 s, `completed` at 90 % or after a loop). Portrait video fills, landscape
-is letterboxed (`FullScreenVideoFrame`); no stretching. Like/save/follow are optimistic with rollback; a repeated tap
+is letterboxed (`FullScreenVideoFrame`); no stretching. The poster stays until the player paints its first frame
+(position past zero), then the video crossfades in; the spinner appears only after 400 ms of buffering. Like/save/follow
+are optimistic with rollback; a repeated tap
 while a request is in flight is ignored; follow flips every loaded video of that creator. Share uses `share_plus` with
 the `shareUrl` from `POST /videos/:id/share` (sent with `channel: 'system'`).
 

@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,53 +86,80 @@ class _Ring extends StatelessWidget {
       button: true,
       label: showAdd ? context.l10n.storyAdd : context.l10n.storyOpen(name),
       excludeSemantics: true,
+      customSemanticsActions: onAdd == null
+          ? null
+          : {CustomSemanticsAction(label: context.l10n.storyAdd): onAdd!},
       child: InkWell(
         onTap: onTap,
         borderRadius: NovaRadii.mdAll,
         child: SizedBox(
           width: 72,
-          child: Column(
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: unseen ? colors.primary : colors.outlineVariant,
-                        width: 2.5,
-                      ),
-                    ),
-                    child: NovaAvatar(name: name, imageUrl: imageUrl, size: 52),
-                  ),
-                  if (showAdd || onAdd != null)
-                    PositionedDirectional(
-                      end: -2,
-                      bottom: -2,
-                      child: InkWell(
-                        onTap: showAdd ? onTap : onAdd,
-                        child: CircleAvatar(
-                          radius: 11,
-                          backgroundColor: colors.primary,
-                          child: Icon(
-                            Icons.add,
-                            size: 14,
-                            color: colors.onPrimary,
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: NovaSizes.maxChromeTextScale,
+                child: Column(
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: unseen
+                                  ? colors.primary
+                                  : colors.outlineVariant,
+                              width: 2.5,
+                            ),
+                          ),
+                          child: NovaAvatar(
+                            name: name,
+                            imageUrl: imageUrl,
+                            size: 52,
                           ),
                         ),
-                      ),
+                        if (showAdd || onAdd != null)
+                          PositionedDirectional(
+                            end: -2,
+                            bottom: -2,
+                            child: CircleAvatar(
+                              radius: 11,
+                              backgroundColor: colors.primary,
+                              child: Icon(
+                                Icons.add,
+                                size: 14,
+                                color: colors.onPrimary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: NovaSpacing.xs),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelSmall,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: NovaSpacing.xs),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.text.labelSmall,
-              ),
+              // The "+" is small, so its tap area takes the whole lower end
+              // corner; any larger and it would cover "open my story".
+              if (onAdd != null)
+                PositionedDirectional(
+                  end: 0,
+                  bottom: 0,
+                  width: 32,
+                  height: 48,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onAdd,
+                  ),
+                ),
             ],
           ),
         ),

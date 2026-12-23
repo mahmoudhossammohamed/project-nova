@@ -32,7 +32,7 @@ class DraftEditScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.draftEditTitle)),
       body: SafeArea(
         child: draft.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const NovaFormSkeleton(),
           error: (error, _) => ErrorState(
             failure: error is AppFailure ? error : const UnknownFailure(),
             onRetry: () => ref.invalidate(draftVideoProvider(videoId)),

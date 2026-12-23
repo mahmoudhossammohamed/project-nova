@@ -68,41 +68,44 @@ class NovaBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
-    return Material(
-      color: scheme.surfaceContainer,
-      shape: Border(top: BorderSide(color: scheme.outlineVariant)),
-      child: SafeArea(
-        top: false,
-        child: Semantics(
-          container: true,
-          explicitChildNodes: true,
-          label: context.l10n.bottomBarNavigationSemantics,
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: NovaSizes.maxContentWidth,
-                minHeight: NovaSizes.bottomBarHeight,
-              ),
-              child: Row(
-                children: [
-                  for (final destination in NovaDestination.values)
-                    Expanded(
-                      child: destination == NovaDestination.create
-                          ? _CreateItem(
-                              label: destination.label(context.l10n),
-                              onTap: () => onDestinationSelected(destination),
-                            )
-                          : _TabItem(
-                              destination: destination,
-                              selected: destination == selected,
-                              badgeCount: destination == NovaDestination.inbox
-                                  ? inboxBadgeCount
-                                  : 0,
-                              onTap: () => onDestinationSelected(destination),
-                            ),
-                    ),
-                ],
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: NovaSizes.maxChromeTextScale,
+      child: Material(
+        color: scheme.surfaceContainer,
+        shape: Border(top: BorderSide(color: scheme.outlineVariant)),
+        child: SafeArea(
+          top: false,
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: context.l10n.bottomBarNavigationSemantics,
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: NovaSizes.maxContentWidth,
+                  minHeight: NovaSizes.bottomBarHeight,
+                ),
+                child: Row(
+                  children: [
+                    for (final destination in NovaDestination.values)
+                      Expanded(
+                        child: destination == NovaDestination.create
+                            ? _CreateItem(
+                                label: destination.label(context.l10n),
+                                onTap: () => onDestinationSelected(destination),
+                              )
+                            : _TabItem(
+                                destination: destination,
+                                selected: destination == selected,
+                                badgeCount: destination == NovaDestination.inbox
+                                    ? inboxBadgeCount
+                                    : 0,
+                                onTap: () => onDestinationSelected(destination),
+                              ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

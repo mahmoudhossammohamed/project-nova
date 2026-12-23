@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/design_system.dart';
 import 'package:nova_app/core/realtime/realtime_event.dart';
 import 'package:nova_app/core/realtime/realtime_providers.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/inbox/domain/conversation_list_logic.dart';
 import 'package:nova_app/features/inbox/inbox_providers.dart';
 import 'package:nova_app/features/inbox/presentation/screens/inbox_screen.dart';
+import 'package:nova_app/features/inbox/presentation/widgets/conversation_tile.dart';
 import 'package:nova_app/shared/models/conversation_view.dart';
 import 'package:nova_app/shared/models/me_view.dart';
 
@@ -101,13 +103,16 @@ void main() {
       WidgetTester tester,
       TestHarness h, {
       Locale locale = const Locale('en'),
+      FakeRealtimeClient? realtime,
     }) async {
       await tester.pumpWidget(
         h.app(
           locale: locale,
           child: const InboxScreen(),
           extraOverrides: [
-            realtimeClientProvider.overrideWithValue(FakeRealtimeClient()),
+            realtimeClientProvider.overrideWithValue(
+              realtime ?? FakeRealtimeClient(),
+            ),
             currentUserProvider.overrideWithValue(MeView.fromJson(meJson())),
           ],
         ),
@@ -152,6 +157,23 @@ void main() {
       expect(find.byType(ListTile), findsNothing);
       expect(find.byType(InboxScreen), findsOneWidget);
       expect(find.text('Grace'), findsNothing);
+      expect(find.widgetWithText(NovaButton, 'Find people'), findsOneWidget);
+    });
+
+    testWidgets('a search without matches offers to clear it', (tester) async {
+      final h = await harness();
+      h.http.onJson('GET', '/conversations', 200, {
+        'items': <Object?>[],
+        'nextCursor': null,
+      });
+      await pumpInbox(tester, h);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NovaButton, 'Clear search'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'zzz'), findsNothing);
+      expect(find.widgetWithText(NovaButton, 'Find people'), findsOneWidget);
     });
 
     testWidgets('shows a retry action on error', (tester) async {
@@ -166,6 +188,27 @@ void main() {
             find.byType(TextButton).evaluate().isNotEmpty,
         isTrue,
       );
+    });
+
+    testWidgets('a presence change redraws only that row', (tester) async {
+      final h = await harness();
+      h.http.onJson('GET', '/conversations', 200, {
+        'items': [conv('1'), conv('2', name: 'Alan')],
+        'nextCursor': null,
+      });
+      final rt = FakeRealtimeClient();
+      await pumpInbox(tester, h, realtime: rt);
+      Widget field() => tester.widget(find.byType(TextField));
+      Widget row(int i) => tester.widget(find.byType(ConversationTile).at(i));
+      final search = field();
+      final untouched = row(0);
+      expect(find.byKey(const ValueKey('online-dot')), findsNothing);
+
+      rt.emitEvent(const PresenceEvent(userId: 'p-2', online: true));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('online-dot')), findsOneWidget);
+      expect(identical(row(0), untouched), isTrue);
+      expect(identical(field(), search), isTrue);
     });
 
     testWidgets('renders in Arabic RTL', (tester) async {

@@ -110,6 +110,26 @@ void main() {
       expect(mentions, ['grace']);
     });
 
+    testWidgets('large text moves Follow below instead of hiding the name', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpWrapped(
+        tester,
+        SizedBox(
+          width: 216, // the feed's info column on a 320 px phone
+          child: VideoCreatorOverlay(
+            username: 'ada_lovelace',
+            onFollowTap: () {},
+          ),
+        ),
+      );
+      final name = tester.getRect(find.text('@ada_lovelace'));
+      expect(name.width, greaterThan(100));
+      expect(tester.getRect(find.text('Follow')).top, greaterThan(name.bottom));
+    });
+
     testWidgets('following state swaps the button label', (tester) async {
       await pumpWrapped(
         tester,

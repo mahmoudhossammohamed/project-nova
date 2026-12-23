@@ -87,6 +87,8 @@ class NovaAvatar extends StatelessWidget {
       child: Center(
         child: Text(
           NovaAvatar.initialsOf(name),
+          // A picture, not text to read: it stays inside the circle.
+          textScaler: TextScaler.noScaling,
           style: TextStyle(
             color: foreground,
             fontSize: size * 0.38,

@@ -48,7 +48,7 @@ class ProjectFormScreen extends ConsumerWidget {
       data: (p) => ProjectForm(initial: p),
       loading: () => Scaffold(
         appBar: AppBar(title: Text(l10n.projectEditTitle)),
-        body: const NovaSkeletonList(itemCount: 4),
+        body: const NovaFormSkeleton(fields: 5),
       ),
       error: (e, _) => Scaffold(
         appBar: AppBar(title: Text(l10n.projectEditTitle)),

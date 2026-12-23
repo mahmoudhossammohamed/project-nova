@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/nova_network_image.dart';
+import 'package:nova_app/core/design_system/nova_press_scale.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
@@ -25,6 +26,7 @@ class VideoThumbnailCard extends StatelessWidget {
     this.caption,
     this.aspectRatio = 3 / 4,
     this.onTap,
+    this.heroTag,
   });
 
   /// Cover image; a tonal placeholder is shown when `null` or on error.
@@ -44,6 +46,10 @@ class VideoThumbnailCard extends StatelessWidget {
 
   /// Tap handler (adds button semantics).
   final VoidCallback? onTap;
+
+  /// Makes the cover fly to the full-screen page with the same tag
+  /// (`videoHeroTag`).
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -68,20 +74,21 @@ class VideoThumbnailCard extends StatelessWidget {
       onTap: onTap,
       child: AspectRatio(
         aspectRatio: aspectRatio,
-        child: ClipRRect(
-          borderRadius: NovaRadii.mdAll,
-          child: Material(
-            color: scheme.surfaceContainerHighest,
-            child: InkWell(
-              onTap: onTap,
+        child: NovaPressScale(
+          enabled: onTap != null,
+          child: ClipRRect(
+            borderRadius: NovaRadii.mdAll,
+            child: Material(
+              color: scheme.surfaceContainerHighest,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   if (url != null && url.isNotEmpty)
-                    NovaNetworkImage(
-                      url: url,
-                      cacheWidth: 480,
-                      fallback: (_) => const _CoverPlaceholder(),
+                    _flying(
+                      NovaNetworkImage(
+                        url: url,
+                        fallback: (_) => const _CoverPlaceholder(),
+                      ),
                     )
                   else
                     const _CoverPlaceholder(),
@@ -165,6 +172,11 @@ class VideoThumbnailCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  // Above the picture, so the ripple shows.
+                  Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(onTap: onTap),
+                  ),
                 ],
               ),
             ),
@@ -172,6 +184,11 @@ class VideoThumbnailCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _flying(Widget cover) {
+    final tag = heroTag;
+    return tag == null ? cover : Hero(tag: tag, child: cover);
   }
 }
 

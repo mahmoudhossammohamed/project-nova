@@ -49,6 +49,10 @@ class DiscoverScreen extends ConsumerWidget {
                                   icon: Icons.explore_outlined,
                                   title: l10n.discoverEmptyTitle,
                                   message: l10n.discoverEmptyBody,
+                                  actionLabel: l10n.feedRefresh,
+                                  onAction: ref
+                                      .read(discoverOverviewProvider.notifier)
+                                      .refresh,
                                 ),
                               ),
                             ],

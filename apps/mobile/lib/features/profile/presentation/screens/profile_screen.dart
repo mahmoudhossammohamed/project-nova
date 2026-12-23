@@ -50,7 +50,9 @@ class ProfileScreen extends ConsumerWidget {
     if (target == null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.bottomBarProfile)),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const SafeArea(
+          child: MaxContentWidth(child: NovaProfileSkeleton()),
+        ),
       );
     }
     final profile = ref.watch(profileProvider(target));
@@ -82,12 +84,14 @@ class ProfileScreen extends ConsumerWidget {
           child: AsyncValueView<ProfileView>(
             value: profile,
             onRetry: () => ref.invalidate(profileProvider(target)),
-            skeleton: const _ProfileSkeleton(),
+            skeleton: const NovaProfileSkeleton(),
             errorBuilder: (failure) => failure is NotFoundFailure
                 ? EmptyState(
                     icon: Icons.person_off_outlined,
                     title: l10n.profileNotFoundTitle,
                     message: l10n.profileNotFoundBody,
+                    actionLabel: l10n.goHome,
+                    onAction: () => context.go(AppRoutes.home),
                   )
                 : null,
             data: (data) => ProfileBody(
@@ -206,24 +210,6 @@ class _MoreMenu extends ConsumerWidget {
       if (context.mounted) NovaSnack.failure(context, failure);
     }
   }
-}
-
-class _ProfileSkeleton extends StatelessWidget {
-  const _ProfileSkeleton();
-
-  @override
-  Widget build(BuildContext context) => const NovaShimmer(
-    child: Column(
-      children: [
-        NovaSkeleton(height: 150),
-        SizedBox(height: NovaSpacing.xl),
-        Padding(
-          padding: EdgeInsets.all(NovaSpacing.lg),
-          child: NovaSkeletonLines(lines: 4),
-        ),
-      ],
-    ),
-  );
 }
 
 enum _ProfileTab { videos, projects, portfolio, about }
@@ -396,6 +382,7 @@ class _ProfileBodyState extends ConsumerState<ProfileBody>
         return VideoGridSliver(
           state: ref.watch(pagedVideosProvider(_videos)),
           onRetry: notifier.retry,
+          heroList: _videos,
           onVideoTap: (video) => context.push(
             AppRoutes.video(video.id),
             extra: VideoListSource(_videos, startVideoId: video.id),
@@ -404,6 +391,10 @@ class _ProfileBodyState extends ConsumerState<ProfileBody>
             icon: Icons.video_library_outlined,
             title: l10n.profileNoVideosTitle,
             message: widget.isOwn ? l10n.profileNoVideosOwn : null,
+            actionLabel: widget.isOwn ? l10n.emptyCreateVideo : null,
+            onAction: widget.isOwn
+                ? () => context.push(AppRoutes.create)
+                : null,
           ),
         );
       case _ProfileTab.projects:

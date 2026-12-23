@@ -22,15 +22,28 @@ class NotificationsScreen extends ConsumerWidget {
     final state = ref.watch(notificationsProvider);
     final notifier = ref.read(notificationsProvider.notifier);
     final unread = ref.watch(unreadNotificationsProvider);
+    final markAllRead = unread == 0 ? null : notifier.markAllRead;
+    // A small phone or large text would squeeze the title to "N…".
+    final compact =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(1) >
+            NovaSizes.maxChromeTextScale;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.notifTitle),
         actions: [
-          TextButton(
-            onPressed: unread == 0 ? null : notifier.markAllRead,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            child: Text(l10n.notifMarkAllRead),
-          ),
+          if (compact)
+            IconButton(
+              tooltip: l10n.notifMarkAllRead,
+              onPressed: markAllRead,
+              icon: const Icon(Icons.done_all_rounded),
+            )
+          else
+            TextButton(
+              onPressed: markAllRead,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: Text(l10n.notifMarkAllRead),
+            ),
         ],
       ),
       body: SafeArea(
@@ -43,6 +56,8 @@ class NotificationsScreen extends ConsumerWidget {
             icon: Icons.notifications_none,
             title: l10n.notifEmptyTitle,
             message: l10n.notifEmptyBody,
+            actionLabel: l10n.feedRefresh,
+            onAction: notifier.refresh,
           ),
           itemBuilder: (context, item, index) => NotificationTile(
             key: ValueKey(item.id),

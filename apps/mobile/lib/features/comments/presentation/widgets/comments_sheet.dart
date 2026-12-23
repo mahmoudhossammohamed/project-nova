@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -29,6 +30,7 @@ Future<void> showCommentsSheet(
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
+  sheetAnimationStyle: NovaMotion.sheet,
   builder: (_) => DraggableScrollableSheet(
     expand: false,
     initialChildSize: 0.75,
@@ -108,6 +110,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
   Future<void> _send() async {
     final body = _input.text.trim();
     if (body.isEmpty || _posting) return;
+    unawaited(HapticFeedback.lightImpact());
     final target = _replyTarget;
     setState(() => _posting = true);
     AppFailure? failure;
@@ -139,9 +142,14 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
   }
 
   void _scrollToTop() {
-    if (widget.scrollController.hasClients) {
+    final scroll = widget.scrollController;
+    if (!scroll.hasClients) return;
+    // Scroll animations ignore "reduce motion", so honour it here.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(0);
+    } else {
       unawaited(
-        widget.scrollController.animateTo(
+        scroll.animateTo(
           0,
           duration: NovaMotion.normal,
           curve: NovaMotion.standard,
@@ -194,6 +202,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
   String _topLevelId(CommentView comment) => comment.parentId ?? comment.id;
 
   Future<void> _like(CommentView comment) async {
+    unawaited(HapticFeedback.lightImpact());
     final failure = comment.parentId == null
         ? await ref.read(commentsProvider(_key).notifier).toggleLike(comment.id)
         : await ref

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/design_system.dart';
@@ -15,6 +16,7 @@ import 'package:nova_app/features/chat/presentation/controllers/chat_controller.
 import 'package:nova_app/features/inbox/inbox_providers.dart';
 import 'package:nova_app/shared/models/message_view.dart';
 import 'package:nova_app/shared/models/user_summary.dart';
+import 'package:nova_app/shared/widgets/async_value_view.dart';
 
 /// What is being shared into a chat.
 sealed class ShareEntity {
@@ -91,6 +93,7 @@ Future<bool> showShareToChatSheet(
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
+    sheetAnimationStyle: NovaMotion.sheet,
     builder: (_) => _ShareSheet(entity: entity),
   );
   return sent ?? false;
@@ -115,11 +118,19 @@ class _ShareSheet extends ConsumerStatefulWidget {
 }
 
 class _ShareSheetState extends ConsumerState<_ShareSheet> {
+  final _search = TextEditingController();
   String _query = '';
   bool _sending = false;
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _send({String? conversationId, String? userId}) async {
     if (_sending) return;
+    unawaited(HapticFeedback.lightImpact());
     setState(() => _sending = true);
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -175,6 +186,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
             Padding(
               padding: NovaSpacing.page,
               child: TextField(
+                controller: _search,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
@@ -192,9 +204,21 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
             if (_sending) const LinearProgressIndicator(),
             Expanded(
               child: _query.trim().length >= 2
-                  ? users.when(
+                  ? AsyncValueView<List<UserSummary>>(
+                      value: users,
+                      skeleton: const NovaSkeletonList(itemCount: 5),
+                      onRetry: () =>
+                          ref.invalidate(_shareUserSearchProvider(_query)),
                       data: (list) => list.isEmpty
-                          ? Center(child: Text(l10n.shareNoResults))
+                          ? EmptyState(
+                              icon: Icons.person_search_outlined,
+                              title: l10n.shareNoResults,
+                              actionLabel: l10n.searchClearField,
+                              onAction: () {
+                                _search.clear();
+                                setState(() => _query = '');
+                              },
+                            )
                           : ListView(
                               children: [
                                 for (final u in list)
@@ -206,9 +230,6 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
                                   ),
                               ],
                             ),
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (e, _) => Center(child: Text(l10n.shareFailed)),
                     )
                   : ListView(
                       children: [

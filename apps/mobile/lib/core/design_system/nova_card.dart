@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/nova_press_scale.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 
 /// A bordered tonal surface; optionally tappable (ripple, button semantics).
@@ -35,7 +36,7 @@ class NovaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Padding(padding: padding, child: child);
-    return Card(
+    final card = Card(
       color: color,
       clipBehavior: Clip.antiAlias,
       child: onTap == null
@@ -46,5 +47,6 @@ class NovaCard extends StatelessWidget {
               child: InkWell(onTap: onTap, child: content),
             ),
     );
+    return onTap == null ? card : NovaPressScale(child: card);
   }
 }

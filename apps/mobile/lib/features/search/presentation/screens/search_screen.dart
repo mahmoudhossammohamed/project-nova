@@ -370,11 +370,23 @@ class _Results extends ConsumerWidget {
   }
 }
 
-Widget _noResults(BuildContext context) => EmptyState(
-  icon: Icons.search_off_rounded,
-  title: context.l10n.searchNoResultsTitle,
-  message: context.l10n.searchNoResultsBody,
-);
+/// Offers to drop the filters when they might be what hides results.
+Widget _noResults(BuildContext context, WidgetRef ref) {
+  final filtered = ref.watch(
+    searchControllerProvider.select((s) => s.filters.isActive),
+  );
+  return EmptyState(
+    icon: Icons.search_off_rounded,
+    title: context.l10n.searchNoResultsTitle,
+    message: context.l10n.searchNoResultsBody,
+    actionLabel: filtered ? context.l10n.emptyResetFilters : null,
+    onAction: filtered
+        ? () => ref
+              .read(searchControllerProvider.notifier)
+              .applyFilters(const SearchFilters())
+        : null,
+  );
+}
 
 class _AllResults extends ConsumerWidget {
   const _AllResults({required this.request});
@@ -389,7 +401,7 @@ class _AllResults extends ConsumerWidget {
       value: ref.watch(searchOverviewProvider(request)),
       onRetry: () => ref.invalidate(searchOverviewProvider(request)),
       data: (data) {
-        if (data.isEmpty) return _noResults(context);
+        if (data.isEmpty) return _noResults(context, ref);
         Widget header(String title, SearchType type) => _SectionTitle(
           title,
           action: TextButton(
@@ -516,7 +528,7 @@ class _TypedResults extends ConsumerWidget {
         onRefresh: notifier.refresh,
         onLoadMore: notifier.loadMore,
         onRetry: notifier.retry,
-        empty: _noResults(context),
+        empty: _noResults(context, ref),
       );
     }
     return PagedListView<Object>(
@@ -525,7 +537,7 @@ class _TypedResults extends ConsumerWidget {
       onLoadMore: notifier.loadMore,
       onRetry: notifier.retry,
       skeleton: const NovaSkeletonList(),
-      empty: _noResults(context),
+      empty: _noResults(context, ref),
       itemBuilder: (context, item, _) => switch (item) {
         final UserSummary u => UserTile(
           user: u,

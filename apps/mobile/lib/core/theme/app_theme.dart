@@ -1,8 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/theme/nova_colors.dart';
+import 'package:nova_app/core/theme/nova_page_transitions.dart';
 import 'package:nova_app/core/theme/nova_theme_extension.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 import 'package:nova_app/core/theme/nova_typography.dart';
@@ -175,8 +174,8 @@ abstract final class AppTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: NovaAndroidPageTransitions(),
+          TargetPlatform.iOS: NovaCupertinoPageTransitions(),
         },
       ),
     );

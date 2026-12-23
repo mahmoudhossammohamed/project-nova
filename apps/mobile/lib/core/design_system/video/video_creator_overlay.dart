@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/design_system/nova_avatar.dart';
 import 'package:nova_app/core/design_system/nova_button.dart';
@@ -173,62 +174,70 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
     );
     final caption = widget.caption;
     final soundLabel = widget.sound?.label(l10n, widget.username);
+    final followTap = widget.onFollowTap;
+    final follow = followTap == null
+        ? null
+        : () {
+            HapticFeedback.lightImpact();
+            followTap();
+          };
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        // The button moves under the name when there isn't room for both
+        // (small phones, large text), so the name is never squeezed away.
+        Wrap(
+          spacing: NovaSpacing.md,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: Semantics(
-                button: widget.onCreatorTap != null,
-                label: '@${widget.username}',
-                excludeSemantics: true,
+            Semantics(
+              button: widget.onCreatorTap != null,
+              label: '@${widget.username}',
+              excludeSemantics: true,
+              onTap: widget.onCreatorTap,
+              child: InkWell(
                 onTap: widget.onCreatorTap,
-                child: InkWell(
-                  onTap: widget.onCreatorTap,
-                  borderRadius: BorderRadius.circular(NovaRadii.full),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: NovaSizes.minTapTarget,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        NovaAvatar(
-                          name: widget.displayName ?? widget.username,
-                          imageUrl: widget.avatarUrl,
-                        ),
-                        const SizedBox(width: NovaSpacing.sm),
-                        Flexible(
-                          child: Text(
-                            '@${widget.username}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.titleSmall?.copyWith(
-                              color: nova.onVideo,
-                              shadows: shadows,
-                            ),
-                          ),
-                        ),
-                        if (widget.isVerified) ...[
-                          const SizedBox(width: NovaSpacing.xs),
-                          Icon(
-                            Icons.verified_rounded,
-                            size: 16,
+                borderRadius: BorderRadius.circular(NovaRadii.full),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: NovaSizes.minTapTarget,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      NovaAvatar(
+                        name: widget.displayName ?? widget.username,
+                        imageUrl: widget.avatarUrl,
+                      ),
+                      const SizedBox(width: NovaSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          '@${widget.username}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.titleSmall?.copyWith(
                             color: nova.onVideo,
-                            semanticLabel: l10n.verifiedBadge,
+                            shadows: shadows,
                           ),
-                        ],
+                        ),
+                      ),
+                      if (widget.isVerified) ...[
+                        const SizedBox(width: NovaSpacing.xs),
+                        Icon(
+                          Icons.verified_rounded,
+                          size: 16,
+                          color: nova.onVideo,
+                          semanticLabel: l10n.verifiedBadge,
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
             ),
-            if (widget.showFollowButton) ...[
-              const SizedBox(width: NovaSpacing.md),
+            if (widget.showFollowButton)
               Semantics(
                 button: true,
                 enabled: widget.onFollowTap != null,
@@ -236,7 +245,7 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
                     ? l10n.videoFollowingSemantics(widget.username)
                     : l10n.videoFollowSemantics(widget.username),
                 excludeSemantics: true,
-                onTap: widget.onFollowTap,
+                onTap: follow,
                 child: NovaButton(
                   label: widget.isFollowing
                       ? l10n.videoFollowing
@@ -246,10 +255,9 @@ class _VideoCreatorOverlayState extends State<VideoCreatorOverlay> {
                       : NovaButtonVariant.primary,
                   size: NovaButtonSize.small,
                   expand: false,
-                  onPressed: widget.onFollowTap,
+                  onPressed: follow,
                 ),
               ),
-            ],
           ],
         ),
         if (caption != null && caption.isNotEmpty) ...[

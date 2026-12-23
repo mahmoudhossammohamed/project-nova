@@ -74,7 +74,7 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   static const Duration _recoveredBuffer = Duration(seconds: 4);
 
   late final VideoControllerPool _pool = ref.read(videoPoolProvider);
-  late final ViewReporter _reporter = ref.read(viewReporterProvider);
+  late final ViewReporter _reporter;
   late final EventTracker _events = ref.read(eventTrackerProvider);
   late final PageController _controller;
   late int _index;
@@ -112,6 +112,8 @@ class _FeedPagerState extends ConsumerState<FeedPager>
   @override
   void initState() {
     super.initState();
+    // Read now: dispose reports the last view, when ref can no longer be used.
+    _reporter = ref.read(viewReporterProvider);
     final start = widget.initialVideoId;
     final startIndex = start == null
         ? -1

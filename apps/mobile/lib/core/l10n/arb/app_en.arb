@@ -1010,5 +1010,8 @@
   "verificationLevelPhone": "Phone",
   "verificationLevelCreator": "Creator",
   "verificationLevelBusiness": "Business",
-  "verificationLevelBadge": "Verified badge"
+  "verificationLevelBadge": "Verified badge",
+  "emptyCreateVideo": "Create a video",
+  "emptyFindPeople": "Find people",
+  "emptyResetFilters": "Reset filters"
 }

@@ -54,6 +54,7 @@ class VideoGridScreen extends ConsumerWidget {
                   onRefresh: notifier.refresh,
                   onLoadMore: notifier.loadMore,
                   onRetry: notifier.retry,
+                  heroList: endpoint,
                   onVideoTap: (video) => context.push(
                     AppRoutes.video(video.id),
                     extra: VideoListSource(endpoint, startVideoId: video.id),

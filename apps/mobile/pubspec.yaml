@@ -33,6 +33,7 @@ dependencies:
   # Platform services
   connectivity_plus: ^7.3.2 # offline banner
   package_info_plus: ^10.2.2 # app version in Settings → About
+  path_provider: ^2.1.6 # cache directory of the image disk cache
   url_launcher: ^6.3.3 # privacy policy / terms links
 
   # Formatting (pinned by flutter_localizations)

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nova_app/core/design_system/nova_press_scale.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/theme/nova_tokens.dart';
 
@@ -166,9 +167,15 @@ class NovaButton extends StatelessWidget {
       ),
     };
 
+    final pressable = NovaPressScale(
+      enabled: enabled && !isLoading,
+      child: button,
+    );
     return Semantics(
       value: isLoading ? context.l10n.commonLoading : null,
-      child: expand ? SizedBox(width: double.infinity, child: button) : button,
+      child: expand
+          ? SizedBox(width: double.infinity, child: pressable)
+          : pressable,
     );
   }
 }

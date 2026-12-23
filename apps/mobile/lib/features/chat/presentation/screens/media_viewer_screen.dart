@@ -97,12 +97,16 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
                 ),
               ),
             )
-          : const Center(child: CircularProgressIndicator());
+          : const NovaMediaSkeleton();
     } else {
       body = InteractiveViewer(
         maxScale: 5,
         child: Center(
-          child: NovaNetworkImage(url: widget.url, fit: BoxFit.contain),
+          child: NovaNetworkImage(
+            url: widget.url,
+            fit: BoxFit.contain,
+            fullResolution: true,
+          ),
         ),
       );
     }

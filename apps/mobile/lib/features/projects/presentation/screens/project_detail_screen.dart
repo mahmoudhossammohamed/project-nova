@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,11 +45,14 @@ class ProjectDetailScreen extends ConsumerWidget {
           child: AsyncValueView<ProjectView>(
             value: project,
             onRetry: () => ref.invalidate(projectDetailProvider(projectId)),
+            skeleton: const NovaDetailSkeleton(),
             errorBuilder: (failure) => failure is NotFoundFailure
                 ? EmptyState(
                     icon: Icons.work_off_outlined,
                     title: l10n.projectNotFoundTitle,
                     message: l10n.projectNotFoundBody,
+                    actionLabel: l10n.goHome,
+                    onAction: () => context.go(AppRoutes.home),
                   )
                 : null,
             data: (p) => RefreshIndicator(
@@ -278,6 +284,7 @@ class _LikeButton extends ConsumerWidget {
         formatCompactCount(project.likesCount, locale: l10n.localeName),
       ),
       onPressed: () async {
+        unawaited(HapticFeedback.lightImpact());
         try {
           await ref
               .read(projectDetailProvider(project.id).notifier)

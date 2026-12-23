@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -204,6 +205,22 @@ Map<String, Object?> profileJson({
   'videosCount': 5,
   'likesReceived': 15300,
 };
+
+/// Records the haptic feedback requested while the test runs.
+List<String> recordHaptics(WidgetTester tester) {
+  final haptics = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') {
+      haptics.add('${call.arguments}');
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return haptics;
+}
 
 /// Polls [condition] until it holds (real time, 10 s cap) instead of sleeping
 /// a fixed delay, which is flaky on a loaded machine.

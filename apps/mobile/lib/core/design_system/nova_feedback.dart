@@ -177,6 +177,7 @@ Future<T?> showNovaBottomSheet<T>({
   isScrollControlled: true,
   isDismissible: isDismissible,
   useSafeArea: true,
+  sheetAnimationStyle: NovaMotion.sheet,
   builder: (sheetContext) => Padding(
     padding: EdgeInsets.only(
       bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,

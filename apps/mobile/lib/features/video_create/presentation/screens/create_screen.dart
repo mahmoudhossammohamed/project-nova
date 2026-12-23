@@ -172,7 +172,12 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final upload = ref.watch(uploadManagerProvider);
+    // Progress ticks redraw the upload chip, not this screen.
+    final (:idle, :active) = ref.watch(
+      uploadManagerProvider.select(
+        (u) => (idle: u.stage == UploadStage.idle, active: u.isActive),
+      ),
+    );
     final form = ref.watch(createFormProvider);
     return PopScope(
       canPop: _step == _Step.pick,
@@ -206,7 +211,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              if (upload.stage != UploadStage.idle)
+              if (!idle)
                 const Padding(
                   padding: EdgeInsets.all(NovaSpacing.sm),
                   child: UploadProgressChip(),
@@ -214,8 +219,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               Expanded(
                 child: switch (_step) {
                   _Step.pick => _PickStep(
-                    busy: _busy || upload.isActive,
-                    uploading: upload.isActive,
+                    busy: _busy || active,
+                    uploading: active,
                     error: _error,
                     permissionDenied: _permissionDenied,
                     onPick: _pick,
