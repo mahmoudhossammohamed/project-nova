@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:nova_app/core/storage/token_store.dart';
 
 /// Minimal valid `MeView` JSON (contract §2); everything else defaults.
@@ -66,3 +68,36 @@ const seededTokens = TokenPair(
   accessToken: 'access-0',
   refreshToken: 'refresh-0',
 );
+
+/// An access token shaped like the API's JWT for [userId] (the app only reads
+/// `sub`; [nonce] tells tokens of one user apart).
+String fakeJwt(String userId, [String nonce = '0']) {
+  final claims = jsonEncode({'sub': userId, 'n': nonce});
+  return 'header.${base64Url.encode(utf8.encode(claims))}.signature';
+}
+
+/// A stored session of [userId].
+TokenPair sessionOf(String userId) =>
+    TokenPair(accessToken: fakeJwt(userId), refreshToken: 'refresh-$userId');
+
+/// A document as `AccountSnapshot` saves it for [userId].
+String savedDocument(
+  String userId,
+  Map<String, Object?> data, {
+  Duration age = Duration.zero,
+}) => jsonEncode({
+  'account': userId,
+  'savedAt': DateTime.now().subtract(age).toUtc().toIso8601String(),
+  'data': data,
+});
+
+/// A published, playable `VideoView` JSON.
+Map<String, Object?> videoJson(String id, {String? mp4Url}) => {
+  'id': id,
+  'author': {'id': 'author-$id', 'username': 'u$id', 'displayName': 'U $id'},
+  'caption': 'Caption $id',
+  'playback': {'mp4Url': mp4Url ?? 'https://cdn.test/$id.mp4'},
+  'viewer': <String, Object?>{},
+  'isPublished': true,
+  'processingStatus': 'READY',
+};

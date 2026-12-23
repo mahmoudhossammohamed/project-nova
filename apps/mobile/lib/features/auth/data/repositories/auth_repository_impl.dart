@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:nova_app/core/errors/app_failure.dart';
+import 'package:nova_app/core/media/image_disk_cache.dart';
 import 'package:nova_app/core/network/token_manager.dart';
+import 'package:nova_app/core/storage/account_snapshot.dart';
 import 'package:nova_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:nova_app/features/auth/domain/entities/auth_models.dart';
 import 'package:nova_app/features/auth/domain/entities/social_provider.dart';
@@ -7,13 +11,19 @@ import 'package:nova_app/features/auth/domain/repositories/auth_repository.dart'
 import 'package:nova_app/shared/models/me_view.dart';
 import 'package:nova_app/shared/models/reauth.dart';
 
-/// [AuthRepository] over the REST API; persists tokens through [TokenManager].
+/// [AuthRepository] over the REST API; persists tokens through [TokenManager]
+/// and the saved profile through [AccountSnapshot].
 class AuthRepositoryImpl implements AuthRepository {
   /// Creates the repository.
-  AuthRepositoryImpl({required this._remote, required this._tokens});
+  AuthRepositoryImpl({
+    required this._remote,
+    required this._tokens,
+    required this._snapshot,
+  });
 
   final AuthRemoteDataSource _remote;
   final TokenManager _tokens;
+  final AccountSnapshot _snapshot;
 
   @override
   Future<MeView> login({
@@ -74,14 +84,63 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<MeView?> restoreSession() async {
     if (await _tokens.read() == null) return null;
+    final generation = _tokens.generation;
     try {
       return await _remote.me();
     } on UnauthorizedFailure {
-      // The interceptor already tried to refresh; the session is dead.
-      await _tokens.clear();
+      // The interceptor already tried to refresh; the session is dead. Unless
+      // it was replaced meanwhile: then the new one must survive.
+      if (generation == _tokens.generation) await _tokens.clear();
       return null;
     }
   }
+
+  @override
+  Future<MeView?> savedUser() async {
+    final account = (await _tokens.read())?.accountId;
+    if (account == null) return null;
+    await _snapshot.open(account);
+    final json = _snapshot.read(AccountSnapshot.profile);
+    if (json == null) return null;
+    try {
+      final user = MeView.fromJson(json);
+      return user.id == account && _maySave(user) ? user : null;
+    } on Object {
+      return null; // saved by an incompatible app version
+    }
+  }
+
+  @override
+  Future<void> saveUser(MeView user) {
+    if (!_maySave(user)) return _snapshot.clear();
+    unawaited(_snapshot.open(user.id));
+    final profile = user.profile;
+    return _snapshot.write(
+      user.id,
+      AccountSnapshot.profile,
+      user
+          .copyWith(
+            profile: profile.copyWith(
+              avatarUrl: savableMediaUrl(profile.avatarUrl),
+              coverUrl: savableMediaUrl(profile.coverUrl),
+            ),
+          )
+          .toJson(),
+    );
+  }
+
+  @override
+  Future<void> clearSavedData() => _snapshot.clear();
+
+  static bool _maySave(MeView user) => switch (user.status) {
+    UserStatus.active ||
+    UserStatus.pendingVerification ||
+    UserStatus.restricted => true,
+    UserStatus.suspended ||
+    UserStatus.banned ||
+    UserStatus.pendingDeletion ||
+    UserStatus.deleted => false,
+  };
 
   @override
   Future<MeView> fetchMe() => _remote.me();

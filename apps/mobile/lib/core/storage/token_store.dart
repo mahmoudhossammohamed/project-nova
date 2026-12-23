@@ -64,6 +64,23 @@ class TokenPair {
   /// Absolute expiry of [accessToken] (informational; refresh is reactive).
   final DateTime? accessTokenExpiresAt;
 
+  /// The account this session belongs to: the `sub` claim of [accessToken].
+  /// Read only to keep saved data with its owner – what the token may do is
+  /// still decided by the server. `null` when the token is not a JWT.
+  String? get accountId {
+    final parts = accessToken.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final subject = claims is Map ? claims['sub'] : null;
+      return subject is String && subject.isNotEmpty ? subject : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Serialises to the JSON blob kept in secure storage.
   String encode() => jsonEncode({
     'accessToken': accessToken,

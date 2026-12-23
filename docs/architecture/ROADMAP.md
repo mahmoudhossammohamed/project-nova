@@ -18,7 +18,7 @@
 | R3  | Videos stuck in `PROCESSING` after a worker crash                                                | Design review                    | Medium              | **Fixed**: `close-stale-processing` task, explicit state machine                                               |
 | R4  | Purge leaving PII in derived stores                                                              | Design review                    | High                | **Fixed**: events anonymised in the purge transaction; audit IP/UA scrubbed; media deleted                     |
 | R5  | Restoring a backup resurrects purged accounts                                                    | Design review                    | Medium              | Documented procedure (re-run the purge from `account.purged` audit entries); automation open (P1-3)            |
-| R6  | Mobile feed cache is memory-only, so a cold start offline shows nothing                          | Code review                      | Medium              | Open (P1-1)                                                                                                    |
+| R6  | Mobile feed cache is memory-only, so a cold start offline shows nothing                          | Code review                      | Medium              | **Fixed**: first For You page and profile saved per account                                                    |
 | R7  | Mobile changes not validated locally (no Flutter SDK on the build box)                           | —                                | Medium              | Validated by CI (`mobile` job)                                                                                 |
 
 ## 2. Done in this programme
@@ -40,8 +40,8 @@
 
 ### P1: next (low cost, clear user value)
 
-1. **Disk-persisted feed cache on mobile** (R6). Persist the last N feed items (metadata only, no media) to
-   `shared_preferences` or a small file; show them instantly on cold start and while offline.
+1. ~~**Disk-persisted feed cache on mobile** (R6).~~ Done: the first For You page (24 h, no signed links) and the
+   profile are saved per account and shown at once on cold start and offline.
 2. **Production telemetry baseline.** Run a two-week measurement and replace every _assumption_ in
    [CAPACITY_AND_COST.md](CAPACITY_AND_COST.md) and the SLOs in [RELIABILITY.md](RELIABILITY.md) with observed values.
 3. **Purge replay after restore** (R5). Add a script that reads `account.purged` audit entries newer than a dump and

@@ -13,7 +13,9 @@ import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/l10n/locale_controller.dart';
 import 'package:nova_app/core/network/network_providers.dart';
 import 'package:nova_app/core/realtime/realtime_providers.dart';
+import 'package:nova_app/core/storage/account_snapshot.dart';
 import 'package:nova_app/core/storage/app_preferences.dart';
+import 'package:nova_app/core/storage/snapshot_store.dart';
 import 'package:nova_app/core/storage/token_store.dart';
 import 'package:nova_app/core/theme/app_theme.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -83,10 +85,14 @@ class TestHarness {
   /// In-memory secure storage.
   final InMemoryTokenStore tokenStore;
 
+  /// In-memory saved profile and feed.
+  final InMemorySnapshotStore snapshots = InMemorySnapshotStore();
+
   /// Provider overrides wiring the fakes in.
   List<Override> get overrides => [
     sharedPreferencesProvider.overrideWithValue(prefs),
     tokenStoreProvider.overrideWithValue(tokenStore),
+    snapshotStoreProvider.overrideWithValue(snapshots),
     appConfigProvider.overrideWithValue(testConfig),
     connectivityServiceProvider.overrideWithValue(connectivity),
     packageInfoProvider.overrideWith(

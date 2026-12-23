@@ -5,7 +5,7 @@ import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/pagination/cursor_page.dart';
 import 'package:nova_app/core/pagination/paged_state.dart';
 
-enum _FailedOperation { first, more, refresh }
+enum _FailedOperation { first, more, refresh, revalidate }
 
 /// Cursor-pagination engine shared by every list in the app.
 ///
@@ -39,6 +39,10 @@ mixin PagedLoaderMixin<T> on Notifier<PagedState<T>> {
 
   int _epoch = 0;
   _FailedOperation? _failed;
+  List<T> Function(List<T> shown, List<T> fresh)? _merge;
+
+  /// The last [revalidate] failed; [retry] repeats it.
+  bool get revalidationFailed => _failed == _FailedOperation.revalidate;
 
   /// Resets bookkeeping and (optionally) schedules the first page load.
   /// Call from `build` (passing the notifier's `ref`) and return the result.
@@ -127,11 +131,38 @@ mixin PagedLoaderMixin<T> on Notifier<PagedState<T>> {
     }
   }
 
+  /// Fetches the first page behind items already on screen (a saved page) and
+  /// lets [merge] combine the two, so what is being watched stays put.
+  Future<void> revalidate(
+    List<T> Function(List<T> shown, List<T> fresh) merge,
+  ) async {
+    if (state.isBusy) return;
+    final epoch = ++_epoch;
+    _merge = merge;
+    state = state.copyWith(phase: PagedPhase.revalidating, clearError: true);
+    try {
+      final page = await fetchPage(null);
+      if (_isStale(epoch)) return;
+      _failed = null;
+      state = PagedState<T>(
+        items: _dedupe(const [], merge(state.items, page.items)),
+        nextCursor: page.nextCursor,
+        hasLoaded: true,
+        hasReachedEnd: page.nextCursor == null,
+      );
+    } on AppFailure catch (failure) {
+      if (_isStale(epoch)) return;
+      _failed = _FailedOperation.revalidate;
+      state = state.copyWith(phase: PagedPhase.idle, error: failure);
+    }
+  }
+
   /// Repeats whichever operation failed last.
   Future<void> retry() {
     return switch (_failed) {
       _FailedOperation.more => loadMore(),
       _FailedOperation.refresh => refresh(),
+      _FailedOperation.revalidate => revalidate(_merge!),
       _FailedOperation.first || null => loadFirstPage(),
     };
   }

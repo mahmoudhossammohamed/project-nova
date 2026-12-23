@@ -59,6 +59,8 @@ not committing them: no noisy diffs/merge conflicts; the cost is one documented 
   the font family chosen by locale.
 - On launch the session is restored from secure storage (`AuthController.build`), `GET /config` is loaded in
   parallel (`runtimeConfigProvider`; failure ⇒ safe defaults in `featureFlagsProvider`).
+- **Instant start:** with a saved profile the app opens at once and `GET /me` runs behind it (see
+  [Saved data and instant start](#saved-data-and-instant-start)).
 - `AppShell` hosts the five-destination `NovaBottomBar` and the `OfflineBannerScope`; the verify-email reminder
   (`VerifyEmailBanner`) is shown on Profile and Settings.
 
@@ -82,8 +84,9 @@ not committing them: no noisy diffs/merge conflicts; the cost is one documented 
   `core/errors/api_error_codes.dart` (mirror of `packages/shared-contracts`).
 - **Messages**: `failure.localizedMessage(context.l10n)`; known codes have client-side translations, so users never
   see raw English server strings except for unrecognised forbidden/conflict business rules.
-- **Restricted accounts**: a `403 ACCOUNT_SUSPENDED/BANNED` triggers a `/me` refresh; the router then confines the
-  user to `/account-restricted` (sign out / delete account only).
+- **Restricted accounts**: a `403 ACCOUNT_SUSPENDED/BANNED` deletes the saved data and triggers a `/me` refresh
+  (an app still showing the saved profile is blocked at once); the router then confines the user to
+  `/account-restricted` (sign out / delete account only).
 - **Logging**: `AppLogger`, debug builds only; the interceptors log method, path, status, latency and request id –
   **never** headers/bodies/tokens.
 
@@ -91,9 +94,32 @@ not committing them: no noisy diffs/merge conflicts; the cost is one documented 
 
 `TokenStore` (interface) → `SecureTokenStore` (`flutter_secure_storage`, Keychain/EncryptedSharedPreferences) and
 `InMemoryTokenStore` (tests). `AuthController` (`AsyncNotifier<AuthState>`, `AuthState` = `unknown` /
-`unauthenticated(reason)` / `authenticated(user)`) restores the session, performs login/register/logout/logout-all/
-delete-account, and wipes tokens + cached user on every sign-out path. `logoutAll` talks to the server first and
-keeps the local session if that fails; single-device `logout` always clears locally.
+`unauthenticated(reason)` / `authenticated(user, confirmed)`) restores the session, performs
+login/register/logout/logout-all/delete-account, and wipes tokens + saved data on every sign-out path. `logoutAll`
+talks to the server first and keeps the local session if that fails; single-device `logout` always clears locally.
+A token refresh that finishes after sign-out (or an account switch) is discarded.
+
+### Saved data and instant start
+
+`AccountSnapshot` (`core/storage`) keeps two JSON documents in the app's **cache directory** (private, not backed
+up): the signed-in **profile** and the first **For You page**. Production store: `FileSnapshotStore`; tests:
+`InMemorySnapshotStore`.
+
+- **One account only.** Documents are tagged with the account id (the access token's `sub`); another account's data
+  is deleted on open, writes for an account that isn't open are dropped, and everything is deleted on sign-out,
+  account switch, session expiry, account deletion, suspension and ban. Suspended/banned/closing profiles are never
+  saved.
+- **Never saved:** tokens, and signed media links (`isSignedMediaUrl`, shared with the image cache). A private video
+  is saved without links and fetched again (`GET /videos/:id`) when shown.
+- **Instant start:** a saved profile gives `authenticated(confirmed: false)` immediately; `GET /me` then confirms
+  it (retried after 2, 5, 15, 30, then every 60 s, and when the network returns). Revoked ⇒ sign out; suspended/banned
+  ⇒ restricted screen. Settings sync and push registration wait for the confirmed session. Edit profile sends only
+  the changed fields, so a saved copy never overwrites newer server data.
+- **Instant feed:** a saved page younger than 24 h is shown at once, then revalidated (`PagedPhase.revalidating`);
+  everything up to the video being watched stays in place and the new page follows. A failed player fetches the
+  video again for fresh links. Blocking a user or "not interested" drops the saved page.
+- **Timings** (`core/performance/app_timings.dart`): _app start → first screen_ (from `main`) and _swipe → first
+  video frame_, printed as `[perf]` lines and DevTools timeline events in debug/profile builds only.
 
 ## 4. Routing and deep links (`core/routing`, `app/router`)
 

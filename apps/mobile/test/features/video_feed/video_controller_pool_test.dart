@@ -102,6 +102,24 @@ void main() {
     pool.dispose();
   });
 
+  test('retryFailed restarts only failed players, disposing the old', () async {
+    final pool = makePool()..updateWindow([req('a'), req('b')]);
+    await pool['a']!.settled;
+    await Future<void>.delayed(Duration.zero);
+    final [a, b] = created;
+    // A playback error after a successful start (e.g. the network dropped).
+    a.value = a.value.copyWith(hasError: true);
+
+    pool.retryFailed();
+    await pool['a']!.settled;
+    await Future<void>.delayed(Duration.zero);
+    expect(a.disposed, isTrue);
+    expect(b.disposed, isFalse);
+    expect(created, hasLength(3));
+    expect(pool['a']!.value.hasError, isFalse);
+    pool.dispose();
+  });
+
   test('playOnly plays one video; pauseAll stops it', () async {
     final pool = makePool()..updateWindow([req('a'), req('b')]);
     await pool['a']!.settled;

@@ -60,15 +60,21 @@ final class AuthUnauthenticated extends AuthState {
 @immutable
 final class AuthAuthenticated extends AuthState {
   /// Creates the state.
-  const AuthAuthenticated(this.user);
+  const AuthAuthenticated(this.user, {this.confirmed = true});
 
   /// The latest known `GET /me` payload.
   final MeView user;
 
-  @override
-  bool operator ==(Object other) =>
-      other is AuthAuthenticated && other.user == user;
+  /// `false` while [user] is the profile saved on this device and the server
+  /// has not answered yet since the app started.
+  final bool confirmed;
 
   @override
-  int get hashCode => user.hashCode;
+  bool operator ==(Object other) =>
+      other is AuthAuthenticated &&
+      other.user == user &&
+      other.confirmed == confirmed;
+
+  @override
+  int get hashCode => Object.hash(user, confirmed);
 }

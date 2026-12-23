@@ -1,6 +1,10 @@
 # PROJECT_NOVA – Project Status
 
-_Last updated: after merging the scalability and data-platform branch with `main` and hardening it (see "Data platform merge and hardening" below), December 2026. Detailed, evidence-based status: [`RELEASE_READINESS.md`](RELEASE_READINESS.md); findings: [`FINAL_TECHNICAL_AUDIT.md`](FINAL_TECHNICAL_AUDIT.md)._
+_Last updated: mobile instant start and instant feed, December 2026. Detailed, evidence-based status: [`RELEASE_READINESS.md`](RELEASE_READINESS.md); findings: [`FINAL_TECHNICAL_AUDIT.md`](FINAL_TECHNICAL_AUDIT.md)._
+
+## Instant start and instant feed
+
+A returning user sees the app at once: the profile and first For You page are saved per account (cache directory, no tokens or signed links) and `GET /me` confirms the session in the background; revoked, suspended and banned sessions sign out or block as before. The saved feed (24 h) is refreshed without moving the video being watched, and failed or missing links are fetched again. App start → first screen and swipe → first frame are timed (`[perf]` lines in debug/profile builds). Details: [mobile guide](development/MOBILE_DEVELOPMENT.md#saved-data-and-instant-start). Local run (Windows, Flutter 3.50.4): format and analyze clean, 589 tests pass (+3 skipped smoke tests). iOS not verified.
 
 ## Data platform merge and hardening
 

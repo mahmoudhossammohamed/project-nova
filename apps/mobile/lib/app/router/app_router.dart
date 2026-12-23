@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,9 +7,11 @@ import 'package:nova_app/app/router/app_shell.dart';
 import 'package:nova_app/app/router/auth_redirect.dart';
 import 'package:nova_app/core/l10n/l10n.dart';
 import 'package:nova_app/core/network/network_providers.dart';
+import 'package:nova_app/core/performance/app_timings.dart';
 import 'package:nova_app/core/routing/deep_link_mapper.dart';
 import 'package:nova_app/core/routing/routes.dart';
 import 'package:nova_app/features/analytics/presentation/screens/analytics_screen.dart';
+import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/auth/presentation/screens/account_restricted_screen.dart';
 import 'package:nova_app/features/auth/presentation/screens/delete_account_screen.dart';
@@ -395,6 +398,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  final timings = ref.read(appTimingsProvider);
+  void onFirstScreen() {
+    final path = router.routerDelegate.currentConfiguration.uri.path;
+    if (path.isEmpty || path == AppRoutes.splash) return;
+    router.routerDelegate.removeListener(onFirstScreen);
+    final saved = switch (ref.read(authStateProvider)) {
+      AuthAuthenticated(confirmed: false) => true,
+      _ => false,
+    };
+    // Counted once the frame showing it has been drawn.
+    SchedulerBinding.instance.addPostFrameCallback(
+      (_) => timings.firstScreen(path, savedSession: saved),
+    );
+  }
+
+  router.routerDelegate.addListener(onFirstScreen);
 
   ref.onDispose(() {
     router.dispose();

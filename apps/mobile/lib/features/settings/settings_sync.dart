@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nova_app/core/errors/app_failure.dart';
 import 'package:nova_app/core/l10n/locale_controller.dart';
 import 'package:nova_app/core/theme/theme_mode_controller.dart';
+import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/settings/presentation/settings_providers.dart';
 import 'package:nova_app/shared/models/settings_view.dart';
@@ -49,10 +50,15 @@ Future<void> syncServerSettings(
   }
 }
 
-/// Runs [syncServerSettings] once per signed-in user id. Watched by the app
-/// shell.
+/// Runs [syncServerSettings] once per signed-in user id, with the server's
+/// answer (never with the saved profile, whose settings may be stale). Watched
+/// by the app shell.
 final settingsSyncProvider = Provider<void>((ref) {
-  final user = ref.watch(currentUserProvider.select((u) => u?.id));
+  final user = ref.watch(
+    authStateProvider.select(
+      (s) => s is AuthAuthenticated && s.confirmed ? s.user.id : null,
+    ),
+  );
   if (user == null) return;
   final fresh = ref.read(freshRegistrationProvider);
   final settings = ref.read(currentUserProvider)!.settings;

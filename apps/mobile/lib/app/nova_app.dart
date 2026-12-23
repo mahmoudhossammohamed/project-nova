@@ -12,6 +12,7 @@ import 'package:nova_app/core/theme/theme_mode_controller.dart';
 import 'package:nova_app/features/auth/domain/entities/auth_state.dart';
 import 'package:nova_app/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:nova_app/features/runtime_config/runtime_config_providers.dart';
+import 'package:nova_app/features/video_feed/presentation/controllers/feed_controller.dart';
 
 /// Root widget: wires the router, theme (light/dark + persisted mode) and the
 /// locale (persisted choice or system) into a [MaterialApp].
@@ -33,6 +34,12 @@ class NovaApp extends ConsumerWidget {
       if (next is AuthUnauthenticated && previous is! AuthUnauthenticated) {
         unawaited(clearImageCaches());
       }
+    });
+    // So do the feeds held in memory: a new account starts from scratch.
+    ref.listen(currentUserProvider.select((user) => user?.id), (_, _) {
+      ref
+        ..invalidate(feedProvider)
+        ..invalidate(feedPositionProvider);
     });
 
     return MaterialApp.router(

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:nova_app/app/nova_app.dart';
 import 'package:nova_app/core/errors/crash_reporter.dart';
+import 'package:nova_app/core/performance/app_timings.dart';
 import 'package:nova_app/core/storage/app_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +24,8 @@ Future<void> bootstrap({
   CrashReporter crashReporter = const NoopCrashReporter(),
   List<Override> overrides = const [],
 }) async {
+  // The app-start clock runs from here (`main`).
+  final timings = AppTimings();
   await runZonedGuarded<Future<void>>(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +41,7 @@ Future<void> bootstrap({
           overrides: [
             sharedPreferencesProvider.overrideWithValue(preferences),
             crashReporterProvider.overrideWithValue(crashReporter),
+            appTimingsProvider.overrideWithValue(timings),
             ...overrides,
           ],
           child: const NovaApp(),
