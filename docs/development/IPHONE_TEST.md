@@ -12,7 +12,7 @@ This plain-HTTP setup is for testing on your own home network only. Production b
 
 - Windows 10/11 with Git, Node.js 22 or newer and this repository.
 - PostgreSQL and Redis (step 3).
-- An iPhone on the **same Wi-Fi** as the PC, a USB cable and an Apple ID.
+- An iPhone with iOS 15 or later on the **same Wi-Fi** as the PC, a USB cable and an Apple ID.
 
 Run all commands in PowerShell **from the repository root**.
 
@@ -163,7 +163,9 @@ gh run download <run-id> -n nova-test-ipa -D "$env:USERPROFILE\Downloads\nova"
 
 You get `nova-test.ipa`. If you download the artifact in the browser instead, unzip it first. It is kept for 7 days.
 
-- GitHub offers **Run workflow** only once the workflow file is on the default branch (`main`).
+- GitHub shows the **Run workflow** button only once the workflow file is on the default branch (`main`). To build
+  from another branch, use the CLI and add `--ref <branch>` to `gh workflow run`; the branch must already have run
+  the workflow once, for example through a pull request.
 - Pull requests that change the workflow also build an IPA, but with a placeholder address: it cannot reach your PC.
 - In a public repository, the address you enter is visible in the run log and inside the downloadable artifact.
   A home-network address is not reachable from the internet, but never put a secret in this field.
