@@ -1,0 +1,60 @@
+name: ios-test-build
+
+# UNSIGNED iOS release build for testing on your own iPhone without a Mac or a paid Apple account:
+# download the artifact and sign it on your PC with a free Apple ID. See docs/development/IPHONE_TEST.md.
+# It needs no secrets and never uploads anywhere. Signed store builds are in mobile-release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: API the app talks to, e.g. http://<your PC Wi-Fi IP>:3000 (visible in run logs)
+        type: string
+        required: true
+  # Only checks that the build still works, against a placeholder API.
+  pull_request:
+    paths:
+      - .github/workflows/ios-test-build.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: unsigned ios ipa
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url || 'https://api.example.com' }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the API base URL
+        run: |
+          if [[ ! "$API_BASE_URL" =~ ^https?://[^/[:space:]]+/?$ ]]; then
+            echo "::error::api_base_url must look like http://host:port or https://host (no path)."
+            exit 1
+          fi
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - run: tool/bootstrap.sh
+      - name: Build without code signing
+        run: flutter build ios --release --no-codesign --dart-define=API_BASE_URL="$API_BASE_URL"
+      - name: Package the IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry nova-test.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nova-test-ipa
+          path: apps/mobile/build/ipa/nova-test.ipa
+          retention-days: 7
+          if-no-files-found: error
