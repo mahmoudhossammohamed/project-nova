@@ -204,7 +204,7 @@ services:
   # refreshed by freshclam inside the container. Reachable only from the private data network.
   clamav:
     <<: *hardening
-    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4}
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.5}
     volumes:
       - nova_clamav:/var/lib/clamav
     # `egress` lets freshclam download signature updates; the daemon port is only reachable on `data`.
