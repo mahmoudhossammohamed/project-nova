@@ -187,7 +187,7 @@ jobs:
       contents: read
       # Requested by the reusable workflow; SARIF upload is disabled below because code scanning is unavailable.
       security-events: write
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@v2.8.0
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@v2.8.1
     with:
       upload-sarif: false
       fail-on-vuln: true
